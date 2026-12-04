@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ meta.title }} · نظام H2O</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0B3C5D;--blue:#1572A8}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E8EEF3;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#10263A}
+  .bar{background:var(--navy);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:12px;
+       position:sticky;top:0;z-index:10}
+  .bar a{color:#fff;text-decoration:none;font-size:14px;border:1px solid rgba(255,255,255,.4);
+         border-radius:8px;padding:6px 12px;white-space:nowrap}
+  .bar .title{font-size:15px;font-weight:600;flex-grow:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .stage{display:flex;justify-content:center;padding:18px 10px 40px}
+  .scaler{transform-origin:top center}
+  .board{box-shadow:0 8px 30px rgba(11,60,93,.15);border-radius:4px;overflow:hidden}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <a href="{{ url_for('main.launcher') }}">‹ القائمة</a>
+    <span class="title">{{ meta.title }}</span>
+    <a href="{{ url_for('main.logout') }}">خروج</a>
+  </div>
+  <div class="stage">
+    <div class="scaler" id="scaler">
+      <div class="board" id="board" style="width:{{ meta.w }}px;height:{{ meta.h }}px">
+        {% include template %}
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      var W={{ meta.w }}, H={{ meta.h }};
+      var scaler=document.getElementById('scaler');
+      function fit(){
+        var avail=Math.min(window.innerWidth-20, W);
+        var s=avail/W;
+        scaler.style.transform='scale('+s+')';
+        scaler.style.height=(H*s)+'px';
+        scaler.style.width=W+'px';
+      }
+      fit(); window.addEventListener('resize',fit);
+    })();
+  </script>
+</body>
+</html>
