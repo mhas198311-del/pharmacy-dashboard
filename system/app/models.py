@@ -24,6 +24,26 @@ class User(UserMixin, db.Model):
         return self.password_hash is not None
 
 
+class GalaxyRow(db.Model):
+    """Generic read-only mirror of Galaxy data. One JSON row per source record,
+    keyed by (source table, row key). Schema never changes -> no migrations."""
+    __tablename__ = "galaxy_rows"
+    source_table = db.Column(db.String(64), primary_key=True)
+    row_key = db.Column(db.String(160), primary_key=True)
+    data = db.Column(db.JSON, nullable=False)
+    synced_at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class SyncLog(db.Model):
+    """Audit trail of every sync push (mohamad's protection: a visible log)."""
+    __tablename__ = "sync_log"
+    id = db.Column(db.Integer, primary_key=True)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+    source_table = db.Column(db.String(64))
+    rows = db.Column(db.Integer)
+    note = db.Column(db.String(255))
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
