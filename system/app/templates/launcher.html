@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام H2O</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0B3C5D;--blue:#1572A8}
+  *{box-sizing:border-box}
+  body{margin:0;background:#F5F9FC;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#10263A}
+  header{background:var(--navy);color:#fff;padding:14px 18px;display:flex;align-items:center;
+         justify-content:space-between;gap:12px;position:sticky;top:0;z-index:5}
+  header .brand{display:flex;align-items:center;gap:10px}
+  header .brand span.logo{background:#fff;border-radius:8px;padding:4px 8px;display:flex}
+  header img{height:26px;display:block}
+  header .who{font-size:13px;color:#CFE3F0}
+  header a.out{color:#fff;font-size:13px;border:1px solid rgba(255,255,255,.4);
+               border-radius:8px;padding:6px 12px;text-decoration:none}
+  main{max-width:1000px;margin:0 auto;padding:20px 16px 48px}
+  .note{background:#EEF5FA;border-radius:12px;padding:12px 14px;font-size:13.5px;color:var(--navy);margin-bottom:22px;line-height:1.7}
+  h2{font-size:16px;color:var(--navy);margin:26px 0 12px;border-right:4px solid var(--blue);padding-right:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  a.tile{background:#fff;border:1px solid #E1EAF1;border-radius:14px;padding:16px 14px;text-decoration:none;
+         color:#10263A;display:flex;flex-direction:column;gap:6px;transition:.12s;min-height:70px;justify-content:center}
+  a.tile:hover{border-color:var(--blue);box-shadow:0 4px 14px rgba(11,60,93,.08);transform:translateY(-1px)}
+  a.tile .lbl{font-size:15px;font-weight:600}
+  a.tile .dim{font-size:11.5px;color:#7A8B99}
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O"></span>
+    </div>
+    <div style="flex-grow:1"></div>
+    <span class="who">{{ current_user.name }} · {{ 'الإدارة' if current_user.role=='admin' else 'موظف' }} · {{ current_user.branch }}</span>
+    <a class="out" href="{{ url_for('main.logout') }}">خروج</a>
+  </header>
+  <main>
+    <div class="note">نسخة للتجربة والنقاش. كل الشاشات شغّالة وتقدر تتنقل فيها وتكبس. البيانات تجريبية لحد ما نوصل برنامج المزامنة مع Galaxy.</div>
+    {% for title, items in groups %}
+      <h2>{{ title }}</h2>
+      <div class="grid">
+        {% for name, lbl in items %}
+          <a class="tile" href="{{ url_for('main.screen', name=name) }}">
+            <span class="lbl">{{ lbl }}</span>
+            <span class="dim">{{ meta[name].w }}×{{ meta[name].h }}</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </main>
+</body>
+</html>

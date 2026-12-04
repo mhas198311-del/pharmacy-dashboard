@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دخول نظام H2O</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0B3C5D;--blue:#1572A8}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:#F5F9FC;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;color:#10263A;padding:16px}
+  .card{background:#fff;width:100%;max-width:380px;border-radius:18px;padding:32px 28px;
+        box-shadow:0 10px 30px rgba(11,60,93,.1)}
+  .logo{display:flex;justify-content:center;margin-bottom:20px}
+  .logo img{width:220px;max-width:70%}
+  h1{margin:0 0 4px;font-size:22px;color:var(--navy)}
+  p.sub{margin:0 0 20px;font-size:14px;color:#4A5D6E}
+  label{display:block;font-size:14px;font-weight:600;color:#4A5D6E;margin-bottom:6px}
+  input{width:100%;height:50px;border:1px solid #C9D8E4;border-radius:12px;padding:0 14px;
+        font:inherit;font-size:16px;margin-bottom:16px;background:#fff}
+  input[type=tel]{direction:ltr;text-align:right}
+  button{width:100%;height:52px;border:0;border-radius:12px;background:var(--navy);color:#fff;
+         font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  button:hover{background:var(--blue)}
+  .err{background:#FDECEC;color:#A61B1B;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:16px}
+  .hint{margin-top:16px;font-size:12.5px;color:#6B7C8C;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+  <form class="card" method="post">
+    <div class="logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy"></div>
+    <h1>أهلاً فيك</h1>
+    <p class="sub">ادخل برقم تلفونك وكلمة السر</p>
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <label for="phone">رقم التلفون</label>
+    <input id="phone" name="phone" type="tel" placeholder="07X XXX XXXX" value="0791234567" autocomplete="username" required>
+    <label for="password">كلمة السر</label>
+    <input id="password" name="password" type="password" value="12345678" autocomplete="current-password" required>
+    <button type="submit">دخول</button>
+    <div class="hint">نسخة للتجربة · دخول الإدارة: 0791234567 · كلمة السر: 12345678</div>
+  </form>
+</body>
+</html>
