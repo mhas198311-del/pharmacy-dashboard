@@ -46,6 +46,7 @@
       fit(); window.addEventListener('resize',fit);
     })();
   </script>
+  <script>window.SCREEN = {{ name|tojson }};</script>
   <script src="{{ url_for('static', filename='interact.js') }}"></script>
 </body>
 </html>
