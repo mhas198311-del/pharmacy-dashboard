@@ -9,6 +9,35 @@
 
   function txt(el) { return (el.textContent || "").trim(); }
 
+  // ---- 0. Context-aware navigation: wire menu/tab labels to real screens ----
+  try {
+    var SCREEN = window.SCREEN || "";
+    var PC_SECTION = {
+      "الرئيسية":"Main","الموردين":"PCSuppliers","النواقص والطلبيات":"PCOrders",
+      "المطابقة":"PCMatching","قوائم المستودعات":"PCLists","الفهرسة":"PCFiling",
+      "الشيكات":"PCCheques","التقارير":"PCReports","التأمين":"PCInsurance",
+      "الموظفين":"PCStaff","الدعاية":"PCMarketing","الإعدادات":"PCSettings"
+    };
+    var ADMIN = {
+      "الموردين":"Admin","الطلبيات":"AdminOrders","الشيكات":"AdminCheques",
+      "التأمين":"AdminInsurance","الموظفين":"AdminStaff","النقاش":"Community"
+    };
+    var STAFF = {
+      "الشغل":"Staff","الرئيسية":"Staff","دوامي":"StaffShifts","طلب صنف":"StaffRequest",
+      "قائمة التزويد":"StaffSupply","راتبي":"StaffPay","الملاحظات":"StaffNotes","النقاش":"Community"
+    };
+    var map = /^Admin/.test(SCREEN) ? ADMIN
+            : /^Staff/.test(SCREEN) ? STAFF
+            : PC_SECTION;
+    root.querySelectorAll('a[href="#"], a:not([href])').forEach(function (a) {
+      var t = txt(a), target = map[t];
+      if (!target) return;
+      a.setAttribute("href", "/s/" + target);
+      a.dataset.nav = "1";                    // tell the tab handler to let it navigate
+      a.style.cursor = "pointer";
+    });
+  } catch (e) {}
+
   // ---- 1. Toggle switches (the little pill + knob spans in the mockups) ----
   try {
     root.querySelectorAll("span").forEach(function (s) {
