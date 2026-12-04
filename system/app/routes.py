@@ -4,9 +4,11 @@ from flask import (Blueprint, render_template, request, redirect, url_for,
                    abort, flash)
 from flask_login import login_user, logout_user, login_required, current_user
 from . import db
-from .models import User
+from .models import User, GalaxyRow, SyncLog
 
 bp = Blueprint("main", __name__)
+
+INGEST_TOKEN = os.environ.get("INGEST_TOKEN", "")
 
 _META = json.load(open(os.path.join(os.path.dirname(__file__), "screens_meta.json"),
                       encoding="utf-8"))
@@ -99,3 +101,42 @@ def screen(name):
     m = _META[name]
     return render_template("viewer.html", name=name, meta=m,
                            template="screens/%s.html" % name)
+
+
+# ---- Galaxy read-only sync ingest -------------------------------------------
+# The connector on mohamad's PC POSTs batches here. Read-only mirror: we only
+# ever store what it sends; nothing is ever written back to Galaxy.
+@bp.route("/ingest/<table>", methods=["POST"])
+def ingest(table):
+    if not INGEST_TOKEN or request.headers.get("X-Sync-Token") != INGEST_TOKEN:
+        abort(401)
+    if not table.replace("_", "").isalnum() or len(table) > 64:
+        abort(400)
+    payload = request.get_json(force=True, silent=True) or {}
+    key_cols = payload.get("key") or []
+    if isinstance(key_cols, str):
+        key_cols = [key_cols]
+    rows = payload.get("rows") or []
+    if not key_cols:
+        abort(400)
+    n = 0
+    for row in rows:
+        try:
+            rk = "|".join(str(row.get(k, "")) for k in key_cols)[:160]
+        except Exception:
+            continue
+        db.session.merge(GalaxyRow(source_table=table, row_key=rk, data=row,
+                                   synced_at=db.func.now()))
+        n += 1
+    db.session.add(SyncLog(source_table=table, rows=n, note=payload.get("note")))
+    db.session.commit()
+    return {"ok": True, "table": table, "rows": n}, 200
+
+
+@bp.route("/sync-status")
+@login_required
+def sync_status():
+    if current_user.role != "admin":
+        abort(403)
+    logs = (SyncLog.query.order_by(SyncLog.at.desc()).limit(50).all())
+    return render_template("sync_status.html", logs=logs)
