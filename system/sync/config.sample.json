@@ -1,0 +1,12 @@
+{
+  "cloudBase": "https://h2o-system.onrender.com",
+  "sqlplus": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\instantclient\\sqlplus.exe",
+  "oracleUser": "PMS",
+  "tnsAlias": "ORCL",
+  "passwordFile": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\pms_password.txt",
+  "outDir": "D:\\Pharmacy_Operations\\Galaxy data\\sync\\out",
+  "batchSize": 500,
+  "jobs": [
+    { "table": "MEDICINE_CARD", "sql": "queries\\medicine_card.sql", "key": "MEDICINE_NO" }
+  ]
+}
