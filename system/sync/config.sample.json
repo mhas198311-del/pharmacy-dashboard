@@ -1,0 +1,31 @@
+{
+  "cloudBase": "https://h2o-system.onrender.com",
+  "baseDir": "D:\\Pharmacy_Operations\\Galaxy data",
+  "instantClient": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\instantclient_19_33",
+  "tnsAdmin": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\network\\admin",
+  "nlsLang": "AMERICAN_AMERICA.AL32UTF8",
+  "connect": "PMS@GALAXY",
+  "passwordFile": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\pms_password.txt",
+  "outDir": "D:\\Pharmacy_Operations\\Galaxy data\\sync\\out",
+  "batchSize": 500,
+  "jobs": [
+    {
+      "table": "MEDICINE_CARD",
+      "sql": "queries\\medicine_card.sql",
+      "key": "MEDICINE_NO",
+      "columns": ["MEDICINE_NO","TRADE_NAME","BAR_CODE","MED_AGENT_NO","QTY","PHARMACY_PRICE","PUBLIC_PRICE","PRODUCT_SPEC_CODE"]
+    },
+    {
+      "table": "MEDICINE_AGENT",
+      "sql": "queries\\medicine_agent.sql",
+      "key": "MED_AGENT_NO",
+      "columns": ["MED_AGENT_NO","MED_AGENT_NAME"]
+    },
+    {
+      "table": "CHAIN_MED_INVENTORY",
+      "sql": "queries\\chain_med_inventory.sql",
+      "key": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","COST_CENTER"],
+      "columns": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","QTY","AVG_COST","PHARMACY_PRICE","PUBLIC_PRICE","PURCHASE_AVG","COST_CENTER"]
+    }
+  ]
+}

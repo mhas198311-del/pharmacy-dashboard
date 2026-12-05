@@ -30,7 +30,11 @@
             : /^Staff/.test(SCREEN) ? STAFF
             : PC_SECTION;
     root.querySelectorAll('a[href="#"], a:not([href])').forEach(function (a) {
-      var t = txt(a), target = map[t];
+      var raw = txt(a);
+      // tab labels may carry a trailing count badge ("المطابقة ٣٢"): strip digits
+      // (Arabic ٠-٩ and Latin), spaces and parens off the end before matching.
+      var t = raw.replace(/[\s\d٠-٩()]+$/, "").trim();
+      var target = map[t] || map[raw];
       if (!target) return;
       a.setAttribute("href", "/s/" + target);
       a.dataset.nav = "1";                    // tell the tab handler to let it navigate
@@ -148,5 +152,68 @@
         }, 1400);
       });
     });
+  } catch (e) {}
+
+  // ---- 6. Matching screen: live search over our real synced items ----
+  try {
+    if ((window.SCREEN || "") === "PCMatching") {
+      var inp = null;
+      root.querySelectorAll("input").forEach(function (el) {
+        var ph = el.getAttribute("placeholder") || "";
+        if (/أصنافنا|اكتب اسم جديد/.test(ph)) inp = el;
+      });
+      if (inp) {
+        inp.removeAttribute("disabled");
+        var box = document.createElement("div");
+        box.style.cssText = "position:absolute;z-index:50;background:#fff;border:1px solid #D5E2EC;" +
+          "border-radius:8px;box-shadow:0 6px 20px rgba(11,60,93,.15);max-height:260px;overflow:auto;" +
+          "min-width:340px;display:none;font-size:14px";
+        document.body.appendChild(box);
+        function place() {
+          var r = inp.getBoundingClientRect();
+          box.style.left = r.left + "px";
+          box.style.top = (r.bottom + window.scrollY + 4) + "px";
+          box.style.width = r.width + "px";
+        }
+        function hide() { box.style.display = "none"; }
+        var t = null, seq = 0;
+        inp.addEventListener("input", function () {
+          var q = inp.value.trim();
+          if (t) clearTimeout(t);
+          if (q.length < 2) { hide(); return; }
+          var my = ++seq;
+          t = setTimeout(function () {
+            fetch("/api/items?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (my !== seq) return;            // ignore stale responses
+                var items = (d && d.items) || [];
+                if (!items.length) {
+                  box.innerHTML = '<div style="padding:10px 12px;color:#6B7C8C">ما في نتيجة</div>';
+                } else {
+                  box.innerHTML = items.map(function (it) {
+                    return '<div class="h2o-hit" data-no="' + it.no + '" ' +
+                      'style="padding:9px 12px;border-bottom:1px solid #EEF3F7;cursor:pointer;display:flex;gap:10px;align-items:center">' +
+                      '<span dir="ltr" style="font-weight:600;flex-grow:1;text-align:right">' +
+                      (it.name || "") + '</span>' +
+                      '<span style="color:#6B7C8C;font-size:12px">رقم ' + it.no + '</span></div>';
+                  }).join("");
+                }
+                place(); box.style.display = "block";
+              })
+              .catch(function () { hide(); });
+          }, 250);
+        });
+        box.addEventListener("click", function (e) {
+          var hit = e.target.closest(".h2o-hit"); if (!hit) return;
+          var name = hit.querySelector("span") ? hit.querySelector("span").textContent : "";
+          inp.value = name; hide(); inp.focus();
+        });
+        document.addEventListener("click", function (e) {
+          if (e.target !== inp && !box.contains(e.target)) hide();
+        });
+        window.addEventListener("resize", place);
+      }
+    }
   } catch (e) {}
 })();

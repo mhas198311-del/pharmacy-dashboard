@@ -44,6 +44,22 @@ class SyncLog(db.Model):
     note = db.Column(db.String(255))
 
 
+class MatchLink(db.Model):
+    """A confirmed link from a supplier's raw item name to one of our Galaxy
+    items (or a decision to ignore it). Saved forever, so the next supplier
+    list recognises the same name on its own."""
+    __tablename__ = "match_links"
+    id = db.Column(db.Integer, primary_key=True)
+    supplier = db.Column(db.String(120), default="")      # supplier/warehouse the name came from
+    raw_name = db.Column(db.String(255), nullable=False)   # the supplier's own text
+    medicine_no = db.Column(db.String(32))                 # our MEDICINE_CARD item (null if ignored)
+    status = db.Column(db.String(16), default="linked")    # linked | ignored
+    at = db.Column(db.DateTime, server_default=db.func.now())
+    by = db.Column(db.String(120))
+    __table_args__ = (db.UniqueConstraint("supplier", "raw_name",
+                                          name="uq_match_supplier_name"),)
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))

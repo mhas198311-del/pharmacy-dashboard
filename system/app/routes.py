@@ -4,7 +4,7 @@ from flask import (Blueprint, render_template, request, redirect, url_for,
                    abort, flash)
 from flask_login import login_user, logout_user, login_required, current_user
 from . import db
-from .models import User, GalaxyRow, SyncLog
+from .models import User, GalaxyRow, SyncLog, MatchLink
 
 bp = Blueprint("main", __name__)
 
@@ -131,6 +131,66 @@ def ingest(table):
     db.session.add(SyncLog(source_table=table, rows=n, note=payload.get("note")))
     db.session.commit()
     return {"ok": True, "table": table, "rows": n}, 200
+
+
+@bp.route("/api/items")
+@login_required
+def api_items():
+    """Live search over our synced Galaxy items (MEDICINE_CARD), by name or barcode.
+    The filter runs in the database (JSON text extract) and returns at most 30 rows,
+    so we never load the whole mirror into Python per keystroke."""
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return {"items": []}
+    # escape LIKE wildcards so a stray % or _ in the query can't match everything
+    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    name_col = GalaxyRow.data["TRADE_NAME"].as_string()
+    bc_col = GalaxyRow.data["BAR_CODE"].as_string()
+    rows = (db.session.query(GalaxyRow.data)
+            .filter(GalaxyRow.source_table == "MEDICINE_CARD")
+            .filter(db.or_(name_col.ilike(like, escape="\\"), bc_col == q))
+            .limit(30).all())
+    out = [{"no": d.get("MEDICINE_NO"), "name": str(d.get("TRADE_NAME") or ""),
+            "barcode": str(d.get("BAR_CODE") or ""), "qty": d.get("QTY")}
+           for (d,) in rows]
+    return {"items": out}
+
+
+@bp.route("/api/match", methods=["GET", "POST"])
+@login_required
+def api_match():
+    """Save (POST) or look up (GET) the link from a supplier's raw item name to
+    one of our items. Saving is what makes the system recognise the name next time."""
+    if request.method == "GET":
+        raw = (request.args.get("raw_name") or "").strip()
+        supplier = (request.args.get("supplier") or "").strip()
+        if not raw:
+            return {"link": None}
+        link = MatchLink.query.filter_by(supplier=supplier, raw_name=raw).first()
+        if not link:
+            return {"link": None}
+        return {"link": {"status": link.status, "medicine_no": link.medicine_no}}
+
+    data = request.get_json(force=True, silent=True) or {}
+    raw = (data.get("raw_name") or "").strip()
+    if not raw:
+        return {"ok": False, "error": "raw_name required"}, 400
+    supplier = (data.get("supplier") or "").strip()
+    action = data.get("action") or "link"
+    link = MatchLink.query.filter_by(supplier=supplier, raw_name=raw).first()
+    if not link:
+        link = MatchLink(supplier=supplier, raw_name=raw)
+        db.session.add(link)
+    if action == "ignore":
+        link.status, link.medicine_no = "ignored", None
+    else:
+        mno = data.get("medicine_no")
+        if mno in (None, ""):
+            return {"ok": False, "error": "medicine_no required"}, 400
+        link.status, link.medicine_no = "linked", str(mno)
+    link.by = getattr(current_user, "name", None)
+    db.session.commit()
+    return {"ok": True, "status": link.status, "medicine_no": link.medicine_no}
 
 
 @bp.route("/sync-status")
