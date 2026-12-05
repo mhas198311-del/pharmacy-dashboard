@@ -30,7 +30,11 @@
             : /^Staff/.test(SCREEN) ? STAFF
             : PC_SECTION;
     root.querySelectorAll('a[href="#"], a:not([href])').forEach(function (a) {
-      var t = txt(a), target = map[t];
+      var raw = txt(a);
+      // tab labels may carry a trailing count badge ("المطابقة ٣٢"): strip digits
+      // (Arabic ٠-٩ and Latin), spaces and parens off the end before matching.
+      var t = raw.replace(/[\s\d٠-٩()]+$/, "").trim();
+      var target = map[t] || map[raw];
       if (!target) return;
       a.setAttribute("href", "/s/" + target);
       a.dataset.nav = "1";                    // tell the tab handler to let it navigate
