@@ -133,6 +133,27 @@ def ingest(table):
     return {"ok": True, "table": table, "rows": n}, 200
 
 
+@bp.route("/api/items")
+@login_required
+def api_items():
+    """Live search over our synced Galaxy items (MEDICINE_CARD), by name or barcode."""
+    q = (request.args.get("q") or "").strip()
+    if len(q) < 2:
+        return {"items": []}
+    ql = q.lower()
+    out = []
+    rows = db.session.query(GalaxyRow.data).filter_by(source_table="MEDICINE_CARD").all()
+    for (d,) in rows:
+        name = str(d.get("TRADE_NAME") or "")
+        bc = str(d.get("BAR_CODE") or "")
+        if ql in name.lower() or (q and q == bc):
+            out.append({"no": d.get("MEDICINE_NO"), "name": name,
+                        "barcode": bc, "qty": d.get("QTY")})
+            if len(out) >= 30:
+                break
+    return {"items": out}
+
+
 @bp.route("/sync-status")
 @login_required
 def sync_status():
