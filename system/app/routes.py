@@ -193,6 +193,31 @@ def api_match():
     return {"ok": True, "status": link.status, "medicine_no": link.medicine_no}
 
 
+@bp.route("/api/suppliers")
+@login_required
+def api_suppliers():
+    """Supplier list (name, balance, item count) for the suppliers screen."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import galaxy
+    cc = request.args.get("cost_center", "0") or None
+    return {"suppliers": galaxy.suppliers(cost_center=cc)}
+
+
+@bp.route("/api/supplier/<agent_no>")
+@login_required
+def api_supplier(agent_no):
+    """One supplier: header + account statement."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import galaxy
+    cc = request.args.get("cost_center", "0") or None
+    d = galaxy.supplier_detail(agent_no, cost_center=cc)
+    if d is None:
+        abort(404)
+    return d
+
+
 @bp.route("/sync-status")
 @login_required
 def sync_status():
