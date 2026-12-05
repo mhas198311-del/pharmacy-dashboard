@@ -20,6 +20,12 @@
       "sql": "queries\\medicine_agent.sql",
       "key": "MED_AGENT_NO",
       "columns": ["MED_AGENT_NO","MED_AGENT_NAME"]
+    },
+    {
+      "table": "CHAIN_MED_INVENTORY",
+      "sql": "queries\\chain_med_inventory.sql",
+      "key": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","COST_CENTER"],
+      "columns": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","QTY","AVG_COST","PHARMACY_PRICE","PUBLIC_PRICE","PURCHASE_AVG","COST_CENTER"]
     }
   ]
 }
