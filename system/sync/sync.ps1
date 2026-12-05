@@ -39,6 +39,15 @@ try {
   $sqlplus = Join-Path $cfg.instantClient "sqlplus.exe"
   if (-not (Test-Path $cfg.outDir)) { New-Item -ItemType Directory -Path $cfg.outDir | Out-Null }
 
+  # --- warm up the cloud (free tier sleeps when idle; the first hit can take ~1 min) ---
+  if (-not $DryRun) {
+    $wake = "{0}/login" -f $cfg.cloudBase.TrimEnd('/')
+    for ($w = 1; $w -le 20; $w++) {
+      try { Invoke-WebRequest -Uri $wake -TimeoutSec 60 -UseBasicParsing | Out-Null; break }
+      catch { Log ("  waking cloud ({0}) ..." -f $w); Start-Sleep -Seconds 5 }
+    }
+  }
+
   foreach ($job in $cfg.jobs) {
     $sqlFile = Join-Path $here $job.sql
     $csv     = Join-Path $cfg.outDir ("{0}.csv" -f $job.table)
@@ -68,9 +77,19 @@ try {
     for ($i = 0; $i -lt $count; $i += $cfg.batchSize) {
       $slice = $rows[$i..([Math]::Min($i + $cfg.batchSize - 1, $count - 1))]
       $body  = @{ key = $job.key; note = "scheduled"; rows = $slice } | ConvertTo-Json -Depth 5 -Compress
-      $resp  = Invoke-RestMethod -Uri $uri -Method Post -Body $body `
-               -ContentType "application/json; charset=utf-8" `
-               -Headers @{ "X-Sync-Token" = $token } -TimeoutSec 120
+      # retry each batch: a sleeping/restarting free-tier server can drop one mid-flight
+      $resp = $null
+      for ($try = 1; $try -le 4; $try++) {
+        try {
+          $resp = Invoke-RestMethod -Uri $uri -Method Post -Body $body `
+                  -ContentType "application/json; charset=utf-8" `
+                  -Headers @{ "X-Sync-Token" = $token } -TimeoutSec 120
+          break
+        } catch {
+          if ($try -eq 4) { throw }
+          Log ("  batch retry {0} ({1})" -f $try, $_.Exception.Message); Start-Sleep -Seconds ($try * 5)
+        }
+      }
       $sent += [int]$resp.rows
     }
     Log ("  {0} rows pushed to cloud" -f $sent)
