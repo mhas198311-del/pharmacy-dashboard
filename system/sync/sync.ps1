@@ -26,7 +26,7 @@ try {
   if (-not $DryRun) {
     $tokFile = Join-Path $here "token.dat"
     if (-not (Test-Path $tokFile)) { throw "token.dat missing - run setup.ps1 first." }
-    $sec  = Get-Content -Raw -Path $tokFile | ConvertTo-SecureString
+    $sec  = ((Get-Content -Raw -Path $tokFile).Trim()) | ConvertTo-SecureString
     $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
     $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)

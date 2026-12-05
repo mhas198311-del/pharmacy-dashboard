@@ -25,9 +25,14 @@ ConvertFrom-SecureString $sec | Set-Content -Path (Join-Path $here "token.dat") 
 Write-Host "token.dat written (encrypted, this user only)."
 
 # --- scheduled task: hourly ---
-$ps      = (Get-Command powershell.exe).Source
-$script  = Join-Path $here "sync.ps1"
-$action  = "`"$ps`" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
-schtasks /Create /F /TN "H2O Galaxy Sync" /SC HOURLY /TR $action | Out-Null
+# Use the ScheduledTasks module (not schtasks.exe) so the spaced path is quoted correctly.
+$ps     = (Get-Command powershell.exe).Source
+$script = Join-Path $here "sync.ps1"
+$arg    = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $script
+$act    = New-ScheduledTaskAction -Execute $ps -Argument $arg
+$trig   = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddHours((Get-Date).Hour + 1) `
+          -RepetitionInterval (New-TimeSpan -Hours 1)
+Register-ScheduledTask -TaskName "H2O Galaxy Sync" -Action $act -Trigger $trig -Force `
+          -Description "H2O Galaxy read-only sync (hourly)" | Out-Null
 Write-Host "Scheduled task 'H2O Galaxy Sync' created (hourly)."
 Write-Host "Setup done. Test now with:  powershell -File `"$script`" -DryRun"
