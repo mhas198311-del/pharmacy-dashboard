@@ -136,21 +136,23 @@ def ingest(table):
 @bp.route("/api/items")
 @login_required
 def api_items():
-    """Live search over our synced Galaxy items (MEDICINE_CARD), by name or barcode."""
+    """Live search over our synced Galaxy items (MEDICINE_CARD), by name or barcode.
+    The filter runs in the database (JSON text extract) and returns at most 30 rows,
+    so we never load the whole mirror into Python per keystroke."""
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return {"items": []}
-    ql = q.lower()
-    out = []
-    rows = db.session.query(GalaxyRow.data).filter_by(source_table="MEDICINE_CARD").all()
-    for (d,) in rows:
-        name = str(d.get("TRADE_NAME") or "")
-        bc = str(d.get("BAR_CODE") or "")
-        if ql in name.lower() or (q and q == bc):
-            out.append({"no": d.get("MEDICINE_NO"), "name": name,
-                        "barcode": bc, "qty": d.get("QTY")})
-            if len(out) >= 30:
-                break
+    # escape LIKE wildcards so a stray % or _ in the query can't match everything
+    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    name_col = GalaxyRow.data["TRADE_NAME"].as_string()
+    bc_col = GalaxyRow.data["BAR_CODE"].as_string()
+    rows = (db.session.query(GalaxyRow.data)
+            .filter(GalaxyRow.source_table == "MEDICINE_CARD")
+            .filter(db.or_(name_col.ilike(like, escape="\\"), bc_col == q))
+            .limit(30).all())
+    out = [{"no": d.get("MEDICINE_NO"), "name": str(d.get("TRADE_NAME") or ""),
+            "barcode": str(d.get("BAR_CODE") or ""), "qty": d.get("QTY")}
+           for (d,) in rows]
     return {"items": out}
 
 
