@@ -5,11 +5,15 @@
 # nothing under C:\MGS is touched. The cloud token is read from token.dat (DPAPI).
 [CmdletBinding()]
 param(
-  [string]$ConfigPath = (Join-Path $PSScriptRoot "config.json"),
-  [switch]$DryRun     # read + build payloads but do not POST
+  [string]$ConfigPath,     # defaults to config.json next to this script
+  [switch]$DryRun          # read + build payloads but do not POST
 )
 $ErrorActionPreference = "Stop"
+# $PSScriptRoot can be empty in a param() default on Windows PowerShell 5.1, so
+# resolve the script folder here in the body instead.
 $here = $PSScriptRoot
+if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
+if (-not $ConfigPath) { $ConfigPath = Join-Path $here "config.json" }
 $log  = Join-Path $here "sync.log"
 function Log($m){ $line = "{0}  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $m
                   Add-Content -Path $log -Value $line -Encoding UTF8; Write-Host $line }
@@ -42,10 +46,15 @@ try {
 
     Log ("read {0} ..." -f $job.table)
     # password is piped from its file (as RUN.bat does); it is never shown here.
-    $cmd = '"{0}" -S -L {1} "@{2}" "{3}" < "{4}"' -f `
-           $sqlplus, $cfg.connect, $sqlFile, $csv, $cfg.passwordFile
+    # SQL*Plus stdout/stderr go to a per-table log so real Oracle errors are visible.
+    $splog = Join-Path $cfg.outDir ("{0}.sqlplus.log" -f $job.table)
+    $cmd = '"{0}" -S -L {1} "@{2}" "{3}" < "{4}" > "{5}" 2>&1' -f `
+           $sqlplus, $cfg.connect, $sqlFile, $csv, $cfg.passwordFile, $splog
     & cmd.exe /c $cmd | Out-Null
-    if (-not (Test-Path $csv)) { throw ("SQL*Plus produced no output for {0}" -f $job.table) }
+    if (-not (Test-Path $csv)) {
+      $tail = if (Test-Path $splog) { (Get-Content $splog -Tail 8) -join " | " } else { "(no log)" }
+      throw ("SQL*Plus produced no output for {0}: {1}" -f $job.table, $tail)
+    }
 
     $rows  = Import-Csv -Path $csv -Header $job.columns -Encoding UTF8 |
              Where-Object { $_.($job.columns[0]) -ne $null -and $_.($job.columns[0]).Trim() -ne "" }

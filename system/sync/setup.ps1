@@ -5,6 +5,7 @@
 param([string]$Token)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
+if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 
 # --- config.json ---
 $cfgPath = Join-Path $here "config.json"
