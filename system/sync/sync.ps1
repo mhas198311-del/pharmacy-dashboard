@@ -1,7 +1,8 @@
 # H2O Galaxy sync - READ ONLY.
-# Reads selected Galaxy tables with SQL*Plus (SET TRANSACTION READ ONLY + ROLLBACK),
-# then pushes rows to the cloud over HTTPS. It never writes to Galaxy and never
-# touches C:\MGS. The secret token is read from token.dat (DPAPI, this user only).
+# Mirrors the existing RUN.bat: Instant Client + "PMS@GALAXY", password piped from
+# tools\pms_password.txt (never read or shown here). Each query runs READ ONLY and
+# ROLLBACKs. Rows are pushed to the cloud over HTTPS. Nothing is written to Galaxy;
+# nothing under C:\MGS is touched. The cloud token is read from token.dat (DPAPI).
 [CmdletBinding()]
 param(
   [string]$ConfigPath = (Join-Path $PSScriptRoot "config.json"),
@@ -16,21 +17,22 @@ function Log($m){ $line = "{0}  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
 try {
   $cfg = Get-Content -Raw -Path $ConfigPath | ConvertFrom-Json
 
-  # --- secret token: decrypt from DPAPI (never logged, never written to disk) ---
+  # --- cloud token: decrypt from DPAPI (never logged, never written to disk) ---
   $token = $null
   if (-not $DryRun) {
     $tokFile = Join-Path $here "token.dat"
     if (-not (Test-Path $tokFile)) { throw "token.dat missing - run setup.ps1 first." }
-    $sec   = Get-Content -Raw -Path $tokFile | ConvertTo-SecureString
-    $bstr  = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    $sec  = Get-Content -Raw -Path $tokFile | ConvertTo-SecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
     $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
   }
 
-  # --- Oracle password read locally at runtime; never printed or sent ---
-  $pw = (Get-Content -Raw -Path $cfg.passwordFile).Trim()
-  $connect = "{0}/{1}@{2}" -f $cfg.oracleUser, $pw, $cfg.tnsAlias
-  $env:NLS_LANG = ".AL32UTF8"
+  # --- Oracle environment, same as RUN.bat (password stays in its file) ---
+  $env:PATH      = "{0};{1}" -f $cfg.instantClient, $env:PATH
+  $env:TNS_ADMIN = $cfg.tnsAdmin
+  $env:NLS_LANG  = $cfg.nlsLang
+  $sqlplus = Join-Path $cfg.instantClient "sqlplus.exe"
   if (-not (Test-Path $cfg.outDir)) { New-Item -ItemType Directory -Path $cfg.outDir | Out-Null }
 
   foreach ($job in $cfg.jobs) {
@@ -39,18 +41,20 @@ try {
     if (Test-Path $csv) { Remove-Item $csv -Force }
 
     Log ("read {0} ..." -f $job.table)
-    # -S silent, -L no reconnect; pass csv path as &1 to the SQL
-    & $cfg.sqlplus -S -L $connect "@$sqlFile" "$csv" | Out-Null
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $csv)) { throw ("SQL*Plus failed for {0}" -f $job.table) }
+    # password is piped from its file (as RUN.bat does); it is never shown here.
+    $cmd = '"{0}" -S -L {1} "@{2}" "{3}" < "{4}"' -f `
+           $sqlplus, $cfg.connect, $sqlFile, $csv, $cfg.passwordFile
+    & cmd.exe /c $cmd | Out-Null
+    if (-not (Test-Path $csv)) { throw ("SQL*Plus produced no output for {0}" -f $job.table) }
 
-    $rows = Import-Csv -Path $csv -Encoding UTF8
+    $rows  = Import-Csv -Path $csv -Header $job.columns -Encoding UTF8 |
+             Where-Object { $_.($job.columns[0]) -ne $null -and $_.($job.columns[0]).Trim() -ne "" }
     $count = @($rows).Count
     Log ("  {0} rows read" -f $count)
-
     if ($DryRun) { continue }
 
     # --- push in batches ---
-    $uri = "{0}/ingest/{1}" -f $cfg.cloudBase.TrimEnd('/'), $job.table
+    $uri  = "{0}/ingest/{1}" -f $cfg.cloudBase.TrimEnd('/'), $job.table
     $sent = 0
     for ($i = 0; $i -lt $count; $i += $cfg.batchSize) {
       $slice = $rows[$i..([Math]::Min($i + $cfg.batchSize - 1, $count - 1))]
