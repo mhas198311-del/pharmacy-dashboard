@@ -4,7 +4,7 @@ from flask import (Blueprint, render_template, request, redirect, url_for,
                    abort, flash)
 from flask_login import login_user, logout_user, login_required, current_user
 from . import db
-from .models import User, GalaxyRow, SyncLog
+from .models import User, GalaxyRow, SyncLog, MatchLink
 
 bp = Blueprint("main", __name__)
 
@@ -154,6 +154,43 @@ def api_items():
             "barcode": str(d.get("BAR_CODE") or ""), "qty": d.get("QTY")}
            for (d,) in rows]
     return {"items": out}
+
+
+@bp.route("/api/match", methods=["GET", "POST"])
+@login_required
+def api_match():
+    """Save (POST) or look up (GET) the link from a supplier's raw item name to
+    one of our items. Saving is what makes the system recognise the name next time."""
+    if request.method == "GET":
+        raw = (request.args.get("raw_name") or "").strip()
+        supplier = (request.args.get("supplier") or "").strip()
+        if not raw:
+            return {"link": None}
+        link = MatchLink.query.filter_by(supplier=supplier, raw_name=raw).first()
+        if not link:
+            return {"link": None}
+        return {"link": {"status": link.status, "medicine_no": link.medicine_no}}
+
+    data = request.get_json(force=True, silent=True) or {}
+    raw = (data.get("raw_name") or "").strip()
+    if not raw:
+        return {"ok": False, "error": "raw_name required"}, 400
+    supplier = (data.get("supplier") or "").strip()
+    action = data.get("action") or "link"
+    link = MatchLink.query.filter_by(supplier=supplier, raw_name=raw).first()
+    if not link:
+        link = MatchLink(supplier=supplier, raw_name=raw)
+        db.session.add(link)
+    if action == "ignore":
+        link.status, link.medicine_no = "ignored", None
+    else:
+        mno = data.get("medicine_no")
+        if mno in (None, ""):
+            return {"ok": False, "error": "medicine_no required"}, 400
+        link.status, link.medicine_no = "linked", str(mno)
+    link.by = getattr(current_user, "name", None)
+    db.session.commit()
+    return {"ok": True, "status": link.status, "medicine_no": link.medicine_no}
 
 
 @bp.route("/sync-status")
