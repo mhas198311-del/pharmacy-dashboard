@@ -265,6 +265,8 @@ def sync_status():
     names = {"MEDICINE_CARD": "الأصناف", "MEDICINE_AGENT": "الموردين",
              "CHAIN_MED_INVENTORY": "المخزون والصلاحية",
              "MED_AGENT_COST_BALANCE": "أرصدة الموردين",
-             "PURCHASE_INVOICE": "فواتير الشراء"}
+             "PURCHASE_INVOICE": "فواتير الشراء",
+             "RETURN_DEBIT_VOUCHER_TIT": "مرتجعات للموردين",
+             "RETURN_INVOICE": "إشعارات الموردين"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time

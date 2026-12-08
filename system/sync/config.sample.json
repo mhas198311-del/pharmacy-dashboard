@@ -13,31 +13,120 @@
       "table": "MEDICINE_CARD",
       "sql": "queries\\medicine_card.sql",
       "key": "MEDICINE_NO",
-      "columns": ["MEDICINE_NO","TRADE_NAME","BAR_CODE","MED_AGENT_NO","QTY","PHARMACY_PRICE","PUBLIC_PRICE","PRODUCT_SPEC_CODE"]
+      "columns": [
+        "MEDICINE_NO",
+        "TRADE_NAME",
+        "BAR_CODE",
+        "MED_AGENT_NO",
+        "QTY",
+        "PHARMACY_PRICE",
+        "PUBLIC_PRICE",
+        "PRODUCT_SPEC_CODE"
+      ]
     },
     {
       "table": "MEDICINE_AGENT",
       "sql": "queries\\medicine_agent.sql",
       "key": "MED_AGENT_NO",
-      "columns": ["MED_AGENT_NO","MED_AGENT_NAME","MED_AGENT_NAME_A","PAYMENT_TERM","MED_AGENT_TYPE"]
+      "columns": [
+        "MED_AGENT_NO",
+        "MED_AGENT_NAME",
+        "MED_AGENT_NAME_A",
+        "PAYMENT_TERM",
+        "MED_AGENT_TYPE"
+      ]
     },
     {
       "table": "CHAIN_MED_INVENTORY",
       "sql": "queries\\chain_med_inventory.sql",
       "key": "RID",
-      "columns": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","QTY","AVG_COST","PHARMACY_PRICE","PUBLIC_PRICE","PURCHASE_AVG","COST_CENTER","RID"]
+      "columns": [
+        "MEDICINE_NO",
+        "MEDICINE_PLACE_CODE",
+        "EXPIRE_DATE",
+        "QTY_TYPE",
+        "SER_NO",
+        "QTY",
+        "AVG_COST",
+        "PHARMACY_PRICE",
+        "PUBLIC_PRICE",
+        "PURCHASE_AVG",
+        "COST_CENTER",
+        "RID"
+      ]
     },
     {
       "table": "MED_AGENT_COST_BALANCE",
       "sql": "queries\\med_agent_cost_balance.sql",
-      "key": ["MED_AGENT_NO","COST_CENTER"],
-      "columns": ["MED_AGENT_NO","COST_CENTER","FIRST_BALANCE","CURRENT_BALANCE"]
+      "key": [
+        "MED_AGENT_NO",
+        "COST_CENTER"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "COST_CENTER",
+        "FIRST_BALANCE",
+        "CURRENT_BALANCE"
+      ]
     },
     {
       "table": "PURCHASE_INVOICE",
       "sql": "queries\\purchase_invoice.sql",
-      "key": ["MED_AGENT_NO","INVOICE_NO","INVOICE_DATE","COST_CENTER"],
-      "columns": ["MED_AGENT_NO","INVOICE_NO","INVOICE_DATE","DUE_DATE","PAYMENT_TYPE","TOTAL_INVOICE","TOTAL_DISCOUNT","COST_CENTER","PURCHASE_INVOICE_SER_NO"]
+      "key": [
+        "MED_AGENT_NO",
+        "INVOICE_NO",
+        "INVOICE_DATE",
+        "COST_CENTER"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "INVOICE_NO",
+        "INVOICE_DATE",
+        "DUE_DATE",
+        "PAYMENT_TYPE",
+        "TOTAL_INVOICE",
+        "TOTAL_DISCOUNT",
+        "COST_CENTER",
+        "PURCHASE_INVOICE_SER_NO"
+      ]
+    },
+    {
+      "table": "RETURN_DEBIT_VOUCHER_TIT",
+      "sql": "queries\\return_voucher.sql",
+      "key": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO",
+        "TOTAL_VOUCHER",
+        "RETURN_FLAG",
+        "RETURN_VOU_NO",
+        "COST_CENTER"
+      ]
+    },
+    {
+      "table": "RETURN_INVOICE",
+      "sql": "queries\\return_invoice.sql",
+      "key": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO",
+        "INVOICE_DATE",
+        "INVOICE_VALUE",
+        "NOTE",
+        "INVOICE_TYPE",
+        "RETURN_INVOICE_NO",
+        "COST_CENTER"
+      ]
     }
   ]
 }
