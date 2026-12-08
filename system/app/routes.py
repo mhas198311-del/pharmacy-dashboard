@@ -277,7 +277,11 @@ def sync_status():
              "CHAIN_MED_INVENTORY": "المخزون والصلاحية",
              "MED_AGENT_COST_BALANCE": "أرصدة الموردين",
              "PURCHASE_INVOICE": "فواتير الشراء",
-             "RETURN_DEBIT_VOUCHER_TIT": "مرتجعات للموردين",
-             "RETURN_INVOICE": "إشعارات الموردين"}
+             "RETURN_DEBIT_VOUCHER_TIT": "مرتجعات أولية",
+             "RETURN_INVOICE": "مرتجعات رسمية",
+             "MEDICINE_CLASS": "تصنيفات الأصناف",
+             "SCIENTIFIC_NAME_CODE": "الأسماء العلمية",
+             "MEDICINE_DTL_CARD": "ربط الأصناف بالاسم العلمي",
+             "PRODUCT_SPECIFICATION": "أنواع الأصناف"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time

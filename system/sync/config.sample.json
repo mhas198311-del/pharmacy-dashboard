@@ -21,7 +21,8 @@
         "QTY",
         "PHARMACY_PRICE",
         "PUBLIC_PRICE",
-        "PRODUCT_SPEC_CODE"
+        "PRODUCT_SPEC_CODE",
+        "MEDICINE_CLASS_CODE"
       ]
     },
     {
@@ -112,6 +113,47 @@
         "INVOICE_TYPE",
         "RETURN_INVOICE_NO",
         "COST_CENTER"
+      ]
+    },
+    {
+      "table": "MEDICINE_CLASS",
+      "sql": "queries\\medicine_class.sql",
+      "key": "MEDICINE_CLASS_CODE",
+      "columns": [
+        "MEDICINE_CLASS_CODE",
+        "MEDICINE_CLASS_DESC",
+        "MEDICINE_CLASS_DESC_A"
+      ]
+    },
+    {
+      "table": "SCIENTIFIC_NAME_CODE",
+      "sql": "queries\\scientific_name.sql",
+      "key": "NAME_CODE",
+      "columns": [
+        "NAME_CODE",
+        "SCIENTIFIC_NAME"
+      ]
+    },
+    {
+      "table": "MEDICINE_DTL_CARD",
+      "sql": "queries\\medicine_scientific.sql",
+      "key": [
+        "MEDICINE_NO",
+        "NAME_CODE"
+      ],
+      "columns": [
+        "MEDICINE_NO",
+        "NAME_CODE"
+      ]
+    },
+    {
+      "table": "PRODUCT_SPECIFICATION",
+      "sql": "queries\\product_spec.sql",
+      "key": "PRODUCT_SPEC_CODE",
+      "columns": [
+        "PRODUCT_SPEC_CODE",
+        "PRODUCT_SPECIFICATION",
+        "PRODUCT_SPECIFICATION_A"
       ]
     }
   ]
