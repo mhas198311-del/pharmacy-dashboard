@@ -222,16 +222,14 @@ def target_date(today=None):
 
 
 def _boxes(item, qty_type, q):
-    """Convert a strip (2) / pill (3) quantity to boxes using the item card.
-    ASSUMPTION (verify): TAPE_NO = strips per box, PILLS_NO = pills per strip."""
+    """Convert a strip (2) / piece (3) quantity to boxes using the item card:
+    TAPE_NO = strips per box, PILLS_NO = pieces per box (checked 08-12 on
+    real items, e.g. Panadol Extra 72 = 6 strips, Alfalyte 50 sachets = 50)."""
     t = str(qty_type or "1")
     if t == "1":
         return q
-    strips = _num(item.get("TAPE_NO")) or 0
-    if t == "2":
-        return q / strips if strips else 0
-    pills = _num(item.get("PILLS_NO")) or 0
-    return q / (strips * pills) if strips and pills else 0
+    per = _num(item.get("TAPE_NO" if t == "2" else "PILLS_NO")) or 0
+    return q / per if per else 0
 
 
 def shortages(today=None):
