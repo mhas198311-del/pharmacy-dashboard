@@ -155,6 +155,26 @@
         "PRODUCT_SPECIFICATION",
         "PRODUCT_SPECIFICATION_A"
       ]
+    },
+    {
+      "table": "SALES_SUMMARY",
+      "sql": "queries\\sales_summary.sql",
+      "key": [
+        "MEDICINE_NO",
+        "COST_CENTER",
+        "SALES_TYPE",
+        "SRC"
+      ],
+      "columns": [
+        "MEDICINE_NO",
+        "COST_CENTER",
+        "SALES_TYPE",
+        "SRC",
+        "Q30",
+        "Q180",
+        "Q365",
+        "LAST_SALE"
+      ]
     }
   ]
 }
