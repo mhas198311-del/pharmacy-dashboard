@@ -24,8 +24,8 @@
     {
       "table": "CHAIN_MED_INVENTORY",
       "sql": "queries\\chain_med_inventory.sql",
-      "key": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","COST_CENTER"],
-      "columns": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","QTY","AVG_COST","PHARMACY_PRICE","PUBLIC_PRICE","PURCHASE_AVG","COST_CENTER"]
+      "key": "RID",
+      "columns": ["MEDICINE_NO","MEDICINE_PLACE_CODE","EXPIRE_DATE","QTY_TYPE","SER_NO","QTY","AVG_COST","PHARMACY_PRICE","PUBLIC_PRICE","PURCHASE_AVG","COST_CENTER","RID"]
     },
     {
       "table": "MED_AGENT_COST_BALANCE",
@@ -36,7 +36,7 @@
     {
       "table": "PURCHASE_INVOICE",
       "sql": "queries\\purchase_invoice.sql",
-      "key": ["PURCHASE_INVOICE_SER_NO","COST_CENTER"],
+      "key": ["MED_AGENT_NO","INVOICE_NO","INVOICE_DATE","COST_CENTER"],
       "columns": ["MED_AGENT_NO","INVOICE_NO","INVOICE_DATE","DUE_DATE","PAYMENT_TYPE","TOTAL_INVOICE","TOTAL_DISCOUNT","COST_CENTER","PURCHASE_INVOICE_SER_NO"]
     }
   ]
