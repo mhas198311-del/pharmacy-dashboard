@@ -113,3 +113,63 @@ def supplier_detail(agent_no, since=None):
     return {"no": agent_no, "name": _name(agent),
             "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
             "opening": op, "balance": _balance(op, moves), "statement": stmt}
+
+
+# ---- Near-expiry sheet ------------------------------------------------------
+BRANCH_CC = {"H2O": ("0", ""), "Pharmacity": ("1",)}   # empty centre = H2O (assumed 08-12)
+
+
+def _add_months(d, n):
+    y, m = divmod(d.month - 1 + n, 12)
+    return date(d.year + y, m + 1, min(d.day, 28))
+
+
+def near_expiry(branch="H2O", months=6, today=None):
+    """Shelf stock (places 1 + 3) of one branch expiring within `months`,
+    grouped class -> scientific name -> items (nearest expiry first, then
+    biggest qty). Returns [{"group", "names": [{"name", "items": [...]}]}]."""
+    today = today or date.today()
+    lo, hi = today.isoformat(), _add_months(today, months).isoformat()
+    red = _add_months(today, 2).isoformat()
+    ccs = BRANCH_CC.get(branch, ("0", ""))
+    items = {str(d.get("MEDICINE_NO")): d for d in _rows("MEDICINE_CARD")}
+    classes = {str(d.get("MEDICINE_CLASS_CODE")): (d.get("MEDICINE_CLASS_DESC") or
+               d.get("MEDICINE_CLASS_DESC_A") or "").strip()
+               for d in _rows("MEDICINE_CLASS")}
+    sci_names = {str(d.get("NAME_CODE")): (d.get("SCIENTIFIC_NAME") or "").strip()
+                 for d in _rows("SCIENTIFIC_NAME_CODE")}
+    sci = {}
+    for d in _rows("MEDICINE_DTL_CARD"):
+        n = sci_names.get(str(d.get("NAME_CODE")))
+        if n:
+            sci.setdefault(str(d.get("MEDICINE_NO")), []).append(n)
+
+    lots = {}   # (medicine, expiry) -> qty
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        exp = str(d.get("EXPIRE_DATE") or "")
+        if (str(d.get("MEDICINE_PLACE_CODE")) not in ("1", "3")
+                or str(d.get("COST_CENTER") or "") not in ccs
+                or not (lo <= exp <= hi)):
+            continue
+        q = _num(d.get("QTY"))
+        if q > 0:
+            k = (str(d.get("MEDICINE_NO")), exp)
+            lots[k] = lots.get(k, 0) + q
+
+    tree = {}
+    for (no, exp), q in lots.items():
+        it = items.get(no, {})
+        group = classes.get(str(it.get("MEDICINE_CLASS_CODE")), "") or "Other"
+        name = " + ".join(sorted(set(sci.get(no, [])))) or "—"
+        tree.setdefault(group, {}).setdefault(name, []).append({
+            "trade": (it.get("TRADE_NAME") or no).strip(),
+            "expiry": exp[5:7] + "/" + exp[:4], "red": exp <= red,
+            "exp": exp, "qty": int(q) if q == int(q) else q})
+    out = []
+    for g in sorted(tree, key=lambda s: (s == "Other", s)):
+        names = []
+        for n in sorted(tree[g], key=lambda s: (s == "—", s.lower())):
+            its = sorted(tree[g][n], key=lambda i: (i["exp"], -i["qty"]))
+            names.append({"name": n, "rows": its})
+        out.append({"group": g, "names": names})
+    return out

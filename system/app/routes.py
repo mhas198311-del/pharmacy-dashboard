@@ -98,6 +98,8 @@ def screen(name):
         abort(404)
     if current_user.role != "admin" and name not in STAFF_ALLOWED:
         abort(403)
+    if name == "PrintNearExpiry":
+        return redirect(url_for("main.print_near_expiry"))
     m = _META[name]
     ctx = {}
     if name == "PCSuppliers":
@@ -234,6 +236,23 @@ def api_match():
     link.by = getattr(current_user, "name", None)
     db.session.commit()
     return {"ok": True, "status": link.status, "medicine_no": link.medicine_no}
+
+
+@bp.route("/print/near-expiry")
+@login_required
+def print_near_expiry():
+    """Monthly A4 near-expiry sheet per pharmacy (English, LTR)."""
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from . import galaxy
+    branch = request.args.get("branch", "H2O")
+    if branch not in galaxy.BRANCH_CC:
+        branch = "H2O"
+    groups = galaxy.near_expiry(branch)
+    count = sum(len(n["rows"]) for g in groups for n in g["names"])
+    return render_template("print_near_expiry.html", branch=branch, groups=groups,
+                           count=count, today=date.today().strftime("%d/%m/%Y"))
 
 
 @bp.route("/api/suppliers")
