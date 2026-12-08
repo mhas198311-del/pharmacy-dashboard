@@ -102,6 +102,15 @@ def screen(name):
         return redirect(url_for("main.print_near_expiry"))
     m = _META[name]
     ctx = {}
+    if name == "PCOrders":
+        from datetime import timedelta
+        from . import galaxy
+        ctx["short"] = galaxy.shortages()
+        ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
+        t = galaxy.target_date()
+        ctx["target"] = "%d/%d" % (t.day, t.month)
+        last = SyncLog.query.order_by(SyncLog.at.desc()).first()
+        ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%H:%M") if last else "—"
     if name == "PCSuppliers":
         from . import galaxy
         ctx["sups"] = galaxy.suppliers()
