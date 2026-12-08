@@ -99,8 +99,14 @@ def screen(name):
     if current_user.role != "admin" and name not in STAFF_ALLOWED:
         abort(403)
     m = _META[name]
+    ctx = {}
+    if name == "PCSuppliers":
+        from . import galaxy
+        ctx["sups"] = galaxy.suppliers()
+        pick = request.args.get("agent") or (ctx["sups"][0]["no"] if ctx["sups"] else "")
+        ctx["sup"] = galaxy.supplier_detail(pick) if pick else None
     return render_template("viewer.html", name=name, meta=m,
-                           template="screens/%s.html" % name)
+                           template="screens/%s.html" % name, **ctx)
 
 
 # ---- Galaxy read-only sync ingest -------------------------------------------
@@ -233,26 +239,31 @@ def api_match():
 @bp.route("/api/suppliers")
 @login_required
 def api_suppliers():
-    """Supplier list (name, balance, item count) for the suppliers screen."""
     if current_user.role != "admin":
         abort(403)
     from . import galaxy
-    cc = request.args.get("cost_center", "0") or None
-    return {"suppliers": galaxy.suppliers(cost_center=cc)}
+    return {"suppliers": galaxy.suppliers()}
 
 
-@bp.route("/api/supplier/<agent_no>")
+@bp.route("/supplier/<agent_no>/opening", methods=["POST"])
 @login_required
-def api_supplier(agent_no):
-    """One supplier: header + account statement."""
+def supplier_opening(agent_no):
+    """Save the opening balance + its date that mohamad enters for a supplier."""
     if current_user.role != "admin":
         abort(403)
-    from . import galaxy
-    cc = request.args.get("cost_center", "0") or None
-    d = galaxy.supplier_detail(agent_no, cost_center=cc)
-    if d is None:
-        abort(404)
-    return d
+    from datetime import date
+    from .models import SupplierOpening
+    try:
+        amount = float(request.form.get("amount", "").replace(",", ""))
+        day = date.fromisoformat(request.form.get("date", ""))
+    except ValueError:
+        flash("اكتب الرصيد والتاريخ صح")
+        return redirect(url_for("main.screen", name="PCSuppliers", agent=agent_no))
+    op = db.session.get(SupplierOpening, agent_no) or SupplierOpening(agent_no=agent_no)
+    op.amount, op.date, op.by = amount, day, current_user.name
+    db.session.add(op)
+    db.session.commit()
+    return redirect(url_for("main.screen", name="PCSuppliers", agent=agent_no))
 
 
 @bp.route("/sync-status")

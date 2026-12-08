@@ -56,20 +56,6 @@
       ]
     },
     {
-      "table": "MED_AGENT_COST_BALANCE",
-      "sql": "queries\\med_agent_cost_balance.sql",
-      "key": [
-        "MED_AGENT_NO",
-        "COST_CENTER"
-      ],
-      "columns": [
-        "MED_AGENT_NO",
-        "COST_CENTER",
-        "FIRST_BALANCE",
-        "CURRENT_BALANCE"
-      ]
-    },
-    {
       "table": "PURCHASE_INVOICE",
       "sql": "queries\\purchase_invoice.sql",
       "key": [

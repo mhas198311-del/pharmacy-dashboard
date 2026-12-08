@@ -98,7 +98,7 @@
   try {
     root.querySelectorAll('input[type="text"], input[type="search"], input:not([type])').forEach(function (inp) {
       var ph = (inp.getAttribute("placeholder") || "");
-      if (!/بحث|ابحث|search/i.test(ph)) return;
+      if (!/بحث|ابحث|search/i.test(ph) || inp.id === "supq") return;
       var scope = inp.closest("div[dir], main, section, body") || root;
       var tbl = scope.querySelector("table");
       inp.addEventListener("input", function () {
@@ -136,7 +136,7 @@
     var ACT = /^(طلب|حفظ|حفظ المقترح|سداد|اعتمد|اعتمد المقترح|إرسال|ابعت|أكّد|وافقوا|إضافة دفعة|احفظ|دخول|حفظ ✓|احفظ وادخل)/;
     root.querySelectorAll("button").forEach(function (b) {
       var label = txt(b);
-      if (!ACT.test(label)) return;
+      if (!ACT.test(label) || b.type === "submit") return;
       b.addEventListener("click", function (e) {
         e.preventDefault();
         if (b.dataset.done === "1") return;

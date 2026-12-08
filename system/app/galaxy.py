@@ -1,11 +1,15 @@
-"""Read helpers over the Galaxy mirror (GalaxyRow).
+"""Read helpers over the pharmacy-program mirror (GalaxyRow). READ-ONLY.
 
-Everything here is READ-ONLY over the synced snapshot. Each function returns
-plain dicts/lists so routes and tests stay simple. Numbers in the mirror are
-stored as strings (CSV import), so we parse defensively.
+Supplier balance (agreement + mohamad 08-12): the program's own balances are
+not accurate, so balance = opening balance mohamad enters (with its date)
++ credit purchase invoices - official returns after that date - our payments
+(payments come from our own receipts screen, not built yet).
 """
+from datetime import date
 from . import db
-from .models import GalaxyRow
+from .models import GalaxyRow, SupplierOpening
+
+CREDIT = "3"   # PURCHASE_INVOICE.PAYMENT_TYPE: 3 = on account (1 cash, 2 cheque)
 
 
 def _num(v, default=0.0):
@@ -17,91 +21,95 @@ def _num(v, default=0.0):
 
 
 def _rows(table):
-    """All data dicts for one mirror table."""
     return [d for (d,) in db.session.query(GalaxyRow.data)
             .filter(GalaxyRow.source_table == table).all()]
 
 
-def _sellable(place):
-    """Sellable places: 1 = shelf, 3 = loft. 2 = warehouse (not sellable)."""
-    return str(place) in ("1", "3")
+def _no(d):
+    return str(d.get("MED_AGENT_NO") or "").strip()
 
 
-def item_agent_counts(cost_center=None):
-    """How many of our items each supplier (agent) has. {agent_no: count}."""
-    counts = {}
-    for d in _rows("MEDICINE_CARD"):
-        a = str(d.get("MED_AGENT_NO") or "").strip()
-        if a:
-            counts[a] = counts.get(a, 0) + 1
-    return counts
+def _name(d):
+    return (d.get("MED_AGENT_NAME_A") or d.get("MED_AGENT_NAME") or "").strip()
 
 
-def suppliers(cost_center="0"):
-    """Supplier list with current balance and item count, name-sorted.
-    cost_center None = all centres combined."""
-    balances = {}
-    for d in _rows("MED_AGENT_COST_BALANCE"):
-        if cost_center is not None and str(d.get("COST_CENTER")) != str(cost_center):
+def _moves(agent_no=None):
+    """Statement lines per supplier: credit invoices (debit) and official
+    returns (credit). {agent_no: [line, ...]} sorted by date."""
+    out = {}
+    for d in _rows("PURCHASE_INVOICE"):
+        no = _no(d)
+        if (agent_no and no != agent_no) or str(d.get("PAYMENT_TYPE")) != CREDIT:
             continue
-        no = str(d.get("MED_AGENT_NO") or "").strip()
-        balances[no] = balances.get(no, 0.0) + _num(d.get("CURRENT_BALANCE"))
-    counts = item_agent_counts()
-    out = []
-    for d in _rows("MEDICINE_AGENT"):
-        no = str(d.get("MED_AGENT_NO") or "").strip()
-        if not no:
+        out.setdefault(no, []).append({
+            "date": str(d.get("INVOICE_DATE") or ""), "desc": "فاتورة شراء",
+            "number": str(d.get("INVOICE_NO") or ""),
+            "debit": _num(d.get("TOTAL_INVOICE")), "credit": 0.0})
+    for d in _rows("RETURN_INVOICE"):
+        no = _no(d)
+        if agent_no and no != agent_no:
             continue
-        name = (d.get("MED_AGENT_NAME_A") or d.get("MED_AGENT_NAME") or "").strip()
-        out.append({
-            "no": no,
-            "name": name or ("وكيل " + no),
-            "balance": round(balances.get(no, 0.0), 3),
-            "items": counts.get(no, 0),
-        })
-    out.sort(key=lambda s: (-s["balance"], s["name"]))
+        out.setdefault(no, []).append({
+            "date": str(d.get("RETURN_DATE") or ""), "desc": "مرتجع رسمي",
+            "number": str(d.get("RETURN_INVOICE_NO") or d.get("SERIAL_NO") or ""),
+            "debit": 0.0, "credit": _num(d.get("INVOICE_VALUE"))})
+    for v in out.values():
+        v.sort(key=lambda m: m["date"])
     return out
 
 
-def supplier_detail(agent_no, cost_center="0"):
-    """One supplier: header fields + a statement built from opening balance and
-    purchase invoices (debit). Returns None if the agent is unknown.
-    Rep (مندوب) name/number are NOT taken from the pharmacy program — its card
-    numbers are old (agreement 03-12); reps are added in the app instead."""
+def _balance(opening, moves):
+    """Opening + moves on/after its date. None when no opening entered yet."""
+    if opening is None:
+        return None
+    since = opening.date.isoformat()
+    return round(opening.amount + sum(m["debit"] - m["credit"]
+                                      for m in moves if m["date"] >= since), 3)
+
+
+def suppliers():
+    """All suppliers: name, balance (None until an opening is entered) and
+    last invoice date. Most recently active first."""
+    openings = {o.agent_no: o for o in SupplierOpening.query.all()}
+    moves = _moves()
+    out = []
+    for d in _rows("MEDICINE_AGENT"):
+        no = _no(d)
+        if not no:
+            continue
+        mv = moves.get(no, [])
+        out.append({"no": no, "name": _name(d) or ("مورد " + no),
+                    "balance": _balance(openings.get(no), mv),
+                    "last": mv[-1]["date"] if mv else ""})
+    out.sort(key=lambda s: s["last"], reverse=True)
+    return out
+
+
+def supplier_detail(agent_no, since=None):
+    """One supplier with its statement from `since` (default: start of last
+    month), opening line first and a running balance."""
     agent_no = str(agent_no).strip()
-    agent = next((d for d in _rows("MEDICINE_AGENT")
-                  if str(d.get("MED_AGENT_NO") or "").strip() == agent_no), None)
+    agent = next((d for d in _rows("MEDICINE_AGENT") if _no(d) == agent_no), None)
     if agent is None:
         return None
-    bal = next((d for d in _rows("MED_AGENT_COST_BALANCE")
-                if str(d.get("MED_AGENT_NO") or "").strip() == agent_no
-                and str(d.get("COST_CENTER")) == str(cost_center)), None)
-    opening = _num(bal.get("FIRST_BALANCE")) if bal else 0.0
-    current = _num(bal.get("CURRENT_BALANCE")) if bal else 0.0
-
-    invs = [d for d in _rows("PURCHASE_INVOICE")
-            if str(d.get("MED_AGENT_NO") or "").strip() == agent_no
-            and (cost_center is None or str(d.get("COST_CENTER")) == str(cost_center))]
-    invs.sort(key=lambda d: str(d.get("INVOICE_DATE") or ""))
-    statement = [{"date": "", "desc": "رصيد أول المدة", "number": "",
-                  "debit": None, "credit": None, "balance": round(opening, 3)}]
-    running = opening
-    for d in invs:
-        total = _num(d.get("TOTAL_INVOICE"))
-        running += total
-        statement.append({
-            "date": str(d.get("INVOICE_DATE") or ""),
-            "desc": "فاتورة شراء",
-            "number": str(d.get("INVOICE_NO") or ""),
-            "debit": round(total, 3),
-            "credit": None,
-            "balance": round(running, 3),
-        })
-    return {
-        "no": agent_no,
-        "name": (agent.get("MED_AGENT_NAME_A") or agent.get("MED_AGENT_NAME") or "").strip(),
-        "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
-        "balance": round(current, 3),
-        "invoices": len(invs),
-        "statement": statement,
-    }
+    op = db.session.get(SupplierOpening, agent_no)
+    moves = _moves(agent_no).get(agent_no, [])
+    if since is None:
+        t = date.today()
+        since = date(t.year - (t.month == 1), (t.month - 2) % 12 + 1, 1)
+    stmt = []
+    if op is not None:
+        start = max(since, op.date).isoformat()
+        run = _balance(op, [m for m in moves if m["date"] < start])
+        stmt.append({"date": start, "desc": "رصيد أول المدة", "number": "",
+                     "debit": None, "credit": None, "balance": run})
+        for m in moves:
+            if m["date"] >= start:
+                run = round(run + m["debit"] - m["credit"], 3)
+                stmt.append(dict(m, balance=run))
+    else:   # no opening yet: show the moves only, without a balance
+        stmt = [dict(m, balance=None) for m in moves
+                if m["date"] >= since.isoformat()]
+    return {"no": agent_no, "name": _name(agent),
+            "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
+            "opening": op, "balance": _balance(op, moves), "statement": stmt}

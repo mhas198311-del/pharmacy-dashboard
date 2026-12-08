@@ -60,6 +60,18 @@ class MatchLink(db.Model):
                                           name="uq_match_supplier_name"),)
 
 
+class SupplierOpening(db.Model):
+    """Opening balance mohamad enters per supplier (the pharmacy program's own
+    balances are not accurate). Balance = this + credit invoices - official
+    returns after its date - our payments."""
+    __tablename__ = "supplier_openings"
+    agent_no = db.Column(db.String(32), primary_key=True)
+    amount = db.Column(db.Float, nullable=False, default=0.0)
+    date = db.Column(db.Date, nullable=False)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
