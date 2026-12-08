@@ -55,13 +55,36 @@
           <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">شيكات لسا ما انصرفت</div><div style="font-size: 20px; font-weight: 700; color: #0B3C5D">0</div></div>
         </div>
         <div style="display: flex; gap: 20px; border-bottom: 1px solid #D5E2EC; font-size: 14px">
-          <a href="#" style="padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700">كشف الحساب</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E">ملاحظات المندوب</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E">المرتجع الأولي</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E">التوالف</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E">النواقص</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E">بضاعته بالمستودع</a>
+          <a href="?agent={{ sup.no }}&tab=statement" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'statement' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">كشف الحساب</a>
+          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">ملاحظات المندوب</a>
+          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">المرتجع الأولي</a>
+          <a href="?agent={{ sup.no }}&tab=expiring" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'expiring' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">التوالف</a>
+          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">النواقص</a>
+          <a href="?agent={{ sup.no }}&tab=stock" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'stock' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">بضاعته بالمستودع</a>
         </div>
+        {% if tab == 'stock' %}
+        <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الصنف</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الانتهاء</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الكمية</th></tr></thead>
+          <tbody>
+          {% for r in wh %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right" dir="ltr">{{ r.trade }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center{{ '; color: #C62828; font-weight: 700' if r.expired }}">{{ r.expiry }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.qty|int }}</td></tr>
+          {% else %}<tr><td colspan="3" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في إله بضاعة بالمستودع</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">بضاعته بالمستودع (مش على الرف) · المنتهي بالأحمر</span>
+        {% elif tab == 'expiring' %}
+        <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الصنف</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الانتهاء</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">H2O</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">Pharmacity</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">المستودع</th></tr></thead>
+          <tbody>
+          {% for r in exp %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right" dir="ltr">{{ r.trade }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center{{ '; color: #C62828; font-weight: 700' if r.expired }}">{{ r.expiry }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o|int or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph|int or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center{{ '; color: #C62828; font-weight: 700' if r.wh }}">{{ r.wh|int or '' }}</td></tr>
+          {% else %}<tr><td colspan="5" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في إله أصناف بتنتهي خلال ٦ شهور</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">المنتهي واللي بينتهي خلال ٦ شهور بالفرعين والمستودع</span>
+        {% else %}
         <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
         <table style="width: 100%; border-collapse: collapse; font-size: 14px">
           <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">التاريخ</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">البيان</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الرقم</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">مدين</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">دائن</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الرصيد</th></tr></thead>
@@ -75,6 +98,7 @@
         </table>
         </div>
         <span style="font-size: 12px; color: #6B7C8C">من بداية الشهر السابق · فواتير الشراء الآجلة والمرتجعات الرسمية تلقائياً من برنامج الصيدلية، والدفعات من نظامنا</span>
+        {% endif %}
       </section>
       {% endif %}
     </div>

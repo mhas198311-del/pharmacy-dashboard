@@ -173,3 +173,38 @@ def near_expiry(branch="H2O", months=6, today=None):
             names.append({"name": n, "rows": its})
         out.append({"group": g, "names": names})
     return out
+
+
+def supplier_stock(agent_no, months=6, today=None):
+    """A supplier's items in our stock. Returns (warehouse, expiring):
+    warehouse = place 2 lots; expiring = lots in any place expiring within
+    `months` (or already expired), with H2O / Pharmacity / warehouse qty."""
+    today = today or date.today()
+    hi = _add_months(today, months).isoformat()
+    now = today.isoformat()
+    agent_no = str(agent_no).strip()
+    mine = {str(d.get("MEDICINE_NO")): (d.get("TRADE_NAME") or "").strip()
+            for d in _rows("MEDICINE_CARD") if _no(d) == agent_no}
+    wh, exp = {}, {}
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        no = str(d.get("MEDICINE_NO"))
+        q = _num(d.get("QTY"))
+        if no not in mine or q <= 0:
+            continue
+        e = str(d.get("EXPIRE_DATE") or "")
+        place = str(d.get("MEDICINE_PLACE_CODE"))
+        if place == "2":
+            k = (no, e)
+            wh[k] = wh.get(k, 0) + q
+        if e and e <= hi:
+            col = "wh" if place == "2" else (
+                "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o")
+            r = exp.setdefault((no, e), {"h2o": 0, "ph": 0, "wh": 0})
+            r[col] += q
+    fmt = lambda e: (e[5:7] + "/" + e[:4]) if e else ""
+    warehouse = sorted(({"trade": mine[n], "expiry": fmt(e), "qty": q,
+                         "expired": bool(e) and e < now, "exp": e}
+                        for (n, e), q in wh.items()), key=lambda r: (r["exp"], r["trade"]))
+    expiring = sorted((dict(v, trade=mine[n], expiry=fmt(e), expired=e < now, exp=e)
+                       for (n, e), v in exp.items()), key=lambda r: (r["exp"], r["trade"]))
+    return warehouse, expiring

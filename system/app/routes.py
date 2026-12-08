@@ -107,6 +107,9 @@ def screen(name):
         ctx["sups"] = galaxy.suppliers()
         pick = request.args.get("agent") or (ctx["sups"][0]["no"] if ctx["sups"] else "")
         ctx["sup"] = galaxy.supplier_detail(pick) if pick else None
+        ctx["tab"] = request.args.get("tab", "statement")
+        if ctx["sup"] and ctx["tab"] in ("stock", "expiring"):
+            ctx["wh"], ctx["exp"] = galaxy.supplier_stock(pick)
     return render_template("viewer.html", name=name, meta=m,
                            template="screens/%s.html" % name, **ctx)
 
