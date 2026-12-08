@@ -72,6 +72,28 @@ class SupplierOpening(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class Cheque(db.Model):
+    """Payment cheque to a supplier, entered in our system (the pharmacy
+    program has no cheques). Status: صادر، مسلّم، مصروف، راجع، ملغى."""
+    __tablename__ = "cheques"
+    id = db.Column(db.Integer, primary_key=True)
+    number = db.Column(db.String(20), nullable=False)
+    agent_no = db.Column(db.String(32), nullable=False)
+    amount = db.Column(db.Float, nullable=False, default=0.0)
+    due_date = db.Column(db.Date, nullable=False)
+    kind = db.Column(db.String(10), default="مطبوع")      # مطبوع | يدوي
+    status = db.Column(db.String(12), default="صادر")
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class Setting(db.Model):
+    """Small key/value settings (e.g. current bank balance)."""
+    __tablename__ = "settings"
+    key = db.Column(db.String(64), primary_key=True)
+    value = db.Column(db.String(255))
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))

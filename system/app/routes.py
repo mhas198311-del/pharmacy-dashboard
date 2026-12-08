@@ -111,6 +111,17 @@ def screen(name):
         ctx["target"] = "%d/%d" % (t.day, t.month)
         last = SyncLog.query.order_by(SyncLog.at.desc()).first()
         ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%H:%M") if last else "—"
+    if name == "PCCheques":
+        from . import galaxy, cheques as chq
+        from .models import Cheque
+        allc = Cheque.query.order_by(Cheque.number.desc()).all()
+        st = request.args.get("status", "")
+        ctx["sup_names"] = {s["no"]: s["name"] for s in galaxy.suppliers()}
+        ctx["cheques"] = [c for c in allc if not st or c.status == st]
+        ctx["status"], ctx["statuses"] = st, chq.STATUSES
+        ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
+        ctx["bank"] = chq.bank_balance()
+        ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
     if name == "PCSuppliers":
         from . import galaxy
         ctx["sups"] = galaxy.suppliers()
@@ -265,6 +276,42 @@ def print_near_expiry():
     count = sum(len(n["rows"]) for g in groups for n in g["names"])
     return render_template("print_near_expiry.html", branch=branch, groups=groups,
                            count=count, today=date.today().strftime("%d/%m/%Y"))
+
+
+@bp.route("/cheques/save", methods=["POST"])
+@login_required
+def cheque_save():
+    """Add a cheque, or change one's amount / status. Also saves the bank balance."""
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from .models import Cheque, Setting
+    f = request.form
+    back = redirect(url_for("main.screen", name="PCCheques", status=f.get("back", "")))
+    try:
+        if "bank" in f:
+            st = db.session.get(Setting, "bank_balance") or Setting(key="bank_balance")
+            st.value = str(float(f["bank"].replace(",", "")))
+            db.session.add(st)
+        elif f.get("id"):
+            c = db.session.get(Cheque, int(f["id"])) or abort(404)
+            if f.get("amount"):
+                c.amount = float(f["amount"].replace(",", ""))
+            if f.get("status"):
+                c.status = f["status"]
+        else:
+            num = f.get("number", "").strip()
+            if not num or not f.get("agent_no"):
+                raise ValueError
+            db.session.add(Cheque(number=num, agent_no=f["agent_no"].strip(),
+                                  amount=float(f.get("amount", "").replace(",", "")),
+                                  due_date=date.fromisoformat(f.get("due", "")),
+                                  kind=f.get("kind") or "مطبوع", by=current_user.name))
+        db.session.commit()
+    except ValueError:
+        db.session.rollback()
+        flash("في خانة ناقصة أو غلط")
+    return back
 
 
 @bp.route("/api/suppliers")
