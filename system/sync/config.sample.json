@@ -19,7 +19,7 @@
       "table": "MEDICINE_AGENT",
       "sql": "queries\\medicine_agent.sql",
       "key": "MED_AGENT_NO",
-      "columns": ["MED_AGENT_NO","MED_AGENT_NAME","MED_AGENT_NAME_A","MED_AGENT_TEL_NO","MANDOUB_NAME","MANDOUB_PHONE_NO","PAYMENT_TERM","MED_AGENT_TYPE"]
+      "columns": ["MED_AGENT_NO","MED_AGENT_NAME","MED_AGENT_NAME_A","PAYMENT_TERM","MED_AGENT_TYPE"]
     },
     {
       "table": "CHAIN_MED_INVENTORY",

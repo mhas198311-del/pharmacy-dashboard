@@ -65,7 +65,9 @@ def suppliers(cost_center="0"):
 
 def supplier_detail(agent_no, cost_center="0"):
     """One supplier: header fields + a statement built from opening balance and
-    purchase invoices (debit). Returns None if the agent is unknown."""
+    purchase invoices (debit). Returns None if the agent is unknown.
+    Rep (مندوب) name/number are NOT taken from the pharmacy program — its card
+    numbers are old (agreement 03-12); reps are added in the app instead."""
     agent_no = str(agent_no).strip()
     agent = next((d for d in _rows("MEDICINE_AGENT")
                   if str(d.get("MED_AGENT_NO") or "").strip() == agent_no), None)
@@ -98,8 +100,6 @@ def supplier_detail(agent_no, cost_center="0"):
     return {
         "no": agent_no,
         "name": (agent.get("MED_AGENT_NAME_A") or agent.get("MED_AGENT_NAME") or "").strip(),
-        "rep": (agent.get("MANDOUB_NAME") or "").strip(),
-        "rep_phone": (agent.get("MANDOUB_PHONE_NO") or "").strip(),
         "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
         "balance": round(current, 3),
         "invoices": len(invs),

@@ -117,20 +117,57 @@ def ingest(table):
     if isinstance(key_cols, str):
         key_cols = [key_cols]
     rows = payload.get("rows") or []
+    if isinstance(rows, dict):          # PowerShell sends a lone row as an object
+        rows = [rows]
     if not key_cols:
         abort(400)
-    n = 0
+    recs = {}
     for row in rows:
-        try:
-            rk = "|".join(str(row.get(k, "")) for k in key_cols)[:160]
-        except Exception:
+        if not isinstance(row, dict):
             continue
-        db.session.merge(GalaxyRow(source_table=table, row_key=rk, data=row,
-                                   synced_at=db.func.now()))
-        n += 1
-    db.session.add(SyncLog(source_table=table, rows=n, note=payload.get("note")))
+        rk = "|".join(str(row.get(k, "")) for k in key_cols)[:160]
+        recs[rk] = {"source_table": table, "row_key": rk, "data": row}
+    now = db.session.query(db.func.now()).scalar()
+    if recs:
+        vals = [dict(r, synced_at=now) for r in recs.values()]
+        if db.engine.dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert
+            st = insert(GalaxyRow.__table__).values(vals)
+            db.session.execute(st.on_conflict_do_update(
+                index_elements=["source_table", "row_key"],
+                set_={"data": st.excluded.data, "synced_at": st.excluded.synced_at}))
+        else:
+            for v in vals:
+                db.session.merge(GalaxyRow(**v))
     db.session.commit()
-    return {"ok": True, "table": table, "rows": n}, 200
+    return {"ok": True, "table": table, "rows": len(recs), "at": now.isoformat()}, 200
+
+
+@bp.route("/ingest/<table>/finish", methods=["POST"])
+def ingest_finish(table):
+    """End of one table's run: drop rows that no longer exist in the pharmacy
+    program (e.g. a sold-out batch) and write ONE log line with rows + duration.
+    Safety: if this run saw under half of what we hold, keep the old rows."""
+    if not INGEST_TOKEN or request.headers.get("X-Sync-Token") != INGEST_TOKEN:
+        abort(401)
+    from datetime import datetime
+    p = request.get_json(force=True, silent=True) or {}
+    seen = int(p.get("rows") or 0)
+    note = str(p.get("note") or "")[:200]
+    q = GalaxyRow.query.filter(GalaxyRow.source_table == table)
+    held = q.count()
+    pruned = 0
+    since = p.get("since")
+    if since and seen and seen * 2 >= held:
+        cut = datetime.fromisoformat(since)
+        pruned = q.filter(GalaxyRow.synced_at < cut).delete(synchronize_session=False)
+    elif since and seen:
+        note = (note + " · ما انحذف شي (قراءة ناقصة؟)").strip(" ·")
+    if pruned:
+        note = (note + " · انحذف %d" % pruned).strip(" ·")
+    db.session.add(SyncLog(source_table=table, rows=seen, note=note))
+    db.session.commit()
+    return {"ok": True, "table": table, "pruned": pruned}, 200
 
 
 @bp.route("/api/items")
@@ -223,5 +260,11 @@ def api_supplier(agent_no):
 def sync_status():
     if current_user.role != "admin":
         abort(403)
+    from datetime import timedelta
     logs = (SyncLog.query.order_by(SyncLog.at.desc()).limit(50).all())
-    return render_template("sync_status.html", logs=logs)
+    names = {"MEDICINE_CARD": "الأصناف", "MEDICINE_AGENT": "الموردين",
+             "CHAIN_MED_INVENTORY": "المخزون والصلاحية",
+             "MED_AGENT_COST_BALANCE": "أرصدة الموردين",
+             "PURCHASE_INVOICE": "فواتير الشراء"}
+    return render_template("sync_status.html", logs=logs, names=names,
+                           tz=timedelta(hours=3))  # Amman time

@@ -1,12 +1,13 @@
--- H2O sync: MED_AGENT_COST_BALANCE (read-only) — current balance owed per
+-- Pharmacy sync: MED_AGENT_COST_BALANCE (read-only) - current balance owed per
 -- supplier (agent), per cost-centre. CURRENT_BALANCE is what we owe the agent
 -- now; FIRST_BALANCE is the opening balance. COST_CENTER 0 = main, 1 = branch.
--- READ ONLY + ROLLBACK; nothing written to Galaxy. Output CSV goes to &1.
+-- READ ONLY + ROLLBACK; nothing written to the pharmacy program. Output CSV goes to &1.
 SET MARKUP CSV ON QUOTE ON
 SET HEADING OFF
 SET FEEDBACK OFF
 SET VERIFY OFF
 SET ECHO OFF
+SET TERMOUT OFF
 SET PAGESIZE 0
 SET LINESIZE 32767
 SET TRIMSPOOL ON

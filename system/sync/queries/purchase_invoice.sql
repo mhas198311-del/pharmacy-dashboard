@@ -1,14 +1,15 @@
--- H2O sync: PURCHASE_INVOICE (read-only) — purchase-invoice HEADERS only, for
+-- Pharmacy sync: PURCHASE_INVOICE (read-only) - purchase-invoice HEADERS only, for
 -- supplier statements and due-date tracking. Detail lines (PURCHASE_DTL_INVOICE,
 -- ~122k rows) are intentionally NOT synced to keep the free-tier DB lean; add a
 -- detail job later only if a drill-down needs it. Dates emitted as YYYY-MM-DD so
 -- they never depend on the Oracle locale. READ ONLY + ROLLBACK; nothing written
--- to Galaxy. Output CSV goes to &1.
+-- to the pharmacy program. Output CSV goes to &1.
 SET MARKUP CSV ON QUOTE ON
 SET HEADING OFF
 SET FEEDBACK OFF
 SET VERIFY OFF
 SET ECHO OFF
+SET TERMOUT OFF
 SET PAGESIZE 0
 SET LINESIZE 32767
 SET TRIMSPOOL ON

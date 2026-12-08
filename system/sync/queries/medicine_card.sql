@@ -1,5 +1,5 @@
--- H2O sync: MEDICINE_CARD (read-only). Output CSV goes to the path passed as &1.
--- READ ONLY is enforced; we ROLLBACK at the end and never write to Galaxy.
+-- Pharmacy sync: MEDICINE_CARD (read-only). Output CSV goes to the path passed as &1.
+-- READ ONLY is enforced; we ROLLBACK at the end and never write to the pharmacy program.
 -- PAGESIZE 0 -> no headers / no page breaks (one clean CSV body; headers are
 -- supplied by the connector), so large tables never repeat a header mid-file.
 SET MARKUP CSV ON QUOTE ON
@@ -7,6 +7,7 @@ SET HEADING OFF
 SET FEEDBACK OFF
 SET VERIFY OFF
 SET ECHO OFF
+SET TERMOUT OFF
 SET PAGESIZE 0
 SET LINESIZE 32767
 SET TRIMSPOOL ON

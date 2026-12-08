@@ -1,7 +1,11 @@
-# H2O Galaxy sync - one-time setup (run once on this PC, as the user who stays logged in).
-# 1) Encrypts the secret token with Windows DPAPI (readable only by THIS user on THIS PC).
-# 2) Creates config.json from the sample if missing.
-# 3) Registers an hourly scheduled task to run the read-only sync.
+# Pharmacy data sync - one-time setup (run once, as the user who stays logged in).
+# 1) Creates config.json from the sample if missing.
+# 2) Makes a NEW cloud key (or uses -Token), stores it encrypted with Windows DPAPI
+#    (readable only by THIS user on THIS PC) and leaves a one-time copy in
+#    cloud_key.txt so it can be set on the cloud; sync.ps1 deletes that copy after
+#    the first successful upload.
+# 3) Registers a hidden scheduled task: at logon + every hour. No window, icon or
+#    shortcut. Replaces the old "H2O Galaxy Sync" task if it exists.
 param([string]$Token)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
@@ -9,30 +13,34 @@ if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 
 # --- config.json ---
 $cfgPath = Join-Path $here "config.json"
-if (-not (Test-Path $cfgPath)) {
-  Copy-Item (Join-Path $here "config.sample.json") $cfgPath
-  Write-Host "Created config.json - edit it if your paths differ, then re-run."
-}
+if (-not (Test-Path $cfgPath)) { Copy-Item (Join-Path $here "config.sample.json") $cfgPath }
 
-# --- token -> DPAPI ---
+# --- cloud key -> DPAPI ---
 if (-not $Token) {
-  $sec = Read-Host "Paste the sync secret token" -AsSecureString
-} else {
-  $sec = ConvertTo-SecureString $Token -AsPlainText -Force
+  $bytes = New-Object byte[] 32
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $Token = ([Convert]::ToBase64String($bytes)).TrimEnd('=').Replace('+','-').Replace('/','_')
+  Set-Content -Path (Join-Path $here "cloud_key.txt") -Value $Token -Encoding ASCII -NoNewline
 }
-# ConvertFrom-SecureString uses DPAPI (current user) by default -> can't be read elsewhere.
+$sec = ConvertTo-SecureString $Token -AsPlainText -Force
 ConvertFrom-SecureString $sec | Set-Content -Path (Join-Path $here "token.dat") -Encoding ASCII
-Write-Host "token.dat written (encrypted, this user only)."
+$Token = $null
 
-# --- scheduled task: hourly ---
-# Use the ScheduledTasks module (not schtasks.exe) so the spaced path is quoted correctly.
-$ps     = (Get-Command powershell.exe).Source
-$script = Join-Path $here "sync.ps1"
-$arg    = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $script
-$act    = New-ScheduledTaskAction -Execute $ps -Argument $arg
-$trig   = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddHours((Get-Date).Hour + 1) `
-          -RepetitionInterval (New-TimeSpan -Hours 1)
-Register-ScheduledTask -TaskName "H2O Galaxy Sync" -Action $act -Trigger $trig -Force `
-          -Description "H2O Galaxy read-only sync (hourly)" | Out-Null
-Write-Host "Scheduled task 'H2O Galaxy Sync' created (hourly)."
-Write-Host "Setup done. Test now with:  powershell -File `"$script`" -DryRun"
+# --- hidden scheduled task: at logon + hourly ---
+foreach ($old in @("H2O Galaxy Sync", "Pharmacy Sync")) {
+  if (Get-ScheduledTask -TaskName $old -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName $old -Confirm:$false
+  }
+}
+$act  = New-ScheduledTaskAction -Execute "wscript.exe" `
+        -Argument ('"{0}"' -f (Join-Path $here "run.vbs")) -WorkingDirectory $here
+$hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(10) `
+          -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+$logon  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$set  = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries `
+        -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 45)
+Register-ScheduledTask -TaskName "Pharmacy Sync" -Action $act -Trigger @($hourly, $logon) `
+        -Settings $set -Description "Pharmacy data sync (read-only, hourly)" | Out-Null
+Write-Host ""
+Write-Host "OK - setup done. The sync starts by itself in 10 minutes, then every hour."

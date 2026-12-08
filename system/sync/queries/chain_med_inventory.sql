@@ -1,16 +1,17 @@
--- H2O sync: CHAIN_MED_INVENTORY (read-only) — current stock, by item / place /
+-- Pharmacy sync: CHAIN_MED_INVENTORY (read-only) - current stock, by item / place /
 -- batch-expiry / cost-centre. This single table feeds several screens:
 --   * shortages (QTY per item, summed over sellable places 1 + 3)
 --   * stock value (QTY * AVG_COST / price)
 --   * near-expiry and expired-in-warehouse (EXPIRE_DATE per batch, place 2)
 -- COST_CENTER 0 = main (H2O), 1 = branch. EXPIRE_DATE is emitted as YYYY-MM-DD
 -- so it never depends on the Oracle date locale. READ ONLY + ROLLBACK; nothing
--- is ever written to Galaxy. Output CSV goes to the path passed as &1.
+-- is ever written to the pharmacy program. Output CSV goes to the path passed as &1.
 SET MARKUP CSV ON QUOTE ON
 SET HEADING OFF
 SET FEEDBACK OFF
 SET VERIFY OFF
 SET ECHO OFF
+SET TERMOUT OFF
 SET PAGESIZE 0
 SET LINESIZE 32767
 SET TRIMSPOOL ON
