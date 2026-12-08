@@ -127,6 +127,9 @@ def screen(name):
         ctx["sups"] = galaxy.suppliers()
         pick = request.args.get("agent") or (ctx["sups"][0]["no"] if ctx["sups"] else "")
         ctx["sup"] = galaxy.supplier_detail(pick) if pick else None
+        from .models import Cheque
+        ctx["open_cheques"] = Cheque.query.filter(Cheque.agent_no == pick,
+                                                  Cheque.status.in_(("صادر", "مسلّم"))).count() if pick else 0
         ctx["tab"] = request.args.get("tab", "statement")
         if ctx["sup"] and ctx["tab"] in ("stock", "expiring"):
             ctx["wh"], ctx["exp"] = galaxy.supplier_stock(pick)
