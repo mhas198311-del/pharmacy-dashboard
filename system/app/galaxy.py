@@ -110,7 +110,11 @@ def supplier_detail(agent_no, since=None):
     else:   # no opening yet: show the moves only, without a balance
         stmt = [dict(m, balance=None) for m in moves
                 if m["date"] >= since.isoformat()]
+    pending = [d for d in _rows("RETURN_DEBIT_VOUCHER_TIT")
+               if _no(d) == agent_no and str(d.get("RETURN_FLAG")) == "0"]
     return {"no": agent_no, "name": _name(agent),
+            "pending_returns": len(pending),
+            "pending_value": round(sum(_num(d.get("TOTAL_VOUCHER")) for d in pending), 3),
             "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
             "opening": op, "balance": _balance(op, moves), "statement": stmt}
 
