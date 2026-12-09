@@ -17,7 +17,7 @@ def bank_balance():
 def sequence_note(cheques):
     """Missing numbers in the printed range and duplicates (cancelled count
     as present). Only numeric cheque numbers are checked."""
-    nums = [c.number for c in cheques if c.number.isdigit()]
+    nums = [c.number for c in cheques if c.number.isdigit() and c.kind != "يدوي"]   # printed book only
     if not nums:
         return "ما في شيكات لسا", True
     ints = [int(n) for n in nums]

@@ -43,7 +43,7 @@ GROUPS = [
     ]),
 ]
 
-LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry"}
+LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -123,6 +123,20 @@ def screen(name):
         ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
         ctx["bank"] = chq.bank_balance()
         ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+    if name == "PCFiling":
+        from . import galaxy, filing, cheques as chq
+        from .models import Cheque, FiledDoc
+        ctx["done"] = request.args.get("f") == "done"
+        ctx["files"] = filing.papers(done=ctx["done"])
+        pend = ctx["files"] if not ctx["done"] else filing.papers(done=False)
+        ctx["pending_count"] = sum(g["count"] for g in pend)
+        ctx["sup_names"] = {s["no"]: s["name"] for s in galaxy.suppliers()}
+        allc = Cheque.query.all()
+        ctx["open_cheques"] = [{"id": c.id, "agent": c.agent_no, "number": c.number,
+                                "amount": c.amount, "due": c.due_date.strftime("%d/%m")}
+                               for c in allc if c.status == "صادر"]
+        ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
+        ctx["filing_start"] = filing.start_date()
     if name == "PCSuppliers":
         from . import galaxy
         ctx["sups"] = galaxy.suppliers()
@@ -313,6 +327,58 @@ def cheque_save():
                                   kind=f.get("kind") or "مطبوع", by=current_user.name))
         db.session.commit()
     except ValueError:
+        db.session.rollback()
+        flash("في خانة ناقصة أو غلط")
+    return back
+
+
+@bp.route("/filing/save", methods=["POST"])
+@login_required
+def filing_save():
+    """Mark a paper filed / unfiled, add a receipt, or set supplier pages."""
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from . import filing
+    from .models import FiledDoc, Receipt, Cheque, SupplierPage
+    f = request.form
+    back = redirect(url_for("main.screen", name="PCFiling", f=f.get("back", "")))
+    try:
+        act = f.get("act")
+        if act == "file":
+            db.session.merge(FiledDoc(kind=f["kind"], key=f["key"], by=current_user.name))
+        elif act == "unfile":
+            FiledDoc.query.filter_by(kind=f["kind"], key=f["key"]).delete()
+        elif act == "page":
+            if f.get("page", "").strip():
+                db.session.merge(SupplierPage(agent_no=f["agent_no"], page=f["page"].strip()))
+        elif act == "pages":
+            saved, missing = filing.set_pages(f.get("text", ""))
+            flash("انحفظ %d%s" % (saved, (" · ما لقيت: " + "، ".join(missing[:5])) if missing else ""))
+        elif act == "receipt":
+            no = f.get("agent_no", "").strip()
+            pay = f.get("pay", "cash")
+            amount = f.get("amount", "").replace(",", "")
+            day = date.fromisoformat(f.get("date") or date.today().isoformat())
+            if not no:
+                raise ValueError
+            cid, method = None, "نقدي"
+            if pay == "manual":
+                c = Cheque(number=f["cheque_no"].strip(), agent_no=no, amount=float(amount),
+                           due_date=date.fromisoformat(f["cheque_due"]), kind="يدوي",
+                           status="مسلّم", by=current_user.name)
+                db.session.add(c); db.session.flush()
+                cid, method = c.id, "شيك " + c.number
+            elif pay.isdigit():
+                c = db.session.get(Cheque, int(pay)) or abort(404)
+                c.status = "مسلّم"
+                cid, method = c.id, "شيك " + c.number
+                amount = amount or str(c.amount)
+            db.session.add(Receipt(agent_no=no, number=f.get("number", "").strip(), date=day,
+                                   amount=float(amount), method=method, cheque_id=cid,
+                                   by=current_user.name))
+        db.session.commit()
+    except (ValueError, KeyError):
         db.session.rollback()
         flash("في خانة ناقصة أو غلط")
     return back

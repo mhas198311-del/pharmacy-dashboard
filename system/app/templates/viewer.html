@@ -25,6 +25,7 @@
     <span class="title">{{ meta.title }}</span>
     <a href="{{ url_for('main.logout') }}">خروج</a>
   </div>
+  {% with msgs = get_flashed_messages() %}{% if msgs %}<div style="background:#FFF8E1;color:#7A4B00;text-align:center;padding:8px;font-size:14px">{{ msgs|join(' · ') }}</div>{% endif %}{% endwith %}
   <div class="stage">
     <div class="scaler" id="scaler">
       <div class="board" id="board" style="width:{{ meta.w }}px;height:{{ meta.h }}px">

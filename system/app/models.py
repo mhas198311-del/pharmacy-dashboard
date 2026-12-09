@@ -87,6 +87,36 @@ class Cheque(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class SupplierPage(db.Model):
+    """Fixed filing place per supplier, e.g. "3/24" = file 3, page 24."""
+    __tablename__ = "supplier_pages"
+    agent_no = db.Column(db.String(32), primary_key=True)
+    page = db.Column(db.String(20), nullable=False)
+
+
+class Receipt(db.Model):
+    """Supplier receipt (وصل قبض) for a payment: cheque or cash."""
+    __tablename__ = "receipts"
+    id = db.Column(db.Integer, primary_key=True)
+    agent_no = db.Column(db.String(32), nullable=False)
+    number = db.Column(db.String(30))
+    date = db.Column(db.Date, nullable=False)
+    amount = db.Column(db.Float, nullable=False)
+    method = db.Column(db.String(60))                    # "شيك 004530" | "نقدي"
+    cheque_id = db.Column(db.Integer)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class FiledDoc(db.Model):
+    """A paper that was put in its file. kind: inv | ret | rcpt."""
+    __tablename__ = "filed_docs"
+    kind = db.Column(db.String(8), primary_key=True)
+    key = db.Column(db.String(120), primary_key=True)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 class Setting(db.Model):
     """Small key/value settings (e.g. current bank balance)."""
     __tablename__ = "settings"

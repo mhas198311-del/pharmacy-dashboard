@@ -7,7 +7,7 @@ not accurate, so balance = opening balance mohamad enters (with its date)
 """
 from datetime import date
 from . import db
-from .models import GalaxyRow, SupplierOpening
+from .models import GalaxyRow, SupplierOpening, Receipt
 
 CREDIT = "3"   # PURCHASE_INVOICE.PAYMENT_TYPE: 3 = on account (1 cash, 2 cheque)
 
@@ -53,6 +53,11 @@ def _moves(agent_no=None):
             "date": str(d.get("RETURN_DATE") or ""), "desc": "مرتجع رسمي",
             "number": str(d.get("RETURN_INVOICE_NO") or d.get("SERIAL_NO") or ""),
             "debit": 0.0, "credit": _num(d.get("INVOICE_VALUE"))})
+    q = Receipt.query if not agent_no else Receipt.query.filter_by(agent_no=agent_no)
+    for r in q.all():
+        out.setdefault(r.agent_no, []).append({
+            "date": r.date.isoformat(), "desc": "وصل قبض · " + (r.method or ""),
+            "number": r.number or "", "debit": 0.0, "credit": r.amount})
     for v in out.values():
         v.sort(key=lambda m: m["date"])
     return out
