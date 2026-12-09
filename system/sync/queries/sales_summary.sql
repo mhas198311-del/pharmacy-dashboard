@@ -1,6 +1,7 @@
 -- Pharmacy sync: item sales summary (read-only). One row per item / cost centre /
 -- sale unit / source table for the last 12 months: qty last 30 days, last 6 months,
--- last 12 months, last sale date. Aggregated in the database so only ~tens of
+-- last 12 months, last sale date. Real sales only (RETURN_FLAG 0; flag 1 rows
+-- are returned/cancelled lines, checked 09-12). Aggregated in the database so only ~tens of
 -- thousands of rows leave it. READ ONLY + ROLLBACK; nothing written. CSV to &1.
 SET MARKUP CSV ON QUOTE ON
 SET HEADING OFF
@@ -24,11 +25,11 @@ SELECT MEDICINE_NO,
        TO_CHAR(MAX(SALES_DATE), 'YYYY-MM-DD') AS LAST_SALE
 FROM  (SELECT MEDICINE_NO, COST_CENTER, SALES_TYPE, 'M' AS SRC, SALES_DATE, QTY_SALES
        FROM   DAILY_DTL_SALES
-       WHERE  SALES_DATE >= ADD_MONTHS(TRUNC(SYSDATE), -12)
+       WHERE  SALES_DATE >= ADD_MONTHS(TRUNC(SYSDATE), -12) AND NVL(RETURN_FLAG, 0) = 0
        UNION ALL
        SELECT MEDICINE_NO, COST_CENTER, SALES_TYPE, 'C' AS SRC, SALES_DATE, QTY_SALES
        FROM   CHAIN_DAILY_DTL_SALES
-       WHERE  SALES_DATE >= ADD_MONTHS(TRUNC(SYSDATE), -12))
+       WHERE  SALES_DATE >= ADD_MONTHS(TRUNC(SYSDATE), -12) AND NVL(RETURN_FLAG, 0) = 0)
 GROUP BY MEDICINE_NO, NVL(COST_CENTER, 0), SALES_TYPE, SRC;
 SPOOL OFF
 ROLLBACK;

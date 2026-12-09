@@ -3,7 +3,9 @@
 --   * shortages (QTY per item, summed over sellable places 1 + 3)
 --   * stock value (QTY * AVG_COST / price)
 --   * near-expiry and expired-in-warehouse (EXPIRE_DATE per batch, place 2)
--- COST_CENTER 0 = main (H2O), 1 = branch. EXPIRE_DATE is emitted as YYYY-MM-DD
+-- H2O (main) live stock is MED_INVENTORY; CHAIN_MED_INVENTORY holds the live
+-- Pharmacity stock (COST_CENTER 1) plus stale old H2O rows, so only CC 1 is taken
+-- from it (checked 09-12 against Galaxy's item-movement screen). EXPIRE_DATE is emitted as YYYY-MM-DD
 -- so it never depends on the Oracle date locale. READ ONLY + ROLLBACK; nothing
 -- is ever written to the pharmacy program. Output CSV goes to the path passed as &1.
 SET MARKUP CSV ON QUOTE ON
@@ -30,7 +32,12 @@ SELECT MEDICINE_NO,
        PURCHASE_AVG,
        COST_CENTER,
        ROWIDTOCHAR(ROWID) AS RID
-FROM   CHAIN_MED_INVENTORY;
+FROM   CHAIN_MED_INVENTORY
+WHERE  COST_CENTER = 1
+UNION ALL
+SELECT MEDICINE_NO, MEDICINE_PLACE_CODE, TO_CHAR(EXPIRE_DATE, 'YYYY-MM-DD') AS EXPIRE_DATE, QTY_TYPE, SER_NO, QTY,
+       AVG_COST, PHARMACY_PRICE, PUBLIC_PRICE, PURCHASE_AVG, 0 AS COST_CENTER, ROWIDTOCHAR(ROWID) AS RID
+FROM   MED_INVENTORY;
 SPOOL OFF
 ROLLBACK;
 EXIT
