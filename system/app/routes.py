@@ -43,6 +43,7 @@ GROUPS = [
     ]),
 ]
 
+LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -88,7 +89,7 @@ def launcher():
         groups = [(t, [(n, lbl) for n, lbl in items if n in STAFF_ALLOWED])
                   for t, items in GROUPS]
         groups = [(t, items) for t, items in groups if items]
-    return render_template("launcher.html", groups=groups, meta=_META)
+    return render_template("launcher.html", groups=groups, meta=_META, live=LIVE_SCREENS)
 
 
 @bp.route("/s/<name>")
