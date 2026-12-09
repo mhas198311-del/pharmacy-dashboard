@@ -12,6 +12,13 @@ PART_COL = "REMAIN_VALUE"              # patient participation (matches the old 
 LATE_DAYS = 60
 
 
+def is_claim(d):
+    """A real claim: has a form or card number and the company pays part of it.
+    Galaxy also tags plain cash sales with a company (no form, nothing covered)."""
+    return bool(str(d.get("MEDICINE_FORM_NO") or "").strip() or str(d.get("CARD_NO") or "").strip()) \
+        and _num(d.get("TOTAL_DISCOUNT")) > 0
+
+
 def companies():
     return {str(d.get("INSURANCE_COMP_CODE")): (d.get("INSURANCE_COMP_NAME_A") or d.get("INSURANCE_COMP_NAME") or "").strip()
             for d in _rows("INSURANCE_COMP_DEFINITION")}
@@ -31,6 +38,8 @@ def forms(comp=None, benif=None):
     out = []
     for key, d in db.session.query(GalaxyRow.row_key, GalaxyRow.data).filter(
             GalaxyRow.source_table == "INSURANCE_FORMS"):
+        if not is_claim(d):
+            continue
         b = str(d.get("BENIF_COMP_NO"))
         c = bens.get(b, {}).get("comp", "")
         if (comp and c != comp) or (benif and b != benif):

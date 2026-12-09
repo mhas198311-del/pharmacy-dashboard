@@ -229,6 +229,8 @@ def screen(name):
         bens = ins.beneficiaries()
         counts = {}
         for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "INSURANCE_FORMS"):
+            if not ins.is_claim(d):
+                continue
             k = bens.get(str(d.get("BENIF_COMP_NO")), {}).get("comp", "")
             counts[k] = counts.get(k, 0) + 1
         comps = ins.companies()
