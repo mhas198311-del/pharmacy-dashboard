@@ -6,7 +6,9 @@ from . import db
 from .galaxy import _rows, _no, _name, _num
 from .models import OrderLine, ArrivalCheck, Warehouse
 
-LATE_DAYS = 3
+LATE_DAYS = 7          # confirmed and not arrived after 7 days = late (red), mohamad 10-12
+DRAFT_DAYS = 3         # a draft not confirmed in 3 days = reminder
+KEEP_DAYS = 60         # PURCHASE_LINES covers 60 days; older sent lines stop counting
 
 
 def _agent_of(wh, agents_by_name, whs):
@@ -28,10 +30,13 @@ def _bonus_ratio(b):
     return best
 
 
-def sent_orders(today=None):
-    """[{wh, sent, agent, lines: [{line, got, remarks: [{key, text}]}], arrived, late}]"""
+def sent_orders(today=None, keep_done=False):
+    """Confirmed orders until they arrive complete (mohamad 10-12):
+    [{wh, sent, agent, lines: [{line, got, remarks, diff}], arrived, partial,
+      late, color: red|yellow|orange}]. Fully arrived without open remarks
+    are left out unless keep_done."""
     today = today or date.today()
-    since = datetime.utcnow() - timedelta(days=30)
+    since = datetime.utcnow() - timedelta(days=KEEP_DAYS)
     lines = OrderLine.query.filter(OrderLine.status == "sent", OrderLine.sent_at >= since).order_by(OrderLine.sent_at).all()
     if not lines:
         return []
@@ -50,35 +55,84 @@ def sent_orders(today=None):
             if str(d.get("INVOICE_DATE") or "") >= l.sent_at.date().isoformat():
                 got = d
                 break
-        rem = []
+        rem, diff = [], {}
         if got:
             q, b = _num(got.get("QTY_IMPORT")), _num(got.get("BONUS"))
             if q and q != (l.qty or 0):
                 rem.append(("qty", "الكمية %g بدل %d" % (q, l.qty or 0)))
+                diff["qty"] = "طلبنا %d" % (l.qty or 0)
             want = _bonus_ratio(l.bonus)
             if want and q and b / q + 1e-9 < want:
                 rem.append(("bonus", "البونص %g على %g، أقل من المتفق (%s)" % (b, q, l.bonus)))
+                diff["bonus"] = "البونص كان %s" % l.bonus
             pr = _num(got.get("PHARMACY_PRICE"))
             if l.price and pr and pr > l.price * 1.001:
                 rem.append(("price", "السعر %.3f أعلى من القائمة %.3f" % (pr, l.price)))
             exp = str(got.get("EXPIRE_DATE") or "")[:10]
             if exp and exp > "2000" and exp < (today + timedelta(days=365)).isoformat():   # 1999-01-01 = no expiry kept
                 rem.append(("exp", "انتهاء قريب %s" % exp[:7]))
+                diff["exp"] = exp[5:7] + "/" + exp[:4]
         rem = [{"key": "%d:%s" % (l.id, k), "text": t} for k, t in rem if ("%d:%s" % (l.id, k)) not in done]
-        g["lines"].append({"line": l, "got": got, "remarks": rem})
+        g["lines"].append({"line": l, "got": got, "remarks": rem, "diff": diff if rem else {}})
     out = []
     for g in groups.values():
         g["arrived"] = all(x["got"] for x in g["lines"])
         g["partial"] = any(x["got"] for x in g["lines"]) and not g["arrived"]
-        g["late"] = not g["arrived"] and (today - g["sent"]).days > LATE_DAYS
+        g["days"] = (today - g["sent"]).days
+        g["late"] = not g["arrived"] and g["days"] > LATE_DAYS
         g["open_remarks"] = sum(len(x["remarks"]) for x in g["lines"])
+        g["color"] = "orange" if g["open_remarks"] else ("red" if g["late"] else "yellow")
+        if g["arrived"] and not g["open_remarks"] and not keep_done:
+            continue
         out.append(g)
-    out.sort(key=lambda g: (not g["late"], g["arrived"] and not g["open_remarks"], g["sent"]))
+    rank = {"red": 0, "orange": 1, "yellow": 2}
+    out.sort(key=lambda g: (rank[g["color"]], g["sent"]))
+    return out
+
+
+def booked():
+    """{item no: [lines]} still on order: drafts, and confirmed lines that did
+    not arrive yet (not cancelled). Taken off the shortages need."""
+    out = {}
+    since = datetime.utcnow() - timedelta(days=KEEP_DAYS)
+    drafts = OrderLine.query.filter_by(status="draft").all()
+    for l in drafts:
+        out.setdefault(l.medicine_no, []).append(l)
+    if OrderLine.query.filter(OrderLine.status == "sent", OrderLine.sent_at >= since).first():
+        for g in sent_orders(keep_done=True):
+            for x in g["lines"]:
+                if not x["got"]:
+                    out.setdefault(x["line"].medicine_no, []).append(x["line"])
+    return out
+
+
+def drafts(today=None):
+    """Draft orders per warehouse: [(wh, lines, first date, stale)] (stale = over 3 days)."""
+    today = today or date.today()
+    groups = {}
+    for l in OrderLine.query.filter_by(status="draft").order_by(OrderLine.wh, OrderLine.name):
+        groups.setdefault(l.wh, []).append(l)
+    out = []
+    for wh, ls in sorted(groups.items()):
+        first = min((l.at.date() for l in ls if l.at), default=today)
+        out.append({"wh": wh, "lines": ls, "first": first, "stale": (today - first).days >= DRAFT_DAYS})
+    return out
+
+
+def reminders(today=None):
+    """Home reminders: drafts not confirmed in 3 days, confirmed orders not arrived in 7."""
+    out = []
+    for d in drafts(today):
+        if d["stale"]:
+            out.append({"kind": "draft", "wh": d["wh"], "date": d["first"]})
+    for g in sent_orders(today):
+        if g["late"]:
+            out.append({"kind": "late", "wh": g["wh"], "date": g["sent"]})
     return out
 
 
 def late_count():
-    return sum(1 for g in sent_orders() if g["late"])
+    return len(reminders())
 
 
 def agent_last_bonus(agent_no, medicine_no):

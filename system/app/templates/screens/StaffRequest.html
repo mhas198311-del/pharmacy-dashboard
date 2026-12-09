@@ -12,17 +12,21 @@
       <div id="ir-list" style="display:flex;flex-direction:column;gap:4px"></div>
       <div id="ir-have" class="m-muted"></div>
       <div style="display:flex;gap:8px">
-        <label style="flex:1;font-size:14px">الكمية<input class="m-in" type="number" name="qty" value="1" min="1"></label>
-        <label style="flex:1;font-size:14px">مستعجل؟<select class="m-in" name="urgent"><option value="0">اعتيادي</option><option value="1">مستعجل</option></select></label>
+        <label style="flex:1;font-size:14px">نوع الطلب<select class="m-in" name="mode" onchange="document.getElementById('ir-qty').style.display=this.value=='custom'?'':'none'"><option value="regular">اعتيادي</option><option value="custom">مخصص (كمية زيادة)</option></select></label>
+        <label style="flex:1;font-size:14px">مستعجل؟<select class="m-in" name="urgent"><option value="0">لا</option><option value="1">مستعجل</option></select></label>
       </div>
-      <input class="m-in" name="customer" placeholder="كمية لزبون؟ اسمه/رقمه (اختياري)">
+      <div id="ir-qty" style="display:none;flex-direction:column;gap:8px">
+        <label style="font-size:14px">الكمية الزيادة<input class="m-in" type="number" name="qty" value="1" min="1"></label>
+        <input class="m-in" name="customer" placeholder="لمين؟ اسم الزبون/رقمه (اختياري)">
+      </div>
+      <span class="m-muted" style="font-size:12px">اعتيادي: الكمية بتنحسب من المبيعات. مخصص: الكمية اللي بتكتبها بتنضاف فوق المبيعات.</span>
       <button class="m-btn">إرسال الطلب</button>
       <span class="m-muted">إذا الصنف مش بالقائمة اكتب اسمه كامل وابعت، بينسجل كصنف جديد</span>
     </form>
     <h2>طلباتي</h2>
     {% for r in my_items %}
     <div class="m-card"><div class="m-row"><span dir="ltr" style="font-weight:600">{{ r.name_text }}</span><span class="m-st">{{ ST.get(r.status, r.status) }}</span></div>
-      <span class="m-muted">{{ r.qty }} · {{ r.branch }}{{ ' · مستعجل' if r.urgent }} · {{ r.at.strftime('%d/%m') if r.at }}</span></div>
+      <span class="m-muted">{{ ('مخصص +' ~ r.qty) if r.mode == 'custom' else 'اعتيادي' }} · {{ r.branch }}{{ ' · مستعجل' if r.urgent }} · {{ r.at.strftime('%d/%m') if r.at }}</span></div>
     {% else %}<div class="m-muted">ما في طلبات</div>{% endfor %}
   </main>
   {% include 'screens/_staff_nav.html' %}

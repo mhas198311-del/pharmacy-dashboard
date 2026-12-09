@@ -244,6 +244,7 @@ class ItemRequest(db.Model):
     qty = db.Column(db.Integer, default=1)
     urgent = db.Column(db.Boolean, default=False)
     customer = db.Column(db.String(120))                   # unusual quantity for a customer
+    mode = db.Column(db.String(10), default="regular")     # regular = sales decide | custom = qty on top of sales
     status = db.Column(db.String(12), default="open")      # open | ordered | arrived | closed
     at = db.Column(db.DateTime, server_default=db.func.now())
 
@@ -275,6 +276,8 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
         if "unread" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
+        if "mode" not in {c["name"] for c in inspect(db.engine).get_columns("item_requests")}:
+            con.execute(text("ALTER TABLE item_requests ADD COLUMN mode VARCHAR(10) DEFAULT 'regular'"))
         if "members" not in {c["name"] for c in inspect(db.engine).get_columns("topics")}:
             con.execute(text("ALTER TABLE topics ADD COLUMN members VARCHAR(500)"))
         sr = {c["name"] for c in inspect(db.engine).get_columns("staff_requests")}
@@ -371,7 +374,7 @@ class OrderLine(db.Model):
     qty = db.Column(db.Integer, default=1)
     bonus = db.Column(db.String(20))
     price = db.Column(db.Float)
-    status = db.Column(db.String(10), default="draft")     # draft | sent
+    status = db.Column(db.String(10), default="draft")     # draft | sent | cancelled
     sent_at = db.Column(db.DateTime)
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())

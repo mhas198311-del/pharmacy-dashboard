@@ -15,7 +15,7 @@
     <a href="/s/PCSettings" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; color: #DCEBF5; font-size: 16px">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
   </nav>
-  <main style="flex-grow: 1; padding: 40px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: {{ 18 if tasks else 36 }}px; background: #F5F9FC">
+  <main style="flex-grow: 1; padding: 40px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: {{ 18 if tasks or order_rem else 36 }}px; background: #F5F9FC">
     <header style="display: flex; align-items: center; justify-content: space-between">
       <div style="display: flex; flex-direction: column; gap: 4px">
         <h1 style="margin: 0; font-size: 30px; font-weight: 700; color: #0B3C5D">{{ greet }}، {{ current_user.name }}</h1>
@@ -67,9 +67,15 @@
         <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">عروض قرب الانتهاء، البوستات</p>
       </a>
     </div>
-    {% if tasks %}
+    {% if tasks or order_rem %}
     <section style="background: #FFFFFF; border: 1px solid #F0C2C2; border-radius: 14px; padding: 10px 16px; max-height: 128px; overflow-y: auto; flex-shrink: 0">
-      <b style="color: #C62828; font-size: 14px">بتستناك من الموبايل ({{ tasks|length }})</b>
+      <b style="color: #C62828; font-size: 14px">بتستناك ({{ tasks|length + order_rem|length }})</b>
+      {% for o in order_rem %}<div style="display: flex; align-items: center; gap: 10px; font-size: 14px; border-top: 1px solid #EEF3F7; padding: 5px 0">
+        <b style="color: #0B3C5D; white-space: nowrap">{{ 'طلبية ما تأكدت' if o.kind == 'draft' else 'طلبية ما وصلت' }}</b>
+        <span style="flex-grow: 1">{{ o.wh }} · {{ 'من' if o.kind == 'draft' else 'تأكدت' }} {{ o.date.strftime('%d/%m') }}</span>
+        <a href="/s/PCOrders?tab=orders" style="height: 28px; line-height: 28px; padding: 0 12px; border-radius: 8px; background: #1572A8; color: #fff; font-size: 13px">{{ 'أكّدها' if o.kind == 'draft' else 'افتح' }}</a>
+        {% if o.kind == 'draft' %}<form method="post" action="{{ url_for('main.order_line') }}" style="margin: 0"><input type="hidden" name="act" value="cancel_all"><input type="hidden" name="wh" value="{{ o.wh }}"><input type="hidden" name="tab" value="home"><button style="height: 28px; padding: 0 12px; border: 1px solid #C9D8E4; border-radius: 8px; background: #fff; color: #0B3C5D; font: inherit; font-size: 13px; cursor: pointer">رجّع للنواقص</button></form>{% endif %}
+      </div>{% endfor %}
       {% for t in tasks %}<form method="post" action="{{ url_for('main.home_task') }}" style="display: flex; align-items: center; gap: 10px; font-size: 14px; border-top: 1px solid #EEF3F7; padding: 5px 0; margin: 0">
         <input type="hidden" name="done" value="{{ t.id }}">
         <b style="color: #0B3C5D; white-space: nowrap">{{ t.kind }}</b><span style="flex-grow: 1">{% if t.agent_no %}<a href="/s/PCSuppliers?agent={{ t.agent_no }}" style="color: #1572A8">{{ task_names.get(t.agent_no, t.agent_no) }}</a> · {% endif %}{{ t.text or '' }}</span>

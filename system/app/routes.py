@@ -30,7 +30,7 @@ GROUPS = [
         ("StaffPay", "راتبي"), ("StaffNotes", "الملاحظات"),
     ]),
     ("موبايل الإدارة", [
-        ("Admin", "الموردين"), ("AdminOrders", "الطلبيات"),
+        ("Admin", "الموردين"), ("AdminSupplier", "صفحة المورد"), ("AdminOrders", "الطلبيات"),
         ("AdminCheques", "الشيكات"), ("AdminInsurance", "التأمين"),
         ("AdminStaff", "الموظفين"), ("AdminNotes", "ملاحظات المورد"),
         ("AdminDamaged", "توالف المورد"), ("AdminReturns", "المرتجع الأولي"),
@@ -47,7 +47,7 @@ GROUPS = [
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
-                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance"}
+                "AdminOrders", "AdminSupplier", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -136,6 +136,11 @@ def screen(name):
                      + TimeEntry.query.filter_by(status="pending").count(),
             "mkt": sum(1 for c in cands if (c["no"], c["branch"], c["exp"]) not in done)}
         ctx["tasks"] = HomeTask.query.filter_by(done=False).order_by(HomeTask.at).all()
+        try:
+            from . import orders as _o
+            ctx["order_rem"] = _o.reminders()
+        except Exception:
+            ctx["order_rem"] = []
         ctx["task_names"] = dict(galaxy.agents_list()) if ctx["tasks"] else {}
     if name == "PCReports":
         from datetime import date
@@ -233,6 +238,7 @@ def screen(name):
         from . import orders as _ord
         ctx["arrivals"] = _ord.sent_orders()
         ctx["late_orders"] = sum(1 for g in ctx["arrivals"] if g["late"])
+        ctx["draft_info"] = {d["wh"]: d for d in _ord.drafts()}
         ctx["agent_bonus"] = {(galaxy._no(d), str(d.get("MEDICINE_NO"))): d for d in galaxy._rows("AGENT_BONUS")} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
         ctx["transfer"] = galaxy.cached(galaxy.supply)
@@ -748,6 +754,8 @@ def supplier_note():
     back = f.get("back", "AdminNotes")
     if back == "PCSuppliers":
         return redirect(url_for("main.screen", name=back, agent=f.get("a"), tab="notes"))
+    if back == "AdminSupplier":
+        return redirect(url_for("main.screen", name=back, a=f.get("a"), tab="notes"))
     return redirect(url_for("main.screen", name=back, a=f.get("a")) if back == "AdminNotes"
                     else url_for("main.screen", name=back))
 
@@ -775,9 +783,40 @@ def _admin_ctx(name):
     ctx = {}
     a = request.args.get("a", "")
     if name == "Admin":
-        ctx["sups"] = galaxy.suppliers()
-        ctx["short_by"] = {g["agent"]: g["rows"] for g in galaxy.cached(galaxy.shortages)}
+        short = _with_requests(galaxy.cached(galaxy.shortages))
+        n = {g["agent"]: len(g["rows"]) for g in short}
+        sups = galaxy.suppliers()
+        for x in sups:
+            x["short"] = n.get(x["no"], 0)
+        ctx["sups"] = sorted(sups, key=lambda x: (-x["short"], x["name"]))
+        ctx["urgent"] = [dict(x, agent=g["agent"], agent_name=g["name"]) for g in short for x in g["rows"] if x["urgent"]]
         ctx["drafts_count"] = _drafts()[1]
+        from . import orders as _o
+        ctx["order_rem"] = _o.reminders()
+    elif name == "AdminSupplier":
+        from . import matching, orders as _o
+        from .models import SupplierNote
+        tab = request.args.get("tab", "short")
+        det = galaxy.supplier_detail(a) if a else None
+        ctx.update(tab=tab, det=det, a=a, focus=request.args.get("focus", ""))
+        if det:
+            short = _with_requests(galaxy.cached(galaxy.shortages))
+            g = next((g for g in short if g["agent"] == a), None)
+            ctx["rows"] = g["rows"] if g else []
+            ctx["agent_name"] = det["name"]
+            notes = SupplierNote.query.filter_by(agent_no=a).order_by(SupplierNote.at.desc()).limit(100).all()
+            wh, exp = galaxy.supplier_stock(a)
+            rets = galaxy.pending_returns(a)
+            ctx.update(notes=notes, wh=wh, exp=exp, rets=rets)
+            ctx["counts"] = {"short": len(ctx["rows"]), "notes": len(notes),
+                             "dmg": len(wh), "ret": len(rets)}
+            if tab == "short" and ctx["rows"]:
+                ctx["offers"], _s = matching.offers_and_suggestions(short)
+                ab = {}
+                for d in galaxy._rows("AGENT_BONUS"):
+                    if galaxy._no(d) == a:
+                        ab[str(d.get("MEDICINE_NO"))] = d
+                ctx["ab"] = ab
     elif name == "AdminStatement":
         ctx["det"] = galaxy.supplier_detail(a) if a else None
     elif name == "AdminReturns":
@@ -797,7 +836,9 @@ def _admin_ctx(name):
         ctx["rets"] = sorted(rets, key=lambda r: r["date"])
         ctx["ret_name"] = names.get(a, "")
     elif name == "AdminOrders":
-        ctx["drafts"], _n, ctx["reps"] = _drafts()
+        from . import orders as _o
+        _d, _n, ctx["reps"] = _drafts()
+        ctx["drafts"], ctx["arrivals"] = _o.drafts(), _o.sent_orders()
     elif name in ("AdminNotes", "AdminDamaged"):
         from .models import SupplierNote
         names = dict(galaxy.agents_list())
@@ -842,6 +883,8 @@ def _admin_ctx(name):
 
 
 def _orders_back(tab="orders"):
+    if tab == "home":
+        return redirect(url_for("main.screen", name="Main"))
     if tab == "m":
         return redirect(url_for("main.screen", name="AdminOrders"))
     return redirect(url_for("main.screen", name="PCOrders", tab=tab))
@@ -872,6 +915,8 @@ def order_add():
     flash("انضاف لطلبية %s ✓" % wh)
     if f.get("back") == "m":
         return _orders_back("m")
+    if f.get("back") == "sup":
+        return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a", "")))
     if f.get("urgent") and not f.get("agent"):
         return redirect(url_for("main.screen", name="PCOrders", tab="short", bundle=wh, src=f["no"]))
     return _orders_back("short")
@@ -925,7 +970,7 @@ def order_remark():
         db.session.add(SupplierNote(agent_no=f["agent"], kind="وصول طلبية", text=f.get("text", "")[:500],
                                     by=current_user.name))
     db.session.commit()
-    return _orders_back("orders")
+    return _orders_back(f.get("tab", "orders"))
 
 
 @bp.route("/orders/del", methods=["POST"])
@@ -944,14 +989,58 @@ def order_del():
 @bp.route("/orders/send", methods=["POST"])
 @login_required
 def order_send():
+    """أكّد = the draft becomes a sent order. أكّد وأرسل = also save the rep's
+    number (asked once) and open WhatsApp to him with the order text."""
     if current_user.role != "admin":
         abort(403)
     from datetime import datetime
-    from .models import OrderLine
-    for l in OrderLine.query.filter_by(status="draft", wh=request.form["wh"]):
+    from urllib.parse import quote
+    from .models import OrderLine, Setting
+    f = request.form
+    wh = f["wh"]
+    lines = OrderLine.query.filter_by(status="draft", wh=wh).order_by(OrderLine.name).all()
+    for l in lines:
         l.status, l.sent_at = "sent", datetime.utcnow()
+    phone = re.sub(r"[^\d]", "", f.get("phone", ""))
+    if phone:
+        db.session.merge(Setting(key="rep:" + wh, value=phone))
     db.session.commit()
-    return _orders_back(request.form.get("tab", "orders"))
+    if f.get("wa") and lines:
+        rep = db.session.get(Setting, "rep:" + wh)
+        ph = (rep.value if rep else "").strip()
+        ph = ("962" + ph[1:]) if ph.startswith("0") else ph
+        body = "\n".join("%s × %d%s" % (l.wh_name or l.name, l.qty, (" + %s بونص" % l.bonus) if l.bonus else "")
+                         for l in lines)
+        msg = "صيدلية H2O - طلبية %s\n%s\n\nالرجاء تسجيل هذه الطلبية في أسرع وقت" % (wh, body)
+        return redirect("https://wa.me/%s?text=%s" % (ph, quote(msg)))
+    flash("تأكدت طلبية %s ✓" % wh)
+    return _orders_back(f.get("tab", "orders"))
+
+
+@bp.route("/orders/line", methods=["POST"])
+@login_required
+def order_line():
+    """Edit (count + bonus) or delete a draft line; cancel a sent line that did
+    not arrive; cancel a whole draft order. Anything cancelled goes back to the
+    shortages by itself (it is no longer booked)."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import OrderLine
+    f = request.form
+    act = f.get("act")
+    if act == "cancel_all":
+        OrderLine.query.filter_by(status="draft", wh=f["wh"]).delete()
+    else:
+        l = db.session.get(OrderLine, int(f["id"])) or abort(404)
+        if act == "edit" and l.status == "draft":
+            l.qty = max(1, int(f.get("qty") or l.qty or 1))
+            l.bonus = (f.get("bonus") or "").strip()[:20] or None
+        elif act == "del" and l.status == "draft":
+            db.session.delete(l)
+        elif act == "cancel" and l.status == "sent":
+            l.status = "cancelled"
+    db.session.commit()
+    return _orders_back(f.get("tab", "orders"))
 
 
 @bp.route("/orders/rep", methods=["POST"])
@@ -1067,35 +1156,36 @@ def sync_status():
 
 
 def _with_requests(short):
-    """Shortages + staff requests + what is already ordered:
-    - a requested item: need = max(calculated, asked) + quantities asked for a
-      customer; tagged with the branch, urgent ones first (agreement §3);
+    """Shortages + staff requests + what is already ordered (mohamad 10-12):
+    - regular request: the need comes from the sales only (shown even if small);
+      custom request: the asked quantity is added on top of the sales need;
+    - each requester's name and branch tags the row; urgent ones first;
     - a requested item that is not short joins its supplier's group;
-    - quantities already on an order (draft, or sent in the last 14 days) are
-      taken off the need, and the row leaves the list once fully covered (§4.8)."""
-    from datetime import datetime, timedelta
-    from . import galaxy
-    from .models import ItemRequest, OrderLine
+    - quantities on an order (draft, or sent and not arrived / not cancelled)
+      are taken off the need, and the row leaves the list once fully covered."""
+    from . import galaxy, orders
+    from .models import ItemRequest, User
+    names = {u.id: u.name for u in User.query.all()}
     req = {}
     for r in ItemRequest.query.filter(ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open"):
-        q = req.setdefault(str(r.medicine_no), {"br": set(), "ask": 0, "cust": 0, "urgent": False})
+        q = req.setdefault(str(r.medicine_no), {"br": set(), "who": [], "add": 0, "urgent": False})
         q["br"].add(r.branch or "H2O")
-        if (r.customer or "").strip():
-            q["cust"] += r.qty or 1
-        else:
-            q["ask"] = max(q["ask"], r.qty or 1)
+        q["who"].append({"name": names.get(r.user_id, ""), "br": r.branch or "H2O", "urgent": bool(r.urgent),
+                         "add": (r.qty or 1) if r.mode == "custom" else 0})
+        if r.mode == "custom":
+            q["add"] += r.qty or 1
         q["urgent"] = q["urgent"] or bool(r.urgent)
-    booked = {}
-    for l in OrderLine.query.filter((OrderLine.status == "draft") | (
-            (OrderLine.status == "sent") & (OrderLine.sent_at >= datetime.utcnow() - timedelta(days=14)))):
-        booked.setdefault(l.medicine_no, []).append(l)
+    booked = orders.booked()
 
     def dress(x, need):
         q = req.get(x["no"], {})
-        need = max(need, q.get("ask", 0)) + q.get("cust", 0)
+        need = need + q.get("add", 0)
+        if q and need < 1:
+            need = 1                      # someone asked for it: keep it on the list
         bk = booked.get(x["no"], [])
-        return dict(x, need=need - sum(l.qty or 0 for l in bk), req=sorted(q.get("br", ())),
-                    urgent=q.get("urgent", False), booked=["%s %d" % (l.wh, l.qty) for l in bk])
+        return dict(x, need=int(round(need - sum(l.qty or 0 for l in bk))), req=sorted(q.get("br", ())),
+                    who=q.get("who", []), urgent=q.get("urgent", False),
+                    booked=["%s %d" % (l.wh, l.qty) for l in bk])
     groups = [dict(g, rows=[dress(x, x["need"]) for x in g["rows"]]) for g in short]
     have = {x["no"] for g in groups for x in g["rows"]}
     missing = [no for no in req if no not in have]
@@ -1121,7 +1211,7 @@ def _with_requests(short):
         g["rows"].sort(key=lambda x: (not x["urgent"], x["name"].lower()))
         g["urgent"] = any(x["urgent"] for x in g["rows"])
     groups = [g for g in groups if g["rows"]]
-    groups.sort(key=lambda g: not g["urgent"])
+    groups.sort(key=lambda g: (not g["urgent"], -len(g["rows"]), g["name"]))
     return groups
 
 
@@ -1165,4 +1255,6 @@ def home_task():
                                 by=current_user.name))
         db.session.commit()
         flash("انبعتت للشاشة الرئيسية بالكمبيوتر ✓")
+    if f.get("back") == "AdminSupplier":
+        return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a"), tab="stmt"))
     return redirect(url_for("main.screen", name=f.get("back") or "Admin"))

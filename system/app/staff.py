@@ -608,6 +608,7 @@ def me_action():
             db.session.add(ItemRequest(user_id=current_user.id, branch=current_user.branch,
                                        medicine_no=f.get("medicine_no") or None, name_text=name,
                                        qty=int(f.get("qty") or 1), urgent=f.get("urgent") == "1",
+                                       mode="custom" if f.get("mode") == "custom" else "regular",
                                        customer=f.get("customer", "").strip() or None))
         db.session.commit()
         flash("انحفظ ✓")

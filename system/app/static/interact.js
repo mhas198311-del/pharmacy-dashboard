@@ -136,7 +136,7 @@
     var ACT = /^(طلب|حفظ|حفظ المقترح|سداد|اعتمد|اعتمد المقترح|إرسال|ابعت|أكّد|وافقوا|إضافة دفعة|احفظ|دخول|حفظ ✓|احفظ وادخل)/;
     root.querySelectorAll("button").forEach(function (b) {
       var label = txt(b);
-      if (!ACT.test(label) || b.type === "submit") return;
+      if (!ACT.test(label) || b.type === "submit" || b.hasAttribute("data-real")) return;
       b.addEventListener("click", function (e) {
         e.preventDefault();
         if (b.dataset.done === "1") return;
