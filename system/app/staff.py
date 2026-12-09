@@ -163,6 +163,9 @@ def screen_ctx(name):
         ctx["subs"] = [u for u in others if u.kind == "بديل"]
         ctx["mates"] = others
         ctx["sent_notes"] = StaffNote.query.filter_by(by_id=me.id).order_by(StaffNote.at.desc()).limit(20).all()
+        if name == "Staff":
+            from . import galaxy
+            ctx["agents"] = galaxy.agents_list()
         if name == "StaffSupply":
             from . import galaxy
             from .models import SyncLog

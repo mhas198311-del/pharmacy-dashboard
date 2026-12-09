@@ -28,6 +28,11 @@
       <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ 'للشفت ' ~ n.target if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span></div>
       {% else %}<div class="m-muted">ما في ملاحظات جديدة</div>{% endfor %}
     </section>
+    <details class="m-card"><summary>ملاحظة عن مورد / مندوب</summary>
+      <form method="post" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="back" value="Staff">
+        <select class="m-in" name="a" required><option value="">المورد</option>{% for no, n in agents %}<option value="{{ no }}">{{ n }}</option>{% endfor %}</select>
+        <select class="m-in" name="kind">{% for k in ['فرق سعر','بونص','انتهاء','كمية','تأخير','المندوب','غير'] %}<option>{{k}}</option>{% endfor %}</select>
+        <textarea class="m-in" name="text" required style="height:70px;padding:8px" placeholder="شو صار؟"></textarea><button class="m-btn">ابعت</button></form></details>
     <section class="m-grid">
       <a class="m-tile" href="{{ url_for('main.screen', name='StaffRequest') }}">➕ طلب صنف</a>
       <a class="m-tile" href="{{ url_for('main.screen', name='StaffSupply') }}">📦 قائمة التزويد</a>

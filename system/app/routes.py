@@ -46,7 +46,7 @@ GROUPS = [
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
-                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat"}
+                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -606,6 +606,22 @@ def ins_save():
     return redirect(url_for("main.screen", name="PCInsurance", c=c, m=f.get("m", "")))
 
 
+@bp.route("/supplier/note", methods=["POST"])
+@login_required
+def supplier_note():
+    """Staff or admin note about a supplier / its rep."""
+    from .models import SupplierNote
+    f = request.form
+    if f.get("a") and f.get("text", "").strip():
+        db.session.add(SupplierNote(agent_no=f["a"].strip(), kind=f.get("kind", ""), text=f["text"].strip()[:500],
+                                    by=current_user.name))
+        db.session.commit()
+        flash("انحفظت ✓")
+    back = f.get("back", "AdminNotes")
+    return redirect(url_for("main.screen", name=back, a=f.get("a")) if back == "AdminNotes"
+                    else url_for("main.screen", name=back))
+
+
 def _drafts():
     from .models import OrderLine, Setting
     groups = {}
@@ -647,6 +663,17 @@ def _admin_ctx(name):
         ctx["ret_name"] = names.get(a, "")
     elif name == "AdminOrders":
         ctx["drafts"], _n, ctx["reps"] = _drafts()
+    elif name in ("AdminNotes", "AdminDamaged"):
+        from .models import SupplierNote
+        names = dict(galaxy.agents_list())
+        ctx["a"], ctx["sup_name"], ctx["sup_names"] = a, names.get(a, ""), names
+        if name == "AdminNotes":
+            q = SupplierNote.query
+            if a:
+                q = q.filter_by(agent_no=a)
+            ctx["notes"] = q.order_by(SupplierNote.at.desc()).limit(100).all()
+        elif a:
+            ctx["wh"], ctx["exp"] = galaxy.supplier_stock(a)
     elif name == "AdminCheques":
         from . import cheques as chq
         from .models import Cheque

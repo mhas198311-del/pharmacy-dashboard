@@ -11,6 +11,8 @@
       <summary class="m-row" style="font-weight:600;color:#10263A"><span style="font-size:14px">{{ s.name }}</span>
         <span style="font-size:13px;color:#0B3C5D;white-space:nowrap">{{ ('%.2f'|format(s.balance) ~ ' د.ا') if s.balance is not none else '' }}{% if short_by.get(s.no) %} <span class="m-st pending">نواقص {{ short_by[s.no]|length }}</span>{% endif %}</span></summary>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <a class="m-st" href="{{ url_for('main.screen', name='AdminNotes', a=s.no) }}">ملاحظات</a>
+        <a class="m-st" href="{{ url_for('main.screen', name='AdminDamaged', a=s.no) }}">توالف</a>
         <a class="m-st" href="{{ url_for('main.screen', name='AdminStatement', a=s.no) }}">كشف حساب</a>
         <a class="m-st" href="{{ url_for('main.screen', name='AdminReturns', a=s.no) }}">مرتجع أولي</a>
       </div>

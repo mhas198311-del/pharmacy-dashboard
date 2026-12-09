@@ -373,3 +373,14 @@ class ChatMessage(db.Model):
     user_id = db.Column(db.Integer)
     text = db.Column(db.String(1000), nullable=False)
     at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class SupplierNote(db.Model):
+    """A note about a supplier / its rep (staff or admin write it)."""
+    __tablename__ = "supplier_notes"
+    id = db.Column(db.Integer, primary_key=True)
+    agent_no = db.Column(db.String(20), index=True)
+    kind = db.Column(db.String(30))
+    text = db.Column(db.String(500), nullable=False)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
