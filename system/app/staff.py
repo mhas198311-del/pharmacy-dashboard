@@ -121,6 +121,19 @@ def screen_ctx(name):
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
+        if request.args.get("sec") == "wh":
+            from . import filing, galaxy
+            from .models import SupplierTerm
+            tm = galaxy.terms()
+            rows = {t.agent_no: t for t in SupplierTerm.query.all()}
+            names, act = filing._active_suppliers()
+            act = sorted(set(act) | (set(rows) - {"*"}), key=lambda n: (names.get(n) or n).strip())
+            out = []
+            for no in ["*"] + act:
+                tg = galaxy.order_target(no, tm)
+                out.append((no, "الافتراضي (كل الموردين)" if no == "*" else (names.get(no) or no),
+                            rows.get(no), galaxy._term(tm, no), "%d/%d" % (tg.day, tg.month)))
+            ctx["sup_terms"] = out
         if request.args.get("sec") == "fil":
             from . import filing
             from .models import SupplierPage

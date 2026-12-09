@@ -33,7 +33,7 @@
         <div style="display: flex; justify-content: space-between; align-items: flex-start">
           <div style="display: flex; flex-direction: column; gap: 4px">
             <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0B3C5D">{{ sup.name }}</h1>
-            <span style="font-size: 13px; color: #4A5D6E">المندوب: بينضاف من الموبايل{% if sup.payment_term %} · أيام السداد {{ sup.payment_term }}{% endif %}</span>
+            <span style="font-size: 13px; color: #4A5D6E">المندوب: بينضاف من الموبايل · الكشف من {{ sup.terms.stmt_day }} لـ{{ sup.terms.stmt_day }} بالشهر</span>
           </div>
           <div style="display: flex; gap: 8px">
             <button type="button" onclick="h2oPrint({table: this.closest('section').querySelector('table'), title: {{ ({'statement':'كشف حساب','expiring':'التوالف','stock':'بضاعة المورد بالمستودع'}.get(tab, 'كشف حساب') ~ ' - ' ~ sup.name)|tojson|forceescape }}, sub: 'المورد رقم {{ sup.no }}'})" style="height: 36px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 14px; font-weight: 600">تصدير PDF</button>
@@ -50,7 +50,7 @@
         </form>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
           <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">الرصيد</div><div style="font-size: 20px; font-weight: 700; color: #0B3C5D">{{ '{:,.2f}'.format(sup.balance) if sup.balance is not none else '—' }}</div></div>
-          <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">مستحق للسداد</div><div style="font-size: 20px; font-weight: 700; color: #0B3C5D">—</div></div>
+          <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">مستحق للسداد <span style="font-size:11px;color:#6B7C8C">· {{ sup.terms.days }} يوم من {{ 'الفاتورة' if sup.terms.basis == 'inv' else 'الكشف' }}</span></div><div style="font-size: 20px; font-weight: 700; color: {{ '#C62828' if sup.due else '#0B3C5D' }}">{{ '{:,.2f}'.format(sup.due) if sup.due is not none else '—' }}</div></div>
           <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">مرتجع أولي معلّق</div><div style="font-size: 20px; font-weight: 700; color: {{ '#C62828' if sup.pending_returns else '#0B3C5D' }}">{{ sup.pending_returns }}{% if sup.pending_returns %} <span style="font-size: 12px; font-weight: 400; color: #4A5D6E">· {{ '{:,.2f}'.format(sup.pending_value) }}</span>{% endif %}</div></div>
           <div style="background: #F5F9FC; border-radius: 10px; padding: 10px 12px"><div style="font-size: 12px; color: #4A5D6E">شيكات لسا ما انصرفت</div><div style="font-size: 20px; font-weight: 700; color: #0B3C5D">{{ open_cheques }}</div></div>
         </div>

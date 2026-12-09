@@ -65,6 +65,19 @@ class MatchLink(db.Model):
                                           name="uq_match_supplier_name"),)
 
 
+class SupplierTerm(db.Model):
+    """Per-supplier settings (row "*" = default for all): credit age in days,
+    counted from the invoice ("inv") or from the statement date ("stmt");
+    statement day of month (e.g. 5 = from the 5th to the 5th); order-month
+    start day (shortages cover until next month's start + 7 days)."""
+    __tablename__ = "supplier_terms"
+    agent_no = db.Column(db.String(32), primary_key=True)
+    days = db.Column(db.Integer)
+    basis = db.Column(db.String(8))
+    stmt_day = db.Column(db.Integer)
+    order_day = db.Column(db.Integer)
+
+
 class SupplierOpening(db.Model):
     """Opening balance mohamad enters per supplier (the pharmacy program's own
     balances are not accurate). Balance = this + credit invoices - official

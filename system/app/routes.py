@@ -820,6 +820,30 @@ def supplier_opening(agent_no):
     return redirect(url_for("main.screen", name="PCSuppliers", agent=agent_no))
 
 
+@bp.route("/supplier/terms", methods=["POST"])
+@login_required
+def supplier_terms():
+    """Save one supplier's (or the default "*") credit / statement / order-month settings."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import SupplierTerm, Setting
+    f = request.form
+    no = f.get("agent_no", "").strip()
+    t = db.session.get(SupplierTerm, no) or SupplierTerm(agent_no=no)
+
+    def num(k, lo, hi):
+        v = f.get(k, "").strip()
+        return min(max(int(v), lo), hi) if v.isdigit() else None
+    t.days, t.basis = num("days", 0, 365), (f.get("basis") or None)
+    t.stmt_day, t.order_day = num("stmt_day", 1, 28), num("order_day", 1, 28)
+    db.session.add(t)
+    ver = db.session.get(Setting, "terms_ver") or Setting(key="terms_ver", value="0")
+    ver.value = str(int(ver.value or 0) + 1)
+    db.session.add(ver)
+    db.session.commit()
+    return redirect(url_for("main.screen", name="PCSettings", sec="wh"))
+
+
 @bp.route("/sync-status")
 @login_required
 def sync_status():

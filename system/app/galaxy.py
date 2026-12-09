@@ -7,7 +7,7 @@ not accurate, so balance = opening balance mohamad enters (with its date)
 """
 from datetime import date
 from . import db
-from .models import GalaxyRow, SupplierOpening, Receipt
+from .models import GalaxyRow, SupplierOpening, Receipt, SupplierTerm
 
 CREDIT = "3"   # PURCHASE_INVOICE.PAYMENT_TYPE: 3 = on account (1 cash, 2 cheque)
 
@@ -63,6 +63,70 @@ def _moves(agent_no=None):
     return out
 
 
+DEFAULT_TERMS = {"days": 60, "basis": "inv", "stmt_day": 1, "order_day": 3}
+
+
+def terms():
+    """{agent_no: {days, basis, stmt_day, order_day}} with "*" = defaults;
+    missing values fall back to "*" then DEFAULT_TERMS."""
+    rows = {t.agent_no: t for t in SupplierTerm.query.all()}
+    base = dict(DEFAULT_TERMS)
+    if "*" in rows:
+        base.update({k: getattr(rows["*"], k) for k in base if getattr(rows["*"], k) not in (None, "")})
+    out = {"*": base}
+    for no, t in rows.items():
+        if no != "*":
+            out[no] = dict(base, **{k: getattr(t, k) for k in base if getattr(t, k) not in (None, "")})
+    return out
+
+
+def _term(tm, agent_no):
+    return tm.get(str(agent_no), tm["*"])
+
+
+def _month_day(y, m, day):
+    y, m = y + (m - 1) // 12, (m - 1) % 12 + 1
+    return date(y, m, min(max(int(day), 1), 28))
+
+
+def month_start(day, today=None):
+    """Most recent date with this day of month, on or before today."""
+    t = today or date.today()
+    d = _month_day(t.year, t.month, day)
+    return d if d <= t else _month_day(t.year, t.month - 1, day)
+
+
+def order_target(agent_no, tm=None, today=None):
+    """Stock must last until next order-month start + 7 days."""
+    from datetime import timedelta
+    tm = tm or terms()
+    s = month_start(_term(tm, agent_no)["order_day"], today)
+    return _month_day(s.year, s.month + 1, _term(tm, agent_no)["order_day"]) + timedelta(days=7)
+
+
+def due_date(agent_no, inv_date, tm=None):
+    """When an invoice must be paid: invoice date + days, or the statement
+    date that closes its period + days."""
+    from datetime import timedelta
+    tm = tm or terms()
+    t = _term(tm, agent_no)
+    d = date.fromisoformat(inv_date[:10])
+    if t["basis"] == "stmt":
+        st = month_start(t["stmt_day"], d)
+        d = _month_day(st.year, st.month + 1, t["stmt_day"])
+    return d + timedelta(days=int(t["days"] or 0))
+
+
+def due_now(agent_no, balance, moves, tm=None, today=None):
+    """Part of the balance already due: balance minus invoices not yet due."""
+    if balance is None:
+        return None
+    today = (today or date.today())
+    later = sum(m["debit"] for m in moves if m["debit"] and m["desc"] == "فاتورة شراء"
+                and due_date(agent_no, m["date"], tm) > today)
+    return round(max(0.0, balance - later), 3)
+
+
 def _balance(opening, moves):
     """Opening + moves on/after its date. None when no opening entered yet."""
     if opening is None:
@@ -99,9 +163,10 @@ def supplier_detail(agent_no, since=None):
         return None
     op = db.session.get(SupplierOpening, agent_no)
     moves = _moves(agent_no).get(agent_no, [])
-    if since is None:
-        t = date.today()
-        since = date(t.year - (t.month == 1), (t.month - 2) % 12 + 1, 1)
+    tm = terms()
+    if since is None:     # previous statement period + the current one
+        st = month_start(_term(tm, agent_no)["stmt_day"])
+        since = _month_day(st.year, st.month - 1, _term(tm, agent_no)["stmt_day"])
     stmt = []
     if op is not None:
         start = max(since, op.date).isoformat()
@@ -121,7 +186,8 @@ def supplier_detail(agent_no, since=None):
             "pending_returns": len(pending),
             "pending_value": round(sum(_num(d.get("TOTAL_VOUCHER")) for d in pending), 3),
             "payment_term": str(agent.get("PAYMENT_TERM") or "").strip(),
-            "opening": op, "balance": _balance(op, moves), "statement": stmt}
+            "opening": op, "balance": _balance(op, moves), "statement": stmt,
+            "due": due_now(agent_no, _balance(op, moves), moves, tm), "terms": _term(tm, agent_no)}
 
 
 # ---- Near-expiry sheet ------------------------------------------------------
@@ -281,13 +347,18 @@ def shortages(today=None):
     surplus covers the other branch first (transfer), the rest is ordered.
     Returns [{"agent", "name", "items": [...]}] grouped by the item's agent."""
     today = today or date.today()
-    days = (target_date(today) - today).days
+    tm = terms()
+    tdays = {}
     items, sales, stock = _sales_stock()
     agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
 
     groups = {}
     for no in {k[0] for k in sales}:
         need = avail = 0.0
+        agent = _no(items[no])
+        if agent not in tdays:
+            tdays[agent] = (order_target(agent, tm, today) - today).days
+        days = tdays[agent]
         row = {"no": no, "name": (items[no].get("TRADE_NAME") or no).strip()}
         for br in ("h2o", "ph"):
             s = sales.get((no, br), {"q30": 0.0, "q365": 0.0})
@@ -301,12 +372,13 @@ def shortages(today=None):
         if order < 0.5:
             continue
         row["need"] = int(order + 0.5)
-        agent = _no(items[no])
         groups.setdefault(agent, []).append(row)
     out = []
     for agent, rows in groups.items():
         rows.sort(key=lambda r: r["name"].lower())
-        out.append({"agent": agent, "name": agents.get(agent) or "بدون مورد", "rows": rows})
+        t = order_target(agent, tm, today)
+        out.append({"agent": agent, "name": agents.get(agent) or "بدون مورد", "rows": rows,
+                    "target": "%d/%d" % (t.day, t.month)})
     out.sort(key=lambda g: (-len(g["rows"]), g["name"]))
     return out
 
@@ -374,7 +446,9 @@ def cached(fn, *args):
     last = db.session.query(db.func.max(SyncLog.id)).scalar()
     key = (fn.__name__, args)
     hit = _CACHE.get(key)
-    stamp = (last, date.today())
+    from .models import Setting
+    ver = db.session.get(Setting, "terms_ver")
+    stamp = (last, date.today(), ver.value if ver else "")
     if not hit or hit[0] != stamp:
         hit = _CACHE[key] = (stamp, fn(*args))
     return hit[1]
