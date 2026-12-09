@@ -12,7 +12,7 @@
   .sp-tabs{display:flex;justify-content:center;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
   .sp-tabs a{padding:6px 0;color:#BFD6E6;text-decoration:none}.sp-tabs a.on{color:#fff;font-weight:700;border-bottom:3px solid #5DB3E6}
   .sp-tabs i{font-style:normal;font-size:11px;background:#1572A8;border-radius:9px;padding:0 5px;margin-inline-start:3px;color:#fff}
-  .sp-main{flex-grow:1;min-height:0;overflow-y:auto;direction:ltr;padding-top:var(--th,110px);padding-bottom:var(--bh,70px);box-sizing:border-box}
+  .sp-main{flex-grow:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;direction:ltr;padding-top:var(--th,110px);padding-bottom:var(--bh,70px);box-sizing:border-box}
   .sp-cols{position:sticky;top:var(--st,0px);transition:top .2s;z-index:2;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.1fr;background:#fff;border-bottom:1px solid #D5E2EC;font-size:11px;color:#4A5D6E;text-align:center;padding:6px 10px}
   .sp-cols b{display:block;color:#0B3C5D}
   .sp-it{background:#fff;border-bottom:1px solid #E6EDF3;padding:9px 12px;display:flex;flex-direction:column;gap:5px}
@@ -132,8 +132,11 @@ function spClose(){document.getElementById('sp-sheet').classList.remove('on');do
   var th=document.getElementById('sp-top').offsetHeight,bh=document.getElementById('sp-bot').offsetHeight;
   function setv(up){root.style.setProperty('--st',(up?-38:0)+'px');}
   root.style.setProperty('--th',th+'px');root.style.setProperty('--bh',bh+'px');setv(false);
-  m.addEventListener('scroll',function(){var y=m.scrollTop,up=root.classList.contains('up');
-    if(!up&&y>last+8&&y>40){root.classList.add('up');setv(true);}else if(up&&(y<last-8||y<10)){root.classList.remove('up');setv(false);}
-    if(Math.abs(y-last)>8||y<10)last=y;},{passive:true});
+  /* at the very end the phone bounces back a little: ignore that, and only show the bars after a real pull back (30px) */
+  m.addEventListener('scroll',function(){var y=m.scrollTop,up=root.classList.contains('up'),end=m.scrollHeight-m.clientHeight-40;
+    if(y>end&&y>40){if(!up){root.classList.add('up');setv(true);}last=Math.min(y,end);return;}
+    if(!up&&y>last+10&&y>40){root.classList.add('up');setv(true);last=y;}
+    else if(up&&(y<last-30||y<10)){root.classList.remove('up');setv(false);last=y;}
+    else if(up?y>last:y<last){last=y;}},{passive:true});
   var f=document.querySelector('.sp-it.focus');if(f)setTimeout(function(){m.scrollTop=f.offsetTop-th-40;},50);})();
 </script>
