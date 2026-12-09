@@ -1,54 +1,25 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 12px 16px 12px; display: flex; flex-direction: column; gap: 10px">
-    <h1 style="margin: 0; font-size: 21px; font-weight: 700">مجتمع H2O</h1>
-    <label style="display: flex; align-items: center; gap: 8px; background: #FFFFFF; border-radius: 12px; padding: 0 12px; height: 42px">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5B6B7A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>
-      <input type="text" aria-label="بحث بكل الجلسات" placeholder="ابحث بكل الجلسات" style="border: 0; outline: 0; flex-grow: 1; font: inherit; font-size: 15px; background: transparent; color: #10263A">
-    </label>
-  </header>
-  <main style="flex-grow: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
-    <div style="background: #FFF7E6; border: 1px solid #F0D49A; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
-      <span style="font-size: 12px; font-weight: 700; color: #7A4F00">تعميم مثبّت · من الإدارة</span>
-      <span style="font-size: 14px; line-height: 1.6">دوام الجمعة الجاية بيبلش الساعة ١٠ بدل ٩.</span>
-      <button type="button" style="align-self: flex-start; height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #0B3C5D; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">قرأت</button>
-    </div>
-      <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 12px 2px">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px"><h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #0B3C5D">طلبيات</h2><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 12px; font-weight: 600">+ جلسة جديدة</button></div>
-          <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #EEF3F7; color: #10263A">
-            <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600; color: #10263A">طلبية الحوت ١٢/١٢</span><span style="font-size: 12px; color: #4A5D6E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">[موظف]: وصلت ناقصة صنفين</span></span>
-            <span style="font-size: 11px; color: #1F8A4C; font-weight: 600">مفتوحة</span><span style="background: #C62828; color: #FFFFFF; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box">3</span>
-          </a>
-          <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #EEF3F7; color: #10263A">
-            <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600; color: #10263A">أصناف ناقصة من الوكيل</span><span style="font-size: 12px; color: #4A5D6E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">الإدارة: طلبناها امبارح</span></span>
-            <span style="font-size: 11px; color: #1F8A4C; font-weight: 600">مفتوحة</span>
-          </a>
-      </section>
-      <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 12px 2px">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px"><h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #0B3C5D">زبائن</h2><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 12px; font-weight: 600">+ جلسة جديدة</button></div>
-          <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #EEF3F7; color: #10263A">
-            <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600; color: #10263A">طلبات خاصة هالأسبوع</span><span style="font-size: 12px; color: #4A5D6E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">[موظف]: الزبون رح يمر الساعة ٥</span></span>
-            <span style="font-size: 11px; color: #1F8A4C; font-weight: 600">مفتوحة</span><span style="background: #C62828; color: #FFFFFF; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 0 6px; box-sizing: border-box">1</span>
-          </a>
-      </section>
-      <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 12px 2px">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px"><h2 style="margin: 0; font-size: 15px; font-weight: 700; color: #0B3C5D">دوام</h2><button type="button" style="height: 32px; padding: 0 10px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 12px; font-weight: 600">+ جلسة جديدة</button></div>
-          <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #EEF3F7; color: #10263A">
-            <span style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 400; color: #6B7C8C">توزيع شفتات العيد</span><span style="font-size: 12px; color: #4A5D6E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">شو تقرر: كل فرع شفتين</span></span>
-            <span style="font-size: 11px; color: #6B7C8C">مسكّرة</span>
-          </a>
-      </section>
+{% set active = 'Community' %}{% include 'screens/_m_style.html' %}
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head"><h1>مجتمع H2O</h1>
+    <form><input class="m-in" name="q" value="{{ q }}" placeholder="ابحث بكل الجلسات"></form></header>
+  <main class="m-main" style="gap:12px">
+    {% for tp in topics %}
+    <section style="display:flex;flex-direction:column;gap:6px">
+      <div class="m-row"><h2>{{ tp.t.name }}</h2></div>
+      {% for r in tp.rows %}
+      <a class="m-card" style="text-decoration:none;color:inherit;padding:10px 12px" href="{{ url_for('main.screen', name='Chat', s=r.s.id) }}">
+        <div class="m-row"><b style="font-size:14px">{{ r.s.title }}</b><span class="m-st {{ 'pending' if r.s.status=='open' else '' }}">{{ 'مفتوحة' if r.s.status=='open' else 'مسكّرة' }} · {{ r.n }}</span></div>
+        <span class="m-muted">{% if r.s.status=='closed' and r.s.decision %}شو تقرر: {{ r.s.decision }}{% elif r.last %}{{ names.get(r.last.user_id,'') }}: {{ r.last.text[:60] }}{% endif %}</span>
+      </a>
+      {% endfor %}
+      <form method="post" action="{{ url_for('community.save') }}" style="display:flex;gap:6px">
+        <input type="hidden" name="act" value="session"><input type="hidden" name="topic" value="{{ tp.t.id }}">
+        <input class="m-in" name="title" placeholder="+ جلسة جديدة بـ{{ tp.t.name }}" required style="height:36px;font-size:14px"><button class="m-btn" style="width:auto;padding:0 14px;height:36px">فتح</button>
+      </form>
+    </section>
+    {% endfor %}
+    {% if is_admin %}<form method="post" action="{{ url_for('community.save') }}" style="display:flex;gap:6px"><input type="hidden" name="act" value="topic"><input class="m-in" name="name" placeholder="+ موضوع رئيسي جديد" required style="height:36px"><button class="m-btn sec" style="width:auto;padding:0 14px;height:36px">إضافة</button></form>{% endif %}
   </main>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px 22px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/></svg>الشغل</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>دوامي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>النقاش</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>راتبي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center; position: relative">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>الملاحظات</a>
-  </nav>
+  {% if is_admin %}{% include 'screens/_admin_nav.html' %}{% else %}{% include 'screens/_staff_nav.html' %}{% endif %}
 </div>

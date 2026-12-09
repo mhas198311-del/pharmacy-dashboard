@@ -46,7 +46,7 @@ GROUPS = [
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
-                "AdminOrders", "AdminCheques", "AdminStaff"}
+                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -108,6 +108,9 @@ def screen(name):
     ctx = {}
     from .staff import screen_ctx
     ctx.update(screen_ctx(name))
+    if name in ("Community", "Chat"):
+        from . import community
+        ctx.update(community.screen_ctx(name))
     if name == "Main":
         from datetime import date, datetime, timedelta
         from . import galaxy

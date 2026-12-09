@@ -1,50 +1,34 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 10px 12px 12px; display: flex; align-items: center; gap: 10px">
-    <a href="#" aria-label="رجوع" style="color: #FFFFFF; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-    <div style="flex-grow: 1; display: flex; flex-direction: column"><span style="font-size: 16px; font-weight: 700">طلبية الحوت ١٢/١٢</span><span style="font-size: 12px; color: #CFE3F0">طلبيات · مفتوحة · ٥ أعضاء</span></div>
-    <button type="button" style="height: 34px; padding: 0 10px; border: 1px solid #7FA9C6; border-radius: 8px; background: transparent; color: #FFFFFF; font: inherit; font-size: 12px">تسكير</button>
+{% set active = 'Community' %}{% include 'screens/_m_style.html' %}
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head">
+    <h1 style="font-size:18px"><a href="{{ url_for('main.screen', name='Community') }}">→</a> {{ sess.title if sess else 'اختار جلسة' }}</h1>
+    {% if sess %}<span class="m-sub">{{ topic.name if topic }} · {{ 'مفتوحة' if sess.status=='open' else 'مسكّرة' }}</span>{% endif %}
   </header>
-  <main style="flex-grow: 1; padding: 12px 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; background: #EEF3F7">
-    <div style="align-self: flex-start; max-width: 78%; background: #FFFFFF; color: #10263A; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
-      <span style="font-size: 11px; font-weight: 700; color: #1572A8">[موظف ١]</span>
-      <span style="font-size: 14px; line-height: 1.6">وصلت طلبية الحوت، في صنفين ناقصين</span>
-      <span style="font-size: 10px; color: #6B7C8C; align-self: flex-end">١٠:١٢</span>
+  <main class="m-main" id="chat-main" style="gap:8px">
+    {% for m in msgs %}{% set mine = m.user_id == current_user.id %}
+    <div style="align-self:{{ 'flex-start' if mine else 'flex-end' }};max-width:80%;background:{{ '#DCEBF5' if mine else '#FFFFFF' }};border:1px solid #D5E2EC;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px">
+      {% if not mine %}<span class="m-tag">{{ names.get(m.user_id,'') }}</span>{% endif %}
+      <span style="font-size:14.5px;line-height:1.6;white-space:pre-wrap">{{ m.text }}</span>
+      <span class="m-muted" style="font-size:11px" dir="ltr">{{ (m.at + timedelta_3).strftime('%d/%m %H:%M') if m.at }}</span>
     </div>
-    <div style="align-self: flex-start; max-width: 78%; background: #FFFFFF; color: #10263A; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
-      <span style="font-size: 11px; font-weight: 700; color: #1572A8">[موظف ٢]</span>
-      <span style="font-size: 14px; line-height: 1.6">Reparil وصل ١٢+١ بدل ١٢+٢</span>
-      <span style="font-size: 10px; color: #6B7C8C; align-self: flex-end">١٠:١٥</span>
-    </div>
-    <div style="align-self: flex-end; max-width: 78%; background: #1572A8; color: #FFFFFF; border: 0; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
-      <span style="font-size: 11px; font-weight: 700; color: #CFE3F0">الإدارة</span>
-      <span style="font-size: 14px; line-height: 1.6">سجلتها ملاحظة على المورد، بحكي المندوب</span>
-      <span style="font-size: 10px; color: #CFE3F0; align-self: flex-end">١٠:٢٠</span>
-    </div>
-    <div style="align-self: flex-start; max-width: 78%; background: #FFFFFF; color: #10263A; border: 1px solid #D5E2EC; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px">
-      <span style="font-size: 11px; font-weight: 700; color: #1572A8">[موظف ١]</span>
-      <span style="font-size: 14px; line-height: 1.6">تمام</span>
-      <span style="font-size: 10px; color: #6B7C8C; align-self: flex-end">١٠:٢١</span>
-    </div>
-    <div style="margin-top: auto; background: #FFFFFF; border: 1px dashed #1572A8; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px">
-      <span style="font-size: 12px; font-weight: 700; color: #0B3C5D">تسكير الجلسة (الإدارة بس): شو تقرر؟</span>
-      <input type="text" aria-label="شو تقرر" placeholder="مثلاً: المندوب رح يبعت الناقص بكرة" style="height: 38px; border: 1px solid #B9CCDB; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px">
-    </div>
+    {% else %}{% if sess %}<div class="m-muted">ابدأ النقاش</div>{% endif %}{% endfor %}
+    {% if sess and sess.status=='closed' %}<div class="m-card" style="border-color:#1F8A4C"><b>انسكرت · شو تقرر:</b><span>{{ sess.decision or '—' }}</span>
+      {% if is_admin %}<form method="post" action="{{ url_for('community.save') }}"><input type="hidden" name="act" value="reopen"><input type="hidden" name="s" value="{{ sess.id }}"><button class="m-btn sec" style="height:34px">افتحها من جديد</button></form>{% endif %}</div>{% endif %}
+    {% if sess and sess.status=='open' and is_admin %}
+    <details class="m-card"><summary>تسكير الجلسة</summary>
+      <form method="post" action="{{ url_for('community.save') }}"><input type="hidden" name="act" value="close"><input type="hidden" name="s" value="{{ sess.id }}">
+        <input class="m-in" name="decision" placeholder="شو تقرر؟"><button class="m-btn">سكّر</button></form></details>{% endif %}
   </main>
-  <div style="background: #FFFFFF; border-top: 1px solid #D5E2EC; padding: 8px 10px; display: flex; gap: 8px; align-items: center">
-    <input type="text" aria-label="رسالة" placeholder="اكتب رسالة" style="flex-grow: 1; height: 42px; border: 1px solid #D5E2EC; border-radius: 21px; padding: 0 14px; font: inherit; font-size: 14px; background: #F5F9FC">
-    <button type="button" aria-label="إرسال" style="width: 42px; height: 42px; border: 0; border-radius: 21px; background: #1572A8; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4L4 11l7 2 2 7z"/></svg></button>
-  </div>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px 22px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/></svg>الشغل</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>دوامي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>النقاش</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>راتبي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center; position: relative">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>الملاحظات</a>
-  </nav>
+  {% if sess and sess.status=='open' %}
+  <form method="post" action="{{ url_for('community.save') }}" style="display:flex;gap:6px;padding:8px 12px;background:#fff;border-top:1px solid #D5E2EC">
+    <input type="hidden" name="act" value="msg"><input type="hidden" name="s" value="{{ sess.id }}">
+    <input class="m-in" name="text" id="chat-in" placeholder="اكتب رسالة" required autocomplete="off"><button class="m-btn" style="width:auto;padding:0 16px">ابعت</button>
+  </form>
+  {% endif %}
+  {% if is_admin %}{% include 'screens/_admin_nav.html' %}{% else %}{% include 'screens/_staff_nav.html' %}{% endif %}
 </div>
+<script>
+(function(){var m=document.getElementById('chat-main');if(m)m.scrollTop=m.scrollHeight;
+ setInterval(function(){var i=document.getElementById('chat-in');if(!i||!i.value)location.reload();},20000);})();
+</script>

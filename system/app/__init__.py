@@ -27,6 +27,8 @@ def create_app():
     app.register_blueprint(bp)
     from .staff import sbp
     app.register_blueprint(sbp)
+    from .community import cbp
+    app.register_blueprint(cbp)
 
     with app.app_context():
         from . import models

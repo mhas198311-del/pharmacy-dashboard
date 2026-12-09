@@ -346,3 +346,30 @@ class InsFormState(db.Model):
     state = db.Column(db.String(10), nullable=False)       # objection | skip
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class Topic(db.Model):
+    """A main topic of the H2O community (طلبيات، زبائن، دوام...)."""
+    __tablename__ = "topics"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(60), nullable=False)
+
+
+class ChatSession(db.Model):
+    __tablename__ = "chat_sessions"
+    id = db.Column(db.Integer, primary_key=True)
+    topic_id = db.Column(db.Integer, index=True)
+    title = db.Column(db.String(120), nullable=False)
+    status = db.Column(db.String(8), default="open")       # open | closed
+    decision = db.Column(db.String(300))
+    by_id = db.Column(db.Integer)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class ChatMessage(db.Model):
+    __tablename__ = "chat_messages"
+    id = db.Column(db.Integer, primary_key=True)
+    session_id = db.Column(db.Integer, index=True)
+    user_id = db.Column(db.Integer)
+    text = db.Column(db.String(1000), nullable=False)
+    at = db.Column(db.DateTime, server_default=db.func.now())
