@@ -27,7 +27,7 @@
       <b style="color: #0B3C5D">+ شيك</b>
       <input name="number" required placeholder="رقم الشيك" style="width: 100px; height: 32px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
       <input name="agent_no" required list="sups" placeholder="المورد (اكتب جزء من الاسم)" style="flex-grow: 1; height: 32px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
-      <datalist id="sups">{% for no, nm in sup_names.items() %}<option value="{{ no }}">{{ nm }}</option>{% endfor %}</datalist>
+      <datalist id="sups">{% for no, nm in sup_names.items() %}<option value="{{ nm }} · {{ no }}"></option>{% endfor %}</datalist>
       <input name="amount" required inputmode="decimal" placeholder="القيمة" style="width: 90px; height: 32px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
       <input name="due" type="date" required style="height: 32px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
       <select name="kind" style="height: 32px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px"><option>مطبوع</option><option>يدوي</option></select>

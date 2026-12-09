@@ -34,8 +34,8 @@
     <form method="post" action="{{ url_for('main.filing_save') }}" style="display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 12px; font-size: 14px; flex-wrap: wrap">
       <input type="hidden" name="act" value="receipt"><input type="hidden" name="back" value="{{ 'done' if done }}">
       <span style="font-weight: 600; color: #0B3C5D; white-space: nowrap">+ وصل قبض:</span>
-      <input id="rsup" name="agent_no" required list="rsups" placeholder="المورد (اكتب جزء من الاسم)" style="width: 190px; height: 30px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
-      <datalist id="rsups">{% for no, nm in sup_names.items() %}<option value="{{ no }}">{{ nm }}</option>{% endfor %}</datalist>
+      <input id="rsup" name="agent_no" required list="rsups" placeholder="المورد (اكتب جزء من الاسم)" style="width: 260px; height: 30px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
+      <datalist id="rsups">{% for no, nm in sup_names.items() %}<option value="{{ nm }} · {{ no }}"></option>{% endfor %}</datalist>
       <input name="number" placeholder="رقم الوصل" style="width: 90px; height: 30px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
       <input name="date" type="date" value="{{ filing_start.today().isoformat() }}" style="height: 30px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px">
       <select id="rpay" name="pay" style="height: 30px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px"><option value="cash">نقدي</option><option value="manual">+ شيك يدوي</option></select>

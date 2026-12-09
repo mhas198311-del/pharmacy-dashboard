@@ -1,3 +1,4 @@
+import re
 import json
 import os
 from flask import (Blueprint, render_template, request, redirect, url_for,
@@ -454,12 +455,12 @@ def cheque_save():
             num = f.get("number", "").strip()
             if not num or not f.get("agent_no"):
                 raise ValueError
-            db.session.add(Cheque(number=num, agent_no=f["agent_no"].strip(),
+            db.session.add(Cheque(number=num, agent_no=re.search(r"(\d+)\s*$", f["agent_no"]).group(1),
                                   amount=float(f.get("amount", "").replace(",", "")),
                                   due_date=date.fromisoformat(f.get("due", "")),
                                   kind=f.get("kind") or "مطبوع", by=current_user.name))
         db.session.commit()
-    except ValueError:
+    except (ValueError, AttributeError):
         db.session.rollback()
         flash("في خانة ناقصة أو غلط")
     return back
@@ -493,7 +494,9 @@ def filing_save():
             saved, missing = filing.set_pages(f.get("text", ""))
             flash("انحفظ %d%s" % (saved, (" · ما لقيت: " + "، ".join(missing[:5])) if missing else ""))
         elif act == "receipt":
-            no = f.get("agent_no", "").strip()
+            import re as _re
+            m = _re.search(r"(\d+)\s*$", f.get("agent_no", ""))
+            no = m.group(1) if m else ""
             pay = f.get("pay", "cash")
             amount = f.get("amount", "").replace(",", "")
             day = date.fromisoformat(f.get("date") or date.today().isoformat())
