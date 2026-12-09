@@ -272,18 +272,25 @@ def supplier_stock(agent_no, months=6, today=None):
         if e[:4] == "1999":          # 1999-01-01 = no expiry kept
             e = ""
         place = str(d.get("MEDICINE_PLACE_CODE"))
+        strip = str(d.get("QTY_TYPE") or "1") == "2"          # 2 = strips (فرط), not boxes
+        cost = _num(d.get("AVG_COST")) or _num(d.get("PURCHASE_AVG"))   # actual cost per unit
         if place == "2":
-            k = (no, e)
-            wh[k] = wh.get(k, 0) + q
+            r = wh.setdefault((no, e), {"qty": 0, "strips": 0, "value": 0.0})
+            r["strips" if strip else "qty"] += q
+            r["value"] += q * cost
         if e and e <= hi:
             col = "wh" if place == "2" else (
                 "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o")
-            r = exp.setdefault((no, e), {"h2o": 0, "ph": 0, "wh": 0})
-            r[col] += q
+            r = exp.setdefault((no, e), {"h2o": 0, "ph": 0, "wh": 0, "qty": 0, "strips": 0, "value": 0.0})
+            if strip:
+                r["strips"] += q
+            else:
+                r[col] += q
+                r["qty"] += q
+            r["value"] += q * cost
     fmt = lambda e: (e[5:7] + "/" + e[:4]) if e else ""
-    warehouse = sorted(({"trade": mine[n], "expiry": fmt(e), "qty": q,
-                         "expired": bool(e) and e < now, "exp": e}
-                        for (n, e), q in wh.items()), key=lambda r: (r["exp"], r["trade"]))
+    warehouse = sorted((dict(v, trade=mine[n], expiry=fmt(e), expired=bool(e) and e < now, exp=e)
+                        for (n, e), v in wh.items()), key=lambda r: (r["exp"], r["trade"]))
     expiring = sorted((dict(v, trade=mine[n], expiry=fmt(e), expired=e < now, exp=e)
                        for (n, e), v in exp.items()), key=lambda r: (r["exp"], r["trade"]))
     return warehouse, expiring

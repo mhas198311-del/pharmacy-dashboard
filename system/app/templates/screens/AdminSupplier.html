@@ -31,6 +31,8 @@
   .sp-sheet.on,.sp-dim.on{display:flex}
   .sp-row{border:1px solid #E1E9F0;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
   .sp-row .h{display:flex;justify-content:space-between;font-size:13px;direction:rtl}
+  .sp-seg{display:flex;background:#E3ECF3;border-radius:10px;padding:3px;gap:3px}
+  .sp-seg a{padding:6px 12px;border-radius:8px;font-size:13px;color:#4A5D6E;text-decoration:none;white-space:nowrap}.sp-seg a.on{background:#fff;color:#0B3C5D;font-weight:700}
   .sp-list{padding:10px 12px;display:flex;flex-direction:column;gap:8px;direction:rtl}
 </style>
 <div class="m-root sp-root" id="sp-root" style="position:relative">
@@ -95,18 +97,23 @@
       {% else %}<div class="m-muted">ما في ملاحظات</div>{% endfor %}
     </div>
     {% elif tab == 'dmg' %}
+    {% set v = request.args.get('v', 'wh') %}{% set L = wh if v == 'wh' else exp %}
+    {% set ttl = ('توالف بالمستودع - ' if v == 'wh' else 'بتنتهي خلال ٦ شهور - ') ~ det.name %}
     <div class="sp-list">
-      <h2 style="margin:0;font-size:15px;color:#0B3C5D">بالمستودع للإرجاع ({{ wh|length }})</h2>
-      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in wh %}
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="sp-seg">{% for k, t in [('wh', 'المستودع (' ~ wh|length ~ ')'), ('exp', '٦ شهور (' ~ exp|length ~ ')')] %}<a href="?a={{ a }}&tab=dmg&v={{ k }}" class="{{ 'on' if v == k }}">{{ t }}</a>{% endfor %}</div>
+        {% if L %}<button type="button" data-real class="sp-btn" style="margin-inline-start:auto;height:34px" onclick="h2oPrint({table:'#dmg-t',title:{{ ttl|tojson|forceescape }},sub:'العدد بالعلب، والتكلفة = تكلفة الشراء الفعلية للعلبة'})">PDF</button>{% endif %}
+      </div>
+      {% if L %}<div class="m-card" style="padding:8px 12px"><div class="m-row"><span>المجموع بسعر التكلفة</span><b style="color:#0B3C5D">{{ '%.2f'|format(L|sum(attribute='value')) }} د.ا</b></div></div>{% endif %}
+      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in L %}
         <div dir="ltr" style="padding:7px 0;border-bottom:1px solid #EEF3F7;font-size:13px;text-align:left"><div style="font-weight:600">{{ r.trade }}</div>
-          <div class="m-muted" style="display:flex;justify-content:space-between"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry or '—' }}</b></span><span dir="rtl">الكمية <b style="color:#C62828">{{ r.qty|round|int }}</b></span></div></div>
+          <div class="m-muted" style="display:flex;justify-content:space-between;gap:6px"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry or '—' }}</b></span>
+            {% if v == 'wh' %}<span dir="rtl">الكمية <b style="color:#C62828">{{ r.qty|round|int }}</b>{% if r.strips %} + {{ r.strips|round|int }} شريط{% endif %} · <b style="color:#10263A">{{ '%.2f'|format(r.value) }}</b></span>
+            {% else %}<span>H2O <b style="color:#10263A">{{ r.h2o|round|int }}</b> · Ph <b style="color:#10263A">{{ r.ph|round|int }}</b> · مستودع <b style="color:#C62828">{{ r.wh|round|int }}</b>{% if r.strips %} · +{{ r.strips|round|int }} شريط{% endif %}</span>{% endif %}</div></div>
         {% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
-      <h2 style="margin:0;font-size:15px;color:#0B3C5D">بتنتهي خلال ٦ شهور ({{ exp|length }})</h2>
-      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in exp %}
-        <div dir="ltr" style="padding:7px 0;border-bottom:1px solid #EEF3F7;font-size:13px;text-align:left"><div style="font-weight:600">{{ r.trade }}</div>
-          <div class="m-muted" style="display:flex;justify-content:space-between;gap:6px"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry }}</b></span>
-            <span>H2O <b style="color:#10263A">{{ r.h2o|round|int }}</b> · Ph <b style="color:#10263A">{{ r.ph|round|int }}</b> · مستودع <b style="color:#C62828">{{ r.wh|round|int }}</b></span></div></div>
-        {% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
+      <table id="dmg-t" style="display:none"><thead><tr><th>الصنف</th><th>الانتهاء</th><th>العدد</th><th>تكلفة العلبة</th><th>المجموع</th></tr></thead><tbody>
+        {% for r in L %}<tr><td style="text-align:right" dir="ltr">{{ r.trade }}</td><td>{{ r.expiry }}</td><td>{{ r.qty|round|int }}{% if r.strips %} + {{ r.strips|round|int }} شريط{% endif %}</td><td>{{ '%.3f'|format(r.value / r.qty) if r.qty and not r.strips else '' }}</td><td>{{ '%.2f'|format(r.value) }}</td></tr>{% endfor %}
+        <tr><td style="text-align:right;font-weight:700">المجموع</td><td></td><td></td><td></td><td style="font-weight:700">{{ '%.2f'|format(L|sum(attribute='value')) }}</td></tr></tbody></table>
     </div>
     {% elif tab == 'ret' %}
     <div class="sp-list">
