@@ -45,7 +45,8 @@ GROUPS = [
 
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
-                "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists"}
+                "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
+                "AdminOrders", "AdminCheques", "AdminStaff"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -219,6 +220,8 @@ def screen(name):
         ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
         ctx["bank"] = chq.bank_balance()
         ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+    if name.startswith("Admin"):
+        ctx.update(_admin_ctx(name))
     if name == "PCFiling":
         from . import galaxy, filing, cheques as chq
         from .models import Cheque, FiledDoc
@@ -404,7 +407,8 @@ def cheque_save():
     from datetime import date
     from .models import Cheque, Setting
     f = request.form
-    back = redirect(url_for("main.screen", name="PCCheques", status=f.get("back", "")))
+    back = redirect(url_for("main.screen", name="AdminCheques") if f.get("mobile")
+                    else url_for("main.screen", name="PCCheques", status=f.get("back", "")))
     try:
         if "bank" in f:
             st = db.session.get(Setting, "bank_balance") or Setting(key="bank_balance")
@@ -559,7 +563,76 @@ def match_decide():
     return redirect(url_for("main.screen", name="PCMatching"))
 
 
+def _drafts():
+    from .models import OrderLine, Setting
+    groups = {}
+    drafts = OrderLine.query.filter_by(status="draft").order_by(OrderLine.wh, OrderLine.name).all()
+    for l in drafts:
+        l.wa = "%s × %d%s" % (l.wh_name or l.name, l.qty, (" (+%s)" % l.bonus) if l.bonus else "")
+        groups.setdefault(l.wh, []).append(l)
+    reps = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
+    return sorted(groups.items()), len(drafts), reps
+
+
+def _admin_ctx(name):
+    """Data for the admin phone screens."""
+    from datetime import date
+    from . import galaxy
+    ctx = {}
+    a = request.args.get("a", "")
+    if name == "Admin":
+        ctx["sups"] = galaxy.suppliers()
+        ctx["short_by"] = {g["agent"]: g["rows"] for g in galaxy.cached(galaxy.shortages)}
+        ctx["drafts_count"] = _drafts()[1]
+    elif name == "AdminStatement":
+        ctx["det"] = galaxy.supplier_detail(a) if a else None
+    elif name == "AdminReturns":
+        names = dict(galaxy.agents_list())
+        rets = []
+        for d in galaxy._rows("RETURN_DEBIT_VOUCHER_TIT"):
+            if str(d.get("RETURN_FLAG")) != "0" or (a and galaxy._no(d) != a):
+                continue
+            dt = str(d.get("RETURN_DATE") or "")[:10]
+            try:
+                days = (date.today() - date.fromisoformat(dt)).days
+            except ValueError:
+                days = ""
+            rets.append({"agent": names.get(galaxy._no(d), galaxy._no(d)), "date": dt, "days": days,
+                         "number": d.get("RETURN_VOU_NO"), "total": galaxy._num(d.get("TOTAL_VOUCHER")),
+                         "branch": "Pharmacity" if str(d.get("COST_CENTER")) == "1" else "H2O"})
+        ctx["rets"] = sorted(rets, key=lambda r: r["date"])
+        ctx["ret_name"] = names.get(a, "")
+    elif name == "AdminOrders":
+        ctx["drafts"], _n, ctx["reps"] = _drafts()
+    elif name == "AdminCheques":
+        from . import cheques as chq
+        from .models import Cheque
+        allc = Cheque.query.all()
+        ctx["bank"] = chq.bank_balance()
+        ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+        by = {}
+        for c in allc:
+            if c.status in chq.OPEN:
+                by.setdefault(c.due_date, []).append(c)
+        ctx["by_day"] = by
+        ctx["sup_names"] = {s[0]: s[1] for s in galaxy.agents_list()}
+        ctx["DAYS_AR"] = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+    elif name == "AdminStaff":
+        from .models import TimeEntry, StaffRequest
+        from .staff import week_grid, week_start
+        today = date.today()
+        users = {u.id: u for u in User.query.all()}
+        ctx["on_now"] = [(e, users[e.user_id]) for e in TimeEntry.query.filter_by(day=today).all()
+                         if e.time_in and not e.time_out and e.user_id in users]
+        ctx["grid"] = week_grid(week_start(today))
+        ctx["pending_n"] = StaffRequest.query.filter_by(status="pending").count() + \
+            TimeEntry.query.filter_by(status="pending").count()
+    return ctx
+
+
 def _orders_back(tab="orders"):
+    if tab == "m":
+        return redirect(url_for("main.screen", name="AdminOrders"))
     return redirect(url_for("main.screen", name="PCOrders", tab=tab))
 
 
