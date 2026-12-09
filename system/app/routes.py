@@ -431,6 +431,9 @@ def sync_status():
              "SCIENTIFIC_NAME_CODE": "الأسماء العلمية",
              "MEDICINE_DTL_CARD": "ربط الأصناف بالاسم العلمي",
              "PRODUCT_SPECIFICATION": "أنواع الأصناف",
-             "SALES_SUMMARY": "ملخص المبيعات"}
+             "SALES_SUMMARY": "ملخص المبيعات",
+             "INSURANCE_COMP_DEFINITION": "شركات التأمين",
+             "BENIFICIARY_COMP_DEFINITION": "المستفيدين",
+             "INSURANCE_FORMS": "نماذج التأمين"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time

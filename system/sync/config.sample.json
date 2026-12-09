@@ -177,6 +177,56 @@
         "Q365",
         "LAST_SALE"
       ]
+    },
+    {
+      "table": "INSURANCE_COMP_DEFINITION",
+      "sql": "queries\\insurance_comp.sql",
+      "key": "INSURANCE_COMP_CODE",
+      "columns": [
+        "INSURANCE_COMP_CODE",
+        "INSURANCE_COMP_NAME",
+        "INSURANCE_COMP_NAME_A",
+        "DISCOUNT_RATIO"
+      ]
+    },
+    {
+      "table": "BENIFICIARY_COMP_DEFINITION",
+      "sql": "queries\\beneficiary_comp.sql",
+      "key": "BENIF_COMP_NO",
+      "columns": [
+        "BENIF_COMP_NO",
+        "BENIF_COMP_NAME",
+        "BENIF_COMP_NAME_A",
+        "INSURANCE_COMP_CODE",
+        "EMPLOYEE_DISCOUNT",
+        "BENIF_DISCOUNT"
+      ]
+    },
+    {
+      "table": "INSURANCE_FORMS",
+      "sql": "queries\\insurance_forms.sql",
+      "key": [
+        "SRC",
+        "SERIAL_NO",
+        "SALES_DATE"
+      ],
+      "columns": [
+        "SRC",
+        "SERIAL_NO",
+        "SALES_DATE",
+        "PATIENT_NAME",
+        "BENIF_COMP_NO",
+        "MEDICINE_FORM_NO",
+        "CARD_NO",
+        "BENIF_TYPE",
+        "TOTAL_INVOICE",
+        "DISCOUNT_VALUE",
+        "AGENT_PAID_VALUE",
+        "TOTAL_DISCOUNT",
+        "REMAIN_VALUE",
+        "INSUR_DISC_VAL",
+        "COST_CENTER"
+      ]
     }
   ]
 }
