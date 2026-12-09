@@ -89,12 +89,17 @@
     </div>
     {% elif tab == 'dmg' %}
     <div class="sp-list">
-      <h2 style="margin:0;font-size:15px;color:#0B3C5D">بالمستودع ({{ wh|length }})</h2>
-      <section class="m-card" style="gap:0;padding:4px 12px">{% for r in wh %}<div class="m-row" style="font-size:13px;padding:6px 0;border-bottom:1px solid #EEF3F7"><span dir="ltr">{{ r.trade }}</span><span><span style="{{ 'color:#C62828' if r.expired }}">{{ r.expiry }}</span> · <b style="color:#C62828">{{ r.qty|round(1) }}</b></span></div>{% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
+      <h2 style="margin:0;font-size:15px;color:#0B3C5D">بالمستودع للإرجاع ({{ wh|length }})</h2>
+      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in wh %}
+        <div dir="ltr" style="padding:7px 0;border-bottom:1px solid #EEF3F7;font-size:13px;text-align:left"><div style="font-weight:600">{{ r.trade }}</div>
+          <div class="m-muted" style="display:flex;justify-content:space-between"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry or '—' }}</b></span><span dir="rtl">الكمية <b style="color:#C62828">{{ r.qty|round|int }}</b></span></div></div>
+        {% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
       <h2 style="margin:0;font-size:15px;color:#0B3C5D">بتنتهي خلال ٦ شهور ({{ exp|length }})</h2>
-      <section class="m-card" style="gap:0;padding:4px 12px">
-        <div class="m-row m-muted" style="padding:4px 0"><span>الصنف · الانتهاء</span><span>H2O · Ph · مستودع</span></div>
-        {% for r in exp %}<div class="m-row" style="font-size:13px;padding:6px 0;border-bottom:1px solid #EEF3F7"><span dir="ltr">{{ r.trade }} <span style="{{ 'color:#C62828' if r.expired }}">{{ r.expiry }}</span></span><span>{{ r.h2o|round|int }} · {{ r.ph|round|int }} · <span style="color:#C62828">{{ r.wh|round|int }}</span></span></div>{% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
+      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in exp %}
+        <div dir="ltr" style="padding:7px 0;border-bottom:1px solid #EEF3F7;font-size:13px;text-align:left"><div style="font-weight:600">{{ r.trade }}</div>
+          <div class="m-muted" style="display:flex;justify-content:space-between;gap:6px"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry }}</b></span>
+            <span>H2O <b style="color:#10263A">{{ r.h2o|round|int }}</b> · Ph <b style="color:#10263A">{{ r.ph|round|int }}</b> · مستودع <b style="color:#C62828">{{ r.wh|round|int }}</b></span></div></div>
+        {% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
     </div>
     {% elif tab == 'ret' %}
     <div class="sp-list">

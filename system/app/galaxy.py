@@ -269,6 +269,8 @@ def supplier_stock(agent_no, months=6, today=None):
         if no not in mine or q <= 0:
             continue
         e = str(d.get("EXPIRE_DATE") or "")
+        if e[:4] == "1999":          # 1999-01-01 = no expiry kept
+            e = ""
         place = str(d.get("MEDICINE_PLACE_CODE"))
         if place == "2":
             k = (no, e)
