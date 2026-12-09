@@ -45,7 +45,7 @@ GROUPS = [
 
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
-                "StaffRequest", "StaffSupply", "Main", "PCMarketing"}
+                "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -128,6 +128,40 @@ def screen(name):
             "staff": StaffRequest.query.filter_by(status="pending").count()
                      + TimeEntry.query.filter_by(status="pending").count(),
             "mkt": sum(1 for c in cands if (c["no"], c["branch"], c["exp"]) not in done)}
+    if name == "PCReports":
+        from datetime import date
+        from . import galaxy
+        from .cheques import STATUSES
+        from .models import Cheque
+        a, r = request.args.get("a", ""), request.args.get("r", "stmt")
+        f, t, st = request.args.get("from", ""), request.args.get("to", ""), request.args.get("s", "")
+        agents = galaxy.agents_list()
+        rp = {"r": r, "a": a, "f": f, "t": t, "s": st, "agents": agents, "statuses": STATUSES,
+              "names": dict(agents)}
+        rp["title"] = {"stmt": "كشف حساب مورد", "ret": "المرتجعات الأولية المغلقة",
+                       "exp": "الأدوية المنتهية بالمستودع", "chq": "تقرير الشيكات"}.get(r, "")
+        if r == "stmt" and a:
+            try:
+                since = date.fromisoformat(f) if f else None
+            except ValueError:
+                since = None
+            rp["detail"] = galaxy.supplier_detail(a, since)
+        elif r == "ret":
+            rp["rows"] = galaxy.closed_returns(a, f, t)
+        elif r == "exp":
+            rp["rows"] = galaxy.expired_warehouse(a)
+        elif r == "chq":
+            q = Cheque.query
+            if a:
+                q = q.filter(Cheque.agent_no == a)
+            if st:
+                q = q.filter(Cheque.status == st)
+            if f:
+                q = q.filter(Cheque.due_date >= date.fromisoformat(f))
+            if t:
+                q = q.filter(Cheque.due_date <= date.fromisoformat(t))
+            rp["rows"] = q.order_by(Cheque.due_date).all()
+        ctx["rp"] = rp
     if name == "PCMarketing":
         from . import galaxy
         from .models import Offer

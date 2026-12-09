@@ -403,3 +403,52 @@ def marketing_candidates(months=6, today=None):
                     "rate": round(rate, 1), "price": items[no].get("PUBLIC_PRICE")})
     out.sort(key=lambda r: (r["exp"], r["name"].lower()))
     return out, alone
+
+
+# ---- Reports ------------------------------------------------------------------
+def agents_list():
+    return sorted(((_no(d), _name(d)) for d in _rows("MEDICINE_AGENT")), key=lambda a: a[1])
+
+
+def closed_returns(agent_no=None, since="", until=""):
+    """Preliminary returns that became official (RETURN_FLAG 1)."""
+    names = dict(agents_list())
+    out = []
+    for d in _rows("RETURN_DEBIT_VOUCHER_TIT"):
+        dt = str(d.get("RETURN_DATE") or "")[:10]
+        if str(d.get("RETURN_FLAG")) != "1" or (agent_no and _no(d) != agent_no):
+            continue
+        if (since and dt < since) or (until and dt > until):
+            continue
+        out.append({"agent": names.get(_no(d), _no(d)), "date": dt, "number": d.get("RETURN_VOU_NO"),
+                    "total": _num(d.get("TOTAL_VOUCHER")),
+                    "branch": "Pharmacity" if str(d.get("COST_CENTER")) == "1" else "H2O"})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    return out
+
+
+def expired_warehouse(agent_no=None, today=None):
+    """Expired lots in the warehouse (place 2) grouped by the item's agent."""
+    now = (today or date.today()).isoformat()
+    items = {str(d.get("MEDICINE_NO")): d for d in _rows("MEDICINE_CARD")}
+    names = dict(agents_list())
+    lots = {}
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        e = str(d.get("EXPIRE_DATE") or "")[:10]
+        q = _num(d.get("QTY"))
+        it = items.get(str(d.get("MEDICINE_NO")))
+        if str(d.get("MEDICINE_PLACE_CODE")) != "2" or not e or e >= now or q <= 0 or it is None:
+            continue
+        ag = _no(it)
+        if agent_no and ag != agent_no:
+            continue
+        k = (ag, (it.get("TRADE_NAME") or "").strip(), e)
+        lots[k] = lots.get(k, 0) + _boxes(it, d.get("QTY_TYPE"), q)
+    groups = {}
+    for (ag, name, e), q in lots.items():
+        groups.setdefault(ag, []).append({"trade": name, "expiry": e[5:7] + "/" + e[:4], "exp": e,
+                                          "qty": round(q, 1)})
+    out = [{"agent": names.get(ag) or "بدون مورد", "rows": sorted(r, key=lambda x: (x["trade"].lower(), x["exp"]))}
+           for ag, r in groups.items()]
+    out.sort(key=lambda g: -len(g["rows"]))
+    return out
