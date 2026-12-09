@@ -98,7 +98,7 @@
   try {
     root.querySelectorAll('input[type="text"], input[type="search"], input:not([type])').forEach(function (inp) {
       var ph = (inp.getAttribute("placeholder") || "");
-      if (!/بحث|ابحث|search/i.test(ph) || inp.id === "supq") return;
+      if (!/بحث|ابحث|search/i.test(ph) || inp.id === "supq" || inp.dataset.own) return;
       var scope = inp.closest("div[dir], main, section, body") || root;
       var tbl = scope.querySelector("table");
       inp.addEventListener("input", function () {

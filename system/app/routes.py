@@ -189,7 +189,7 @@ def screen(name):
         from datetime import timedelta
         from . import galaxy
         from . import matching
-        ctx["short"] = galaxy.cached(galaxy.shortages)
+        ctx["short"] = _with_requests(galaxy.cached(galaxy.shortages))
         ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
         ctx["offers"], sugg = matching.offers_and_suggestions(ctx["short"])
         ctx["need_match"] = {s["no"] for s in sugg}
@@ -842,3 +842,36 @@ def sync_status():
              "INSURANCE_FORMS": "نماذج التأمين"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time
+
+
+def _with_requests(short):
+    """Shortages + a branch tag on items staff asked for; a requested item that
+    is not short is added to its supplier's group with the asked quantity."""
+    from . import galaxy
+    from .models import ItemRequest
+    req = {}
+    for r in ItemRequest.query.filter(ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open"):
+        q = req.setdefault(str(r.medicine_no), {"br": set(), "qty": 0})
+        q["br"].add(r.branch or "H2O")
+        q["qty"] += r.qty or 1
+    groups = [dict(g, rows=[dict(x, req=sorted(req.get(x["no"], {}).get("br", ()))) for x in g["rows"]]) for g in short]
+    have = {x["no"] for g in groups for x in g["rows"]}
+    missing = [no for no in req if no not in have]
+    if missing:
+        cards = {str(d.get("MEDICINE_NO")): d for (d,) in db.session.query(GalaxyRow.data).filter(
+            GalaxyRow.source_table == "MEDICINE_CARD", GalaxyRow.data["MEDICINE_NO"].as_string().in_(missing))}
+        agents = {galaxy._no(d): galaxy._name(d) for d in galaxy._rows("MEDICINE_AGENT")}
+        byag = {g["agent"]: g for g in groups}
+        for no in missing:
+            d = cards.get(no)
+            if not d:
+                continue
+            ag = galaxy._no(d)
+            g = byag.get(ag)
+            if g is None:
+                g = byag[ag] = {"agent": ag, "name": agents.get(ag) or "بدون مورد", "rows": []}
+                groups.append(g)
+            st = galaxy.item_stock(no)
+            g["rows"].append({"no": no, "name": (d.get("TRADE_NAME") or no).strip(), "h2o": st["h2o"], "ph": st["ph"],
+                              "h2o_30": 0, "ph_30": 0, "need": req[no]["qty"], "req": sorted(req[no]["br"])})
+    return groups
