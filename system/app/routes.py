@@ -46,7 +46,7 @@ GROUPS = [
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
-                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged"}
+                "AdminOrders", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -128,7 +128,7 @@ def screen(name):
             "sup": Cheque.query.filter(Cheque.status.in_(("صادر", "مسلّم")),
                                        Cheque.due_date <= today + timedelta(days=7)).count()
                    + ItemRequest.query.filter_by(urgent=True, status="open").count(),
-            "ins": 0,
+            "ins": _ins_late(),
             "staff": StaffRequest.query.filter_by(status="pending").count()
                      + TimeEntry.query.filter_by(status="pending").count(),
             "mkt": sum(1 for c in cands if (c["no"], c["branch"], c["exp"]) not in done)}
@@ -620,6 +620,11 @@ def supplier_note():
     back = f.get("back", "AdminNotes")
     return redirect(url_for("main.screen", name=back, a=f.get("a")) if back == "AdminNotes"
                     else url_for("main.screen", name=back))
+
+
+def _ins_late():
+    from . import insurance
+    return insurance.late_count()
 
 
 def _drafts():

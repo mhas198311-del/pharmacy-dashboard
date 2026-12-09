@@ -37,5 +37,7 @@ def create_app():
         models.seed_if_empty()
         from . import matching
         matching.import_reference()
+        from . import insurance
+        insurance.import_old_paid()
 
     return app

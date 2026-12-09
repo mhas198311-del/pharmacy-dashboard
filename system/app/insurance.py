@@ -8,7 +8,7 @@ from .galaxy import _rows, _num
 from .models import GalaxyRow, InsPayment, InsAlloc, InsFormState
 
 SERVICE = 0.06
-PART_COL = "AGENT_PAID_VALUE"          # patient participation column (checked against the old Excel files)
+PART_COL = "REMAIN_VALUE"              # patient participation (matches the old Excel files, checked 09-12)
 LATE_DAYS = 60
 
 
@@ -112,3 +112,41 @@ def set_state(form, state, by):
         s.state, s.by = state, by
         db.session.add(s)
     db.session.commit()
+
+
+def import_old_paid():
+    """One-time: payments already recorded in the old per-company Excel files."""
+    import csv
+    import os
+    if InsAlloc.query.filter(InsAlloc.payment_id.is_(None)).first():
+        return 0
+    keys = {}
+    for key, d in db.session.query(GalaxyRow.row_key, GalaxyRow.data).filter(
+            GalaxyRow.source_table == "INSURANCE_FORMS"):
+        keys[(str(d.get("MEDICINE_FORM_NO") or "").strip(), str(d.get("SALES_DATE") or "")[:10])] = key
+    if not keys:
+        return 0
+    n = 0
+    path = os.path.join(os.path.dirname(__file__), "data", "ins_paid.csv")
+    for r in csv.DictReader(open(path, encoding="utf-8")):
+        k = keys.get((r["form_no"], r["date"]))
+        if k:
+            try:
+                day = date.fromisoformat(r["pay_date"]) if r["pay_date"] else None
+            except ValueError:
+                day = None
+            db.session.add(InsAlloc(payment_id=None, form=k, amount=float(r["paid"]), day=day))
+            n += 1
+    db.session.commit()
+    return n
+
+
+def late_count():
+    """How many company-months are unpaid (> 1 JD left) after two months — one pass."""
+    today = date.today().isoformat()
+    left = {}
+    for f in forms():
+        if f["state"] != "skip":
+            k = (f["comp"], f["month"])
+            left[k] = left.get(k, 0) + f["remaining"]
+    return sum(1 for (c, m), v in left.items() if v > 1 and _days(m + "-28", today) > LATE_DAYS)
