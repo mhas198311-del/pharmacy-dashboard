@@ -298,3 +298,20 @@ class PriceRow(db.Model):
     price = db.Column(db.Float)
     unit = db.Column(db.Float)                              # net price per box
     cash = db.Column(db.Boolean, default=False)
+
+
+class OrderLine(db.Model):
+    """An item put on a warehouse order (draft until sent to the rep)."""
+    __tablename__ = "order_lines"
+    id = db.Column(db.Integer, primary_key=True)
+    medicine_no = db.Column(db.String(32))
+    name = db.Column(db.String(200))
+    wh = db.Column(db.String(40))
+    wh_name = db.Column(db.String(200))                    # the item's name at the warehouse
+    qty = db.Column(db.Integer, default=1)
+    bonus = db.Column(db.String(20))
+    price = db.Column(db.Float)
+    status = db.Column(db.String(10), default="draft")     # draft | sent
+    sent_at = db.Column(db.DateTime)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())

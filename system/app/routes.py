@@ -188,6 +188,22 @@ def screen(name):
         ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
         ctx["offers"], sugg = matching.offers_and_suggestions(ctx["short"])
         ctx["need_match"] = {s["no"] for s in sugg}
+        from datetime import datetime
+        from .models import OrderLine, ItemRequest, Setting, User as U
+        ctx["po_tab"] = request.args.get("tab", "short")
+        drafts = OrderLine.query.filter_by(status="draft").order_by(OrderLine.wh, OrderLine.name).all()
+        groups = {}
+        for l in drafts:
+            l.wa = "%s × %d%s" % (l.wh_name or l.name, l.qty, (" (+%s)" % l.bonus) if l.bonus else "")
+            groups.setdefault(l.wh, []).append(l)
+        ctx["drafts"], ctx["drafts_count"] = sorted(groups.items()), len(drafts)
+        ctx["ordered"] = {l.medicine_no for l in drafts}
+        ctx["sent"] = OrderLine.query.filter(OrderLine.status == "sent", OrderLine.sent_at >= datetime.utcnow() - timedelta(days=14)).order_by(OrderLine.sent_at.desc()).all()
+        ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
+        ctx["transfer"] = galaxy.cached(galaxy.supply)
+        ctx["transfer_count"] = len(ctx["transfer"]["send"])
+        ctx["new_items"] = ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").all()
+        ctx["staff_names"] = {u.id: u.name for u in U.query.all()}
         t = galaxy.target_date()
         ctx["target"] = "%d/%d" % (t.day, t.month)
         last = SyncLog.query.order_by(SyncLog.at.desc()).first()
@@ -541,6 +557,65 @@ def match_decide():
     db.session.add(link)
     db.session.commit()
     return redirect(url_for("main.screen", name="PCMatching"))
+
+
+def _orders_back(tab="orders"):
+    return redirect(url_for("main.screen", name="PCOrders", tab=tab))
+
+
+@bp.route("/orders/add", methods=["POST"])
+@login_required
+def order_add():
+    """Put a shortage item on a warehouse order using that warehouse's list row."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import OrderLine, PriceRow
+    f = request.form
+    r = db.session.get(PriceRow, int(f["row"])) or abort(404)
+    from . import galaxy
+    name = next((it["name"] for g in galaxy.cached(galaxy.shortages) for it in g["rows"] if it["no"] == f["no"]), r.name)
+    db.session.add(OrderLine(medicine_no=f["no"], name=name, wh=r.wh, wh_name=r.name,
+                             qty=max(1, int(f.get("qty") or 1)), bonus=r.bonus, price=r.price, by=current_user.name))
+    db.session.commit()
+    flash("انضاف لطلبية %s ✓" % r.wh)
+    return _orders_back("short")
+
+
+@bp.route("/orders/del", methods=["POST"])
+@login_required
+def order_del():
+    if current_user.role != "admin":
+        abort(403)
+    from .models import OrderLine
+    l = db.session.get(OrderLine, int(request.form["id"]))
+    if l and l.status == "draft":
+        db.session.delete(l)
+        db.session.commit()
+    return _orders_back(request.form.get("tab", "orders"))
+
+
+@bp.route("/orders/send", methods=["POST"])
+@login_required
+def order_send():
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import datetime
+    from .models import OrderLine
+    for l in OrderLine.query.filter_by(status="draft", wh=request.form["wh"]):
+        l.status, l.sent_at = "sent", datetime.utcnow()
+    db.session.commit()
+    return _orders_back(request.form.get("tab", "orders"))
+
+
+@bp.route("/orders/rep", methods=["POST"])
+@login_required
+def order_rep():
+    if current_user.role != "admin":
+        abort(403)
+    from .models import Setting
+    db.session.merge(Setting(key="rep:" + request.form["wh"], value=request.form.get("phone", "").strip()))
+    db.session.commit()
+    return _orders_back(request.form.get("tab", "orders"))
 
 
 @bp.route("/api/stock/<no>")

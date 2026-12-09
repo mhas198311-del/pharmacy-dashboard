@@ -26,21 +26,58 @@
         <input placeholder="ابحث عن صنف أو مورد" style="width: 220px; height: 38px; border: 1px solid #D5E2EC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px">
       </div>
     </header>
-    <div style="display: flex; gap: 24px; border-bottom: 1px solid #D5E2EC"><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700">النواقص <span style="font-size: 13px; color: #6B7C8C">({{ short_count }})</span></a><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">الطلبيات <span style="font-size: 13px; color: #6B7C8C">(٣)</span></a><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">التبادل بين الفرعين <span style="font-size: 13px; color: #6B7C8C">(٥)</span></a><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">أصناف جديدة <span style="font-size: 13px; color: #6B7C8C">(٢)</span></a><span style="flex-grow: 1"></span><label style="display: flex; align-items: center; gap: 6px; font-size: 14px"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #C62828">المستعجل بس</label></div>
+    <style>.po-tab{padding:9px 2px;font-size:15px;border-bottom:3px solid transparent;color:#4A5D6E;text-decoration:none}.po-tab.on{border-bottom-color:#1572A8;color:#0B3C5D;font-weight:700}
+    .po-in{height:26px;border:1px solid #D5E2EC;border-radius:6px;font:inherit;font-size:12px;padding:0 4px}.po-b{height:26px;padding:0 10px;border:0;border-radius:6px;background:#1572A8;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+    .po-b.no{background:#fff;color:#A61B1B;border:1px solid #E8C4C4}.po th{padding:8px 10px;font-size:12px;font-weight:600;color:#4A5D6E;background:#F8FBFD;position:sticky;top:0}.po td{padding:7px 10px;border-top:1px solid #EEF3F7;font-size:13.5px;text-align:center}</style>
+    <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC; align-items: center">
+      {% for k,t,n in [('short','النواقص',short_count),('orders','الطلبيات',drafts_count),('transfer','التبادل بين الفرعين',transfer_count),('new','أصناف جديدة',new_items|length)] %}<a href="?tab={{k}}" class="po-tab{{' on' if po_tab==k}}">{{t}} <span style="color:#6B7C8C;font-weight:400">({{n}})</span></a>{% endfor %}
+    </div>
     <div style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; flex-grow: 1; min-height: 0">
+{% if po_tab == 'short' %}
       <table style="width: 100%; border-collapse: collapse; font-size: 14px">
         <thead><tr style="background: #FFFFFF"><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; text-align: right; width: 30%">الصنف</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">H2O متوفر</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">مبيع ٣٠ يوم</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">Pharmacity متوفر</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">مبيع ٣٠ يوم</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">المطلوب</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; text-align: right; width: 20%">أفضل مستودع (سعر العلبة الصافي)</th></tr></thead>
         <tbody>
         {% for g in short %}
         <tr><td colspan="7" style="padding: 10px; background: #E3F1FA; font-weight: 700; color: #0B3C5D; font-size: 14px">{{ g.name }} <span style="font-weight: 400; font-size: 13px; color: #4A5D6E">· {{ g.rows|length }} أصناف</span></td></tr>
         {% for r in g.rows %}
-        <tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-weight: 600" dir="ltr">{{ r.name }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.h2o_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.ph_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 700; color: #0B3C5D">{{ r.need }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-size: 13px; color: #1572A8">{% set o = offers.get(r.no) %}{% if o %}<span title="{% for x in o[:4] %}{{ x.wh }}: {{ x.price }}{% if x.bonus %} بونص {{ x.bonus }}{% endif %}{% if x.disc %} خصم {{ x.disc }}%{% endif %} · {{ x.exp or '' }}&#10;{% endfor %}"><b>{{ o[0].wh }}</b> {{ '%.3f'|format(o[0].unit) }}{% if o[0].bonus %} · {{ o[0].bonus }}{% elif o[0].disc %} · {{ o[0].disc }}%{% endif %}{% if o|length > 1 %} <span style="color:#6B7C8C">(+{{ o|length - 1 }})</span>{% endif %}</span>{% elif r.no in need_match %}<a href="/s/PCMatching" style="color:#B26A00">بحاجة ربط</a>{% else %}<span style="color:#9AB0C2">مش بأي قائمة</span>{% endif %}</td></tr>
+        <tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-weight: 600" dir="ltr">{{ r.name }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.h2o_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.ph_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 700; color: #0B3C5D">{{ r.need }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-size: 13px; color: #1572A8">{% set o = offers.get(r.no) %}{% if o %}<span title="{% for x in o[:4] %}{{ x.wh }}: {{ x.price }}{% if x.bonus %} بونص {{ x.bonus }}{% endif %}{% if x.disc %} خصم {{ x.disc }}%{% endif %} · {{ x.exp or '' }}&#10;{% endfor %}"><b>{{ o[0].wh }}</b> {{ '%.3f'|format(o[0].unit) }}{% if o[0].bonus %} · {{ o[0].bonus }}{% elif o[0].disc %} · {{ o[0].disc }}%{% endif %}{% if o|length > 1 %} <span style="color:#6B7C8C">(+{{ o|length - 1 }})</span>{% endif %}</span><form method="post" action="{{ url_for('main.order_add') }}" style="display:inline-flex;gap:3px;margin-inline-start:6px"><input type="hidden" name="no" value="{{ r.no }}"><input name="qty" value="{{ r.need }}" class="po-in" style="width:40px;text-align:center"><select name="row" class="po-in" style="max-width:90px">{% for x in o[:6] %}<option value="{{ x.id }}">{{ x.wh }}</option>{% endfor %}</select><button class="po-b">اطلب</button></form>{% if r.no in ordered %} <span style="color:#1F6B3A" title="بالطلبية">✓</span>{% endif %}{% elif r.no in need_match %}<a href="/s/PCMatching" style="color:#B26A00">بحاجة ربط</a>{% else %}<span style="color:#9AB0C2">مش بأي قائمة</span>{% endif %}</td></tr>
         {% endfor %}
         {% else %}
         <tr><td colspan="7" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في نواقص حالياً</td></tr>
         {% endfor %}
         </tbody>
       </table>
+      {% elif po_tab == 'orders' %}
+      <table class="po" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right">الصنف</th><th style="text-align:right">الاسم عند المستودع</th><th>العدد</th><th>بونص</th><th>السعر</th><th></th></tr></thead>
+        <tbody>{% for wh, lines in drafts %}
+        <tr><td colspan="6" style="text-align:right;background:#F5F9FC;font-weight:700;color:#0B3C5D">{{ wh }} · {{ lines|length }} أصناف
+          <form method="post" action="{{ url_for('main.order_send') }}" style="display:inline;margin-inline-start:10px"><input type="hidden" name="wh" value="{{ wh }}"><button class="po-b">أكّد (انبعتت للمندوب)</button></form>
+          {% set rep = reps.get(wh) %}{% if rep %}<a target="_blank" style="margin-inline-start:8px;color:#1F8A4C;font-weight:700" href="https://wa.me/962{{ rep[1:] if rep.startswith('0') else rep }}?text={{ ('طلبية صيدلية H2O - ' ~ wh ~ '
+' ~ (lines|map(attribute='wa')|join('
+')))|urlencode }}">واتساب للمندوب</a>{% endif %}
+          <form method="post" action="{{ url_for('main.order_rep') }}" style="display:inline;margin-inline-start:8px"><input type="hidden" name="wh" value="{{ wh }}"><input name="phone" value="{{ rep or '' }}" placeholder="رقم المندوب" class="po-in" style="width:100px" dir="ltr"><button class="po-b" style="background:#5B6B7A">حفظ</button></form></td></tr>
+          {% for l in lines %}<tr><td style="text-align:right" dir="ltr">{{ l.name }}</td><td style="text-align:right;color:#6B7C8C" dir="ltr">{{ l.wh_name }}</td><td>{{ l.qty }}</td><td>{{ l.bonus or '' }}</td><td>{{ l.price or '' }}</td>
+            <td><form method="post" action="{{ url_for('main.order_del') }}"><input type="hidden" name="id" value="{{ l.id }}"><button class="po-b no">شيل</button></form></td></tr>{% endfor %}
+        {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في طلبيات مفتوحة. من النواقص اكبس "اطلب" جنب الصنف.</td></tr>{% endfor %}
+        {% if sent %}<tr><td colspan="6" style="text-align:right;font-weight:700;color:#0B3C5D;padding-top:16px">انبعتت آخر أسبوعين</td></tr>
+        {% for l in sent %}<tr style="color:#6B7C8C"><td style="text-align:right" dir="ltr">{{ l.name }}</td><td>{{ l.wh }}</td><td>{{ l.qty }}</td><td>{{ l.bonus or '' }}</td><td>{{ l.price or '' }}</td><td>{{ l.sent_at.strftime('%d/%m') if l.sent_at }}</td></tr>{% endfor %}{% endif %}
+        </tbody>
+      </table>
+      {% elif po_tab == 'transfer' %}
+      <table class="po" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right">الصنف</th><th>بـPharmacity</th><th>بـH2O</th><th>ينبعت لـPharmacity</th></tr></thead>
+        <tbody>{% for r in transfer.send %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.ph }}</td><td>{{ r.h2o }}</td><td><b>{{ r.qty }}</b></td></tr>{% endfor %}
+        {% if transfer.back %}<tr><td colspan="4" style="text-align:right;font-weight:700;color:#0B3C5D;background:#F5F9FC">إرجاع لـH2O (ما انباع بـPharmacity ٦ شهور)</td></tr>
+        {% for r in transfer.back %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.qty }}</td><td>{{ r.h2o }}</td><td>إرجاع {{ r.qty }}</td></tr>{% endfor %}{% endif %}</tbody>
+      </table>
+      {% else %}
+      <table class="po" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right">الصنف (اسم من الموظف)</th><th>الكمية</th><th>الفرع</th><th>مستعجل</th><th>طلبه</th><th>التاريخ</th></tr></thead>
+        <tbody>{% for r in new_items %}<tr><td style="text-align:right" dir="ltr">{{ r.name_text }}</td><td>{{ r.qty }}</td><td>{{ r.branch }}</td><td>{{ 'نعم' if r.urgent }}</td><td>{{ staff_names.get(r.user_id,'') }}</td><td>{{ r.at.strftime('%d/%m') if r.at }}</td></tr>
+        {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في أصناف جديدة مطلوبة</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
     </div>
   </main>
 </div>
