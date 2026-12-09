@@ -133,7 +133,7 @@ def _add_months(d, n):
     return date(d.year + y, m + 1, min(d.day, 28))
 
 
-def near_expiry(branch="H2O", months=6, today=None):
+def near_expiry(branch="H2O", months=6, today=None, kind=None):
     """Shelf stock (places 1 + 3) of one branch expiring within `months`,
     grouped class -> scientific name -> items (nearest expiry first, then
     biggest qty). Returns [{"group", "names": [{"name", "items": [...]}]}]."""
@@ -168,6 +168,8 @@ def near_expiry(branch="H2O", months=6, today=None):
     tree = {}
     for (no, exp), q in lots.items():
         it = items.get(no, {})
+        if kind and (str(it.get("PRODUCT_SPEC_CODE")) in MEDICINE_SPECS) != (kind == "drug"):
+            continue
         group = classes.get(str(it.get("MEDICINE_CLASS_CODE")), "") or "Other"
         name = " + ".join(sorted(set(sci.get(no, [])))) or "—"
         tree.setdefault(group, {}).setdefault(name, []).append({

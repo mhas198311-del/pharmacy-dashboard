@@ -423,9 +423,10 @@ def print_near_expiry():
     branch = request.args.get("branch", "H2O")
     if branch not in galaxy.BRANCH_CC:
         branch = "H2O"
-    groups = galaxy.near_expiry(branch)
+    kind = "other" if request.args.get("kind") == "other" else "drug"
+    groups = galaxy.near_expiry(branch, kind=kind)
     count = sum(len(n["rows"]) for g in groups for n in g["names"])
-    return render_template("print_near_expiry.html", branch=branch, groups=groups,
+    return render_template("print_near_expiry.html", branch=branch, groups=groups, kind=kind,
                            count=count, today=date.today().strftime("%d/%m/%Y"))
 
 
