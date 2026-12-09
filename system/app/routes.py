@@ -220,6 +220,22 @@ def screen(name):
         ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
         ctx["bank"] = chq.bank_balance()
         ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+    if name in ("PCInsurance", "AdminInsurance"):
+        from . import insurance as ins
+        c, b = request.args.get("c", ""), request.args.get("b", "")
+        bens = ins.beneficiaries()
+        counts = {}
+        for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "INSURANCE_FORMS"):
+            k = bens.get(str(d.get("BENIF_COMP_NO")), {}).get("comp", "")
+            counts[k] = counts.get(k, 0) + 1
+        comps = ins.companies()
+        ctx["counts"] = counts
+        ctx["comps"] = sorted(((k, v) for k, v in comps.items() if counts.get(k)), key=lambda x: -counts[x[0]])
+        ctx["bens"] = sorted(((k, v["name"]) for k, v in bens.items() if v["comp"] == c), key=lambda x: x[1]) if c else []
+        ctx["c"], ctx["b"], ctx["itab"] = c, b, request.args.get("tab", "comp")
+        ctx["s"] = ins.summary(c, b or None) if c else None
+        if name == "AdminInsurance":
+            ctx["all"] = [(k, comps[k], ins.summary(k)) for k, _n in ctx["comps"][:12]]
     if name.startswith("Admin"):
         ctx.update(_admin_ctx(name))
     if name == "PCFiling":
@@ -561,6 +577,30 @@ def match_decide():
     db.session.add(link)
     db.session.commit()
     return redirect(url_for("main.screen", name="PCMatching"))
+
+
+@bp.route("/insurance/save", methods=["POST"])
+@login_required
+def ins_save():
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from . import insurance as ins
+    f = request.form
+    c = f.get("c", "")
+    if f.get("act") == "pay":
+        try:
+            left = ins.add_payment(c, float(f["amount"].replace(",", "")), date.fromisoformat(f["day"]),
+                                   f.get("note", ""), current_user.name)
+            flash("انحفظت ✓" + (" · ضل غير موزع %.2f" % left if left > 0.005 else ""))
+        except (ValueError, KeyError):
+            flash("تأكد من القيمة والتاريخ")
+        return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
+    if f.get("act") == "delpay":
+        ins.delete_payment(int(f["id"]))
+        return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
+    ins.set_state(f["form"], f.get("state", ""), current_user.name)
+    return redirect(url_for("main.screen", name="PCInsurance", c=c, m=f.get("m", "")))
 
 
 def _drafts():

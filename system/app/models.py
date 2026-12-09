@@ -315,3 +315,34 @@ class OrderLine(db.Model):
     sent_at = db.Column(db.DateTime)
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class InsPayment(db.Model):
+    """A bank transfer from an insurance company (entered by mohamad)."""
+    __tablename__ = "ins_payments"
+    id = db.Column(db.Integer, primary_key=True)
+    comp = db.Column(db.String(20), nullable=False)        # INSURANCE_COMP_CODE
+    amount = db.Column(db.Float, nullable=False)
+    day = db.Column(db.Date, nullable=False)
+    note = db.Column(db.String(200))
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class InsAlloc(db.Model):
+    """Part of a payment put against one prescription form."""
+    __tablename__ = "ins_allocs"
+    id = db.Column(db.Integer, primary_key=True)
+    payment_id = db.Column(db.Integer, index=True)          # null = imported from the old Excel files
+    form = db.Column(db.String(80), index=True)             # GalaxyRow.row_key of INSURANCE_FORMS
+    amount = db.Column(db.Float, nullable=False)
+    day = db.Column(db.Date)
+
+
+class InsFormState(db.Model):
+    """Decision on a form that wasn't paid in full: objection (claim again) or skip (loss)."""
+    __tablename__ = "ins_form_states"
+    form = db.Column(db.String(80), primary_key=True)
+    state = db.Column(db.String(10), nullable=False)       # objection | skip
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
