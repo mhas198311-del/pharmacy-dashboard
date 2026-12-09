@@ -58,7 +58,7 @@
       <div class="sp-nums"><span>{{ r.h2o|round|int }}</span><span class="s">{{ r.h2o_30|round|int }}</span><span>{{ r.ph|round|int }}</span><span class="s">{{ r.ph_30|round|int }}</span><span class="need">{{ r.need }}</span></div>
       <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord">
         <input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
-        <input class="sp-in" name="qty" value="{{ r.need }}" inputmode="numeric" title="العدد"><input class="sp-in" name="bonus" value="{{ b.BONUS|float|int if b and b.BONUS else '' }}" placeholder="بونص" title="البونص">
+        <input class="sp-in" name="qty" value="{{ r.need }}" inputmode="numeric" title="العدد" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص" title="البونص">
         <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}
       </form>
       {% if r.booked %}<span class="m-muted" style="text-align:left">محجوز: {{ r.booked|join('، ') }}</span>{% endif %}
@@ -66,7 +66,7 @@
         <div style="font-weight:700;font-size:15px;text-align:left">{{ r.name }} · المقترح {{ r.need }}</div>
         <div class="sp-row"><div class="h"><b>الوكيل: {{ agent_name }}</b><span>{% if b and b.BONUS %}آخر بونص {{ b.BONUS_QTY }}+{{ b.BONUS }}{% else %}ما في بونص آخر سنة{% endif %}</span></div>
           <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
-            <input class="sp-in" name="qty" value="{{ r.need }}"><input class="sp-in" name="bonus" value="{{ b.BONUS|float|int if b and b.BONUS else '' }}" placeholder="بونص"><button class="sp-btn">طلب</button></form></div>
+            <input class="sp-in" name="qty" value="{{ r.need }}" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص"><button class="sp-btn">طلب</button></form></div>
         {% for x in o %}<div class="sp-row"><div class="h"><b>{{ '★ ' if loop.first }}{{ x.wh }}</b><span>{{ x.bonus or '' }}{% if x.disc %} {{ x.disc }}%{% endif %}{% if x.exp %} · انتهاء {{ x.exp }}{% endif %} · {{ '%.3f'|format(x.unit or 0) }}</span></div>
           <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="row" value="{{ x.id }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
             <input class="sp-in" name="qty" value="{{ r.need }}"><input class="sp-in" name="bonus" value="{{ x.bonus or '' }}" placeholder="بونص"><button class="sp-btn">طلب</button></form></div>{% endfor %}
@@ -136,6 +136,8 @@
 </div>
 <script>
 function spOpen(no){var t=document.getElementById('opt'+no);var b=document.getElementById('sp-body');b.innerHTML='';b.appendChild(t.content.cloneNode(true));document.getElementById('sp-sheet').classList.add('on');document.getElementById('sp-dim').classList.add('on');}
+/* agent bonus follows the count: deal 12+1 -> 1 free per full 12 ordered */
+function spB(q){var b=q.form.querySelector('[data-bq]');if(!b)return;var n=parseInt(q.value)||0,bq=+b.dataset.bq,bf=+b.dataset.bf;if(bq)b.value=Math.floor(n/bq)*bf||'';}
 function spClose(){document.getElementById('sp-sheet').classList.remove('on');document.getElementById('sp-dim').classList.remove('on');}
 (function(){var m=document.getElementById('sp-main'),root=document.getElementById('sp-root');if(!m)return;var last=0;
   /* top and bottom bars float over the list and slide away, so the list never changes size (no shaking) */
