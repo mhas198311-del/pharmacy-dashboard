@@ -16,20 +16,142 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
   </nav>
   <main style="flex-grow: 1; padding: 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; background: #F5F9FC; overflow: hidden">
-    <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC"><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700">الشفتات</a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">الرواتب</a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">طلبات الأصناف</a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">الملاحظات</a></div>
+    <style>
+      .st-tab{padding:9px 2px;font-size:15px;border-bottom:3px solid transparent;color:#4A5D6E;text-decoration:none}
+      .st-tab.on{border-bottom-color:#1572A8;color:#0B3C5D;font-weight:700}
+      .st th{padding:8px 6px;font-size:12px;font-weight:700;color:#0B3C5D;background:#E3F1FA;text-align:center;position:sticky;top:0;z-index:1}
+      .st td{padding:5px 6px;border-top:1px solid #EEF3F7;border-left:1px solid #EEF3F7;text-align:center;font-size:13px;vertical-align:top}
+      .st input,.st select{height:26px;border:1px solid #D5E2EC;border-radius:6px;font:inherit;font-size:12px;padding:0 4px;background:#fff}
+      .st-b{height:26px;padding:0 10px;border:0;border-radius:6px;background:#1572A8;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+      .st-b.no{background:#fff;color:#4A5D6E;border:1px solid #D5E2EC}
+      .st-cell summary{list-style:none;cursor:pointer;display:block;padding:4px 6px;border-radius:6px;background:#F5F9FC;color:#10263A}
+      .st-cell summary::-webkit-details-marker{display:none}
+      .st-cell.sub summary{background:#FFF4D6;color:#8A6100}
+      .st-cell.empty summary{background:none;color:#9AB0C2}
+      .st-cell form{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+      .st-scroll{flex-grow:1;min-height:0;overflow-y:auto}
+    </style>
+    {% set nm = names %}
+    <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC">
+      {% for k,t in [('shifts','الشفتات'),('pay','الرواتب'),('items','طلبات الأصناف'),('notes','الملاحظات')] %}<a href="?tab={{k}}" class="st-tab{{' on' if tab==k}}">{{t}}</a>{% endfor %}
+    </div>
     <div style="display: flex; gap: 14px; flex-grow: 1; min-height: 0">
       <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden; min-width: 0; display: flex; flex-direction: column">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px"><span style="font-weight: 700; color: #0B3C5D">◂ أسبوع ٢٨/١١ – ٤/١٢ ▸</span><span style="font-size: 12px; color: #6B7C8C">كبسة على اسم الموظف = ملاحظة بخصوص هالشفت</span></div>
-        <table style="width: 100%; border-collapse: collapse">
-          <thead><tr><th style="padding: 8px 6px; font-size: 12px; font-weight: 700; color: #0B3C5D; text-align: center; background: #E3F1FA; text-align: right; width: 22%">اليوم</th><th style="padding: 8px 6px; font-size: 12px; font-weight: 700; color: #0B3C5D; text-align: center; background: #E3F1FA">H2O · A</th><th style="padding: 8px 6px; font-size: 12px; font-weight: 700; color: #0B3C5D; text-align: center; background: #E3F1FA">H2O · B</th><th style="padding: 8px 6px; font-size: 12px; font-weight: 700; color: #0B3C5D; text-align: center; background: #E3F1FA">Pharmacity · A</th><th style="padding: 8px 6px; font-size: 12px; font-weight: 700; color: #0B3C5D; text-align: center; background: #E3F1FA">Pharmacity · B</th></tr></thead>
-          <tbody><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">السبت <span style="font-weight: 400; color: #6B7C8C">٢٨/١١</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">الأحد <span style="font-weight: 400; color: #6B7C8C">٢٩/١١</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">الاثنين <span style="font-weight: 400; color: #6B7C8C">٣٠/١١</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">الثلاثاء <span style="font-weight: 400; color: #6B7C8C">١/١٢</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #FFF4D6; color: #8A6100">عمر <span style="font-size: 11px">(بدل أحمد)</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">الأربعاء <span style="font-weight: 400; color: #6B7C8C">٢/١٢</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style=""><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; color: #1572A8">الخميس <span style="font-weight: 400; color: #6B7C8C">٣/١٢</span> · اليوم</td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">سارة <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">٨–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">رنا <span style="color: #6B7C8C; font-size: 11px">٢–١٠</span></a></td></tr><tr style="background: #EEF5FB"><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600; ">الجمعة <span style="font-weight: 400; color: #6B7C8C">٤/١٢</span></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">أحمد <span style="color: #6B7C8C; font-size: 11px">١٠–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; color: #9AB0C2">—</td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px"><a href="#" style="display: block; padding: 4px 6px; border-radius: 6px; background: #F5F9FC; color: #10263A">ليث <span style="color: #6B7C8C; font-size: 11px">١٠–٢</span></a></td><td style="padding: 6px; border-top: 1px solid #EEF3F7; border-left: 1px solid #EEF3F7; text-align: center; font-size: 13px; color: #9AB0C2">—</td></tr></tbody>
+      {% if tab == 'shifts' %}
+        {% set prev = (ws - timedelta(days=7)).isoformat() %}{% set nxt = (ws + timedelta(days=7)).isoformat() %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px">
+          <span style="font-weight: 700; color: #0B3C5D"><a href="?tab=shifts&w={{prev}}" style="color:#1572A8;text-decoration:none">▸</a> أسبوع {{ ws.strftime('%d/%m') }} – {{ (ws + timedelta(days=6)).strftime('%d/%m') }} <a href="?tab=shifts&w={{nxt}}" style="color:#1572A8;text-decoration:none">◂</a></span>
+          <form method="post" action="{{ url_for('staff.shift_save') }}"><input type="hidden" name="w" value="{{ws}}"><button class="st-b" name="copy" value="1">انسخ الأسبوع الماضي</button></form>
+          <span style="font-size: 12px; color: #6B7C8C">كبسة على الخانة = تغيير الموظف أو الوقت · الأصفر = بديل</span>
+        </div>
+        <div class="st-scroll">
+        <table class="st" style="width: 100%; border-collapse: collapse">
+          <thead><tr><th style="text-align:right;width:16%">اليوم</th>{% for s in slots %}<th>{{ s.replace(' ', ' · ') }}</th>{% endfor %}</tr></thead>
+          <tbody>
+          {% for r in grid %}
+          <tr style="{{ 'background:#EEF5FB' if r.today }}{{ 'background:#FBF3F3' if r.holiday }}">
+            <td style="text-align:right;font-weight:600;{{ 'color:#1572A8' if r.friday }}">{{ r.dname }} <span style="font-weight:400;color:#6B7C8C">{{ r.day.strftime('%d/%m') }}</span>{% if r.holiday %} <span style="color:#A61B1B;font-size:11px">عطلة</span>{% endif %}</td>
+            {% for c in r.cells %}
+            <td><details class="st-cell{{ ' sub' if c.replaces }}{{ ' empty' if not c.shift }}">
+              <summary>{% if c.shift %}{{ c.name }} <span style="font-size:11px;color:#6B7C8C">{{ c.shift.start }}–{{ c.shift.end }}</span>{% if c.replaces %}<br><span style="font-size:11px">بدل {{ c.replaces }}</span>{% endif %}{% else %}+{% endif %}</summary>
+              <form method="post" action="{{ url_for('staff.shift_save') }}">
+                <input type="hidden" name="w" value="{{ws}}"><input type="hidden" name="day" value="{{r.day}}"><input type="hidden" name="slot" value="{{c.slot}}">
+                <select name="user_id"><option value="">— فاضي —</option>{% for u in emps %}<option value="{{u.id}}" {{'selected' if c.shift and c.shift.user_id==u.id}}>{{u.name}}{{' (بديل)' if u.kind=='بديل'}}</option>{% endfor %}</select>
+                <span style="display:flex;gap:3px" dir="ltr"><input type="time" name="start" value="{{ c.shift.start if c.shift else ('08:00' if c.slot.endswith('A') else '14:00') }}" style="width:50%"><input type="time" name="end" value="{{ c.shift.end if c.shift else ('14:00' if c.slot.endswith('A') else '22:00') }}" style="width:50%"></span>
+                <button class="st-b">حفظ</button>
+              </form>
+            </details></td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+          </tbody>
         </table>
+        </div>
+      {% elif tab == 'pay' %}
+        {% set y, m = ym %}
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px">
+          <form style="display:flex;gap:6px;align-items:center" class="st"><input type="hidden" name="tab" value="pay"><span style="font-weight:700;color:#0B3C5D">رواتب شهر</span><input type="month" name="m" value="{{ '%04d-%02d'|format(y, m) }}" onchange="this.form.submit()"></form>
+          <span style="font-size: 12px; color: #6B7C8C">الأساسي ٦ س × أيام الدوام الرسمية · الزيادة والجمعة والعطل ×١.٥ · +٦ س بدل إجازة · بس الأوقات المعتمدة</span>
+        </div>
+        <div class="st-scroll">
+        <table class="st" style="width: 100%; border-collapse: collapse">
+          <thead><tr><th style="text-align:right">الموظف</th><th>سعر الساعة</th><th>عادي (س)</th><th>إضافي (س)</th><th>بدل إجازة</th><th>الإجمالي</th><th>مكافأة/خصم</th><th>سحوبات</th><th>الصافي</th></tr></thead>
+          <tbody>
+          {% for p in pays %}
+          <tr><td style="text-align:right;font-weight:600"><details><summary style="cursor:pointer">{{ p.user.name }}</summary>
+              <div style="font-weight:400;font-size:12px;margin-top:4px">
+              {% for d in p.days %}<div>{{ d.day.strftime('%d/%m') }}: {{ '%.2f'|format(d.hours) }} س{% if d.over %} (إضافي {{ '%.2f'|format(d.over) }}){% endif %}</div>{% else %}<div style="color:#6B7C8C">ما في ساعات معتمدة</div>{% endfor %}
+              {% for a in p.adjusts %}<div>{{ a.note or 'تعديل' }}: {{ a.amount }}</div>{% endfor %}
+              <form method="post" action="{{ url_for('staff.adjust') }}" class="st" style="display:flex;gap:3px;margin-top:4px;flex-wrap:wrap">
+                <input type="hidden" name="user_id" value="{{p.user.id}}"><input type="hidden" name="m" value="{{ '%04d-%02d'|format(y, m) }}">
+                <input type="hidden" name="day" value="{{ '%04d-%02d-01'|format(y, m) }}">
+                <input name="amount" placeholder="+ مكافأة / − خصم" style="width:110px" required><input name="note" placeholder="السبب" style="width:90px"><button class="st-b">أضف</button>
+              </form></div></details></td>
+            <td>{{ '%.2f'|format(p.user.rate or 0) }}</td><td>{{ p.normal }}</td><td>{{ p.over }}</td><td>{{ p.leave }}</td>
+            <td>{{ '%.2f'|format(p.gross) }}</td><td>{{ '%.2f'|format(p.adjust) }}</td><td>{{ '%.2f'|format(p.withdraw) }}</td>
+            <td style="font-weight:700;color:#0B3C5D">{{ '%.2f'|format(p.net) }}</td></tr>
+          {% else %}<tr><td colspan="9" style="color:#6B7C8C">ضيف الموظفين من الإعدادات أول</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% elif tab == 'items' %}
+        <div style="padding: 10px 14px;font-weight:700;color:#0B3C5D">طلبات الأصناف من الموظفين</div>
+        <div class="st-scroll">
+        <table class="st" style="width: 100%; border-collapse: collapse">
+          <thead><tr><th>التاريخ</th><th style="text-align:right">الصنف</th><th>الكمية</th><th>الفرع</th><th>الموظف</th><th>زبون</th><th>الحالة</th></tr></thead>
+          <tbody>
+          {% set ST = {'open':'جديد','ordered':'انطلب','arrived':'وصل','closed':'مسكّر'} %}
+          {% for r in item_reqs %}
+          <tr style="{{ 'background:#FDECEC' if r.urgent and r.status=='open' }}"><td>{{ r.at.strftime('%d/%m %H:%M') if r.at }}</td><td style="text-align:right">{{ r.name_text }}{% if r.urgent %} <b style="color:#C62828">مستعجل</b>{% endif %}</td>
+            <td>{{ r.qty }}</td><td>{{ r.branch }}</td><td>{{ nm.get(r.user_id, '') }}</td><td>{{ r.customer or '' }}</td>
+            <td><form method="post" action="{{ url_for('staff.item_status') }}" class="st"><input type="hidden" name="id" value="{{r.id}}"><select name="status" onchange="this.form.submit()">{% for k,v in ST.items() %}<option value="{{k}}" {{'selected' if r.status==k}}>{{v}}</option>{% endfor %}</select></form></td></tr>
+          {% else %}<tr><td colspan="7" style="color:#6B7C8C">ما في طلبات لسا</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% else %}
+        <form method="post" action="{{ url_for('staff.note') }}" class="st" style="display:flex;gap:6px;padding:10px 14px;align-items:center">
+          <input type="hidden" name="back" value="PCStaff"><input type="hidden" name="tab" value="notes">
+          <select name="target_kind" onchange="this.form.target.innerHTML=this.value=='slot'?document.getElementById('st-slots').innerHTML:document.getElementById('st-users').innerHTML"><option value="slot">لشفت</option><option value="user">لموظف</option></select>
+          <select name="target">{% for s in slots %}<option>{{s}}</option>{% endfor %}</select>
+          <input name="text" placeholder="الملاحظة" required style="flex-grow:1">
+          <button class="st-b">ابعت</button>
+        </form>
+        <template id="st-slots">{% for s in slots %}<option>{{s}}</option>{% endfor %}</template>
+        <template id="st-users">{% for u in emps %}<option value="{{u.id}}">{{u.name}}</option>{% endfor %}</template>
+        <div class="st-scroll">
+        <table class="st" style="width: 100%; border-collapse: collapse">
+          <thead><tr><th>التاريخ</th><th>من</th><th>إلى</th><th style="text-align:right">الملاحظة</th><th>انقرت</th></tr></thead>
+          <tbody>
+          {% for n in notes %}
+          <tr><td>{{ n.at.strftime('%d/%m %H:%M') if n.at }}</td><td>{{ nm.get(n.by_id, '') }}</td>
+            <td>{{ n.target if n.target_kind=='slot' else ('الإدارة' if n.target_kind=='admin' else nm.get(n.target|int, '')) }}</td>
+            <td style="text-align:right">{{ n.text }}</td><td>{% if n.read_at %}✓{% elif n.target_kind=='admin' %}<form method="post" action="{{ url_for('staff.note_read') }}"><input type="hidden" name="id" value="{{n.id}}"><button class="st-b">قرأت</button></form>{% endif %}</td></tr>
+          {% else %}<tr><td colspan="5" style="color:#6B7C8C">ما في ملاحظات</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% endif %}
       </section>
-      <aside style="width: 260px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden">
-        <div style="padding: 10px 12px; background: #F8FBFD; font-weight: 700; color: #0B3C5D">بتستنى قرارك <span style="background: #C62828; color: #FFFFFF; border-radius: 10px; padding: 0 7px; font-size: 12px">٣</span></div>
-        <div style="padding: 10px 12px; border-top: 1px solid #EEF3F7; display: flex; flex-direction: column; gap: 6px; font-size: 13px"><span><b style="color: #0B3C5D">إجازة مرفوعة للإدارة</b> · ليث</span><span style="color: #4A5D6E">الأحد ٦/١٢ · ما في بديل متوفر</span><span style="display: flex; gap: 6px"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 12px; font-weight: 600">موافق</button><button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #D5E2EC; border-radius: 7px; background: #FFFFFF; color: #4A5D6E; font: inherit; font-size: 12px">رفض</button></span></div>
-        <div style="padding: 10px 12px; border-top: 1px solid #EEF3F7; display: flex; flex-direction: column; gap: 6px; font-size: 13px"><span><b style="color: #0B3C5D">سحب من الراتب</b> · سارة</span><span style="color: #4A5D6E">٥٠ د.ا</span><span style="display: flex; gap: 6px"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 12px; font-weight: 600">موافق</button><button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #D5E2EC; border-radius: 7px; background: #FFFFFF; color: #4A5D6E; font: inherit; font-size: 12px">رفض</button></span></div>
-        <div style="padding: 10px 12px; border-top: 1px solid #EEF3F7; display: flex; flex-direction: column; gap: 6px; font-size: 13px"><span><b style="color: #0B3C5D">تصحيح بصمة</b> · رنا</span><span style="color: #4A5D6E">خروج الأربعاء ٢/١٢ الساعة ١٠:٠٥ م</span><span style="display: flex; gap: 6px"><button type="button" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 12px; font-weight: 600">موافق</button><button type="button" style="height: 28px; padding: 0 14px; border: 1px solid #D5E2EC; border-radius: 7px; background: #FFFFFF; color: #4A5D6E; font: inherit; font-size: 12px">رفض</button></span></div>
+      <aside style="width: 260px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto">
+        <div style="padding: 10px 12px; background: #F8FBFD; font-weight: 700; color: #0B3C5D">بتستنى قرارك <span style="background: #C62828; color: #FFFFFF; border-radius: 10px; padding: 0 7px; font-size: 12px">{{ pending|length + pending_times|length }}</span></div>
+        {% for r in pending %}
+        <form method="post" action="{{ url_for('staff.decide') }}" style="padding: 10px 12px; border-top: 1px solid #EEF3F7; display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+          <input type="hidden" name="req_id" value="{{r.id}}"><input type="hidden" name="tab" value="{{tab}}">
+          <span><b style="color: #0B3C5D">{{ kinds[r.kind] }}</b> · {{ nm.get(r.user_id, '') }}</span>
+          <span style="color: #4A5D6E">{{ r.day.strftime('%d/%m') if r.day }}{% if r.amount %} · {{ r.amount }} د.ا{% endif %}{% if r.other_user %} · مع {{ nm.get(r.other_user, '') }}{% endif %}{% if r.text %} · {{ r.text }}{% endif %}</span>
+          <span style="display: flex; gap: 6px"><button class="st-b" name="ok" value="1">موافق</button><button class="st-b no" name="ok" value="0">رفض</button></span>
+        </form>
+        {% endfor %}
+        {% for e in pending_times %}
+        <form method="post" action="{{ url_for('staff.decide') }}" style="padding: 10px 12px; border-top: 1px solid #EEF3F7; display: flex; flex-direction: column; gap: 6px; font-size: 13px">
+          <input type="hidden" name="time_id" value="{{e.id}}"><input type="hidden" name="tab" value="{{tab}}">
+          <span><b style="color: #0B3C5D">وقت دوام</b> · {{ nm.get(e.user_id, '') }}</span>
+          <span style="color: #4A5D6E">{{ e.day.strftime('%d/%m') }} · <span dir="ltr">{{ e.time_in or '?' }} – {{ e.time_out or '?' }}</span>{% if e.time_in and e.time_out %} · {{ '%.2f'|format(e.hours) }} س{% endif %}</span>
+          <span style="display: flex; gap: 6px"><button class="st-b" name="ok" value="1" {{ 'disabled' if not e.time_out }}>اعتمد</button><button class="st-b no" name="ok" value="0">رفض</button></span>
+        </form>
+        {% endfor %}
+        {% if not pending and not pending_times %}<div style="padding:12px;color:#6B7C8C;font-size:13px">ما في اشي بستناك ✓</div>{% endif %}
       </aside>
     </div>
  </main>

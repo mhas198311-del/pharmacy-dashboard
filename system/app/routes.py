@@ -43,7 +43,9 @@ GROUPS = [
     ]),
 ]
 
-LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling"}
+LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
+                "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
+                "StaffRequest", "StaffSupply"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -103,6 +105,8 @@ def screen(name):
         return redirect(url_for("main.print_near_expiry"))
     m = _META[name]
     ctx = {}
+    from .staff import screen_ctx
+    ctx.update(screen_ctx(name))
     if name == "PCOrders":
         from datetime import timedelta
         from . import galaxy
@@ -391,6 +395,14 @@ def api_suppliers():
         abort(403)
     from . import galaxy
     return {"suppliers": galaxy.suppliers()}
+
+
+@bp.route("/api/stock/<no>")
+@login_required
+def api_stock(no):
+    """Boxes on sale (places 1 + 3) per branch for one item."""
+    from . import galaxy
+    return galaxy.item_stock(no)
 
 
 @bp.route("/supplier/<agent_no>/opening", methods=["POST"])

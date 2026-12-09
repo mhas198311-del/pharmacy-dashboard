@@ -25,10 +25,13 @@ def create_app():
 
     from .routes import bp
     app.register_blueprint(bp)
+    from .staff import sbp
+    app.register_blueprint(sbp)
 
     with app.app_context():
         from . import models
         db.create_all()
+        models.migrate()
         models.seed_if_empty()
 
     return app

@@ -1,0 +1,421 @@
+"""Staff module: employees (settings), shifts, worked time, pay, requests,
+notes and item requests. Rules are in the agreements file (قسم الموظفين)."""
+import secrets
+from datetime import date, timedelta, datetime
+from flask import Blueprint, request, redirect, url_for, abort, flash
+from flask_login import login_required, current_user
+from . import db
+from .models import (User, Holiday, Shift, TimeEntry, StaffRequest, PayAdjust,
+                     StaffNote, ItemRequest)
+
+sbp = Blueprint("staff", __name__)
+SLOTS = ["H2O A", "H2O B", "Pharmacity A", "Pharmacity B"]
+DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+KINDS = {"leave": "إجازة", "withdraw": "سحب من الراتب", "punch": "تصحيح وقت", "swap": "تبديل شفت"}
+BASE_PER_DAY = 6          # base hours per official day (Sat-Thu, not a holiday)
+LEAVE_HOURS = 6           # monthly leave allowance at normal rate
+
+
+def _admin():
+    if current_user.role != "admin":
+        abort(403)
+
+
+def week_start(d):
+    """Saturday on or before d."""
+    return d - timedelta(days=(d.weekday() - 5) % 7)
+
+
+def holidays():
+    return {h.day for h in Holiday.query.all()}
+
+
+def users(active_only=True):
+    q = User.query.filter(User.role.in_(("staff", "admin")))
+    if active_only:
+        q = q.filter(User.active.is_(True))
+    return q.order_by(User.kind, User.sub_order, User.name).all()
+
+
+# ---- pay ---------------------------------------------------------------------
+def pay(user, year, month, upto=None):
+    """Month pay for one employee. Each week (Sat-Fri) is cut at the month's
+    edges; its base = 6 h x official days in that part. Hours above base, and
+    all Friday/holiday hours, are overtime (x1.5). +6 h leave allowance at the
+    normal rate; bonuses/deductions; minus approved withdrawals."""
+    first = date(year, month, 1)
+    last = (date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1))
+    if upto:
+        last = min(last, upto)
+    hol = holidays()
+    entries = {}
+    for e in TimeEntry.query.filter(TimeEntry.user_id == user.id, TimeEntry.status == "approved",
+                                    TimeEntry.day >= first, TimeEntry.day <= last).all():
+        entries[e.day] = entries.get(e.day, 0) + e.hours
+    normal = overtime = 0.0
+    days = []
+    d = first
+    while d <= last:
+        ws = max(week_start(d), first)
+        we = min(ws + timedelta(days=6 - (ws - week_start(ws)).days), last)
+        base = sum(BASE_PER_DAY for i in range((we - ws).days + 1)
+                   if (ws + timedelta(i)).weekday() != 4 and (ws + timedelta(i)) not in hol)
+        used = 0.0
+        for i in range((we - ws).days + 1):
+            day = ws + timedelta(i)
+            h = entries.get(day, 0.0)
+            if day.weekday() == 4 or day in hol:
+                n, o = 0.0, h
+            else:
+                n = min(h, max(0.0, base - used))
+                o = h - n
+                used += n
+            normal += n
+            overtime += o
+            if h:
+                days.append({"day": day, "hours": h, "normal": n, "over": o})
+        d = we + timedelta(days=1)
+    rate = user.rate or 0.0
+    adj = PayAdjust.query.filter(PayAdjust.user_id == user.id, PayAdjust.day >= first,
+                                 PayAdjust.day <= last).all()
+    wd = StaffRequest.query.filter(StaffRequest.user_id == user.id, StaffRequest.kind == "withdraw",
+                                   StaffRequest.status != "rejected", StaffRequest.day >= first,
+                                   StaffRequest.day <= last).all()
+    leave = LEAVE_HOURS if user.kind != "بديل" else 0      # allowance is for regular staff
+    gross = normal * rate + overtime * rate * 1.5 + leave * rate
+    adj_total = sum(a.amount for a in adj)
+    wd_total = sum(w.amount or 0 for w in wd)
+    return {"user": user, "normal": round(normal, 2), "over": round(overtime, 2),
+            "leave": leave, "gross": round(gross, 3), "adjust": round(adj_total, 3),
+            "withdraw": round(wd_total, 3), "net": round(gross + adj_total - wd_total, 3),
+            "days": days, "adjusts": adj, "withdraws": wd}
+
+
+# ---- screen data ---------------------------------------------------------------
+def week_grid(ws):
+    names = {u.id: u.name for u in User.query.all()}
+    shifts = {(s.day, s.slot): s for s in Shift.query.filter(
+        Shift.day >= ws, Shift.day <= ws + timedelta(days=6)).all()}
+    hol = holidays()
+    rows = []
+    for i in range(7):
+        d = ws + timedelta(days=i)
+        cells = []
+        for slot in SLOTS:
+            s = shifts.get((d, slot))
+            cells.append({"slot": slot, "shift": s, "name": names.get(s.user_id) if s else None,
+                          "replaces": names.get(s.replaces) if s and s.replaces else None})
+        rows.append({"day": d, "dname": DAYS[d.weekday()], "cells": cells,
+                     "friday": d.weekday() == 4, "holiday": d in hol, "today": d == date.today()})
+    return rows
+
+
+def screen_ctx(name):
+    """Extra template data for the staff-related screens."""
+    ctx = {}
+    me = current_user
+    today = date.today()
+    if name == "PCSettings":
+        ctx["emps"] = users(active_only=False)
+        ctx["hols"] = Holiday.query.order_by(Holiday.day).all()
+        ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
+    elif name == "PCStaff":
+        ctx["tab"] = request.args.get("tab", "shifts")
+        try:
+            ws = week_start(date.fromisoformat(request.args.get("w", "")))
+        except ValueError:
+            ws = week_start(today)
+        ctx["ws"], ctx["grid"], ctx["slots"] = ws, week_grid(ws), SLOTS
+        ctx["timedelta"] = timedelta
+        ctx["emps"] = users()
+        names = {u.id: u.name for u in User.query.all()}
+        ctx["names"] = names
+        ctx["pending"] = StaffRequest.query.filter_by(status="pending").order_by(StaffRequest.at).all()
+        ctx["pending_times"] = TimeEntry.query.filter_by(status="pending").order_by(TimeEntry.day).all()
+        ctx["kinds"] = KINDS
+        try:
+            y, m = map(int, request.args.get("m", "").split("-"))
+        except ValueError:
+            y, m = today.year, today.month
+        ctx["ym"] = (y, m)
+        ctx["pays"] = [pay(u, y, m) for u in users() if u.role == "staff"]
+        ctx["item_reqs"] = ItemRequest.query.order_by(ItemRequest.at.desc()).limit(200).all()
+        ctx["notes"] = StaffNote.query.order_by(StaffNote.at.desc()).limit(200).all()
+    elif name in ("Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffRequest", "StaffSupply"):
+        ws = week_start(today)
+        mine = Shift.query.filter(Shift.user_id == me.id, Shift.day >= ws,
+                                  Shift.day <= ws + timedelta(days=13)).order_by(Shift.day).all()
+        ctx["my_shifts"] = mine
+        ctx["today_shift"] = next((s for s in mine if s.day == today), None)
+        ctx["today_entry"] = TimeEntry.query.filter_by(user_id=me.id, day=today).first()
+        ctx["my_pay"] = pay(me, today.year, today.month, upto=today)
+        slots = {s.slot for s in mine if s.day == today}
+        q = StaffNote.query.filter(
+            ((StaffNote.target_kind == "user") & (StaffNote.target == str(me.id))) |
+            ((StaffNote.target_kind == "slot") & (StaffNote.target.in_(slots or {"-"}))))
+        ctx["my_notes"] = q.order_by(StaffNote.at.desc()).limit(50).all()
+        ctx["my_reqs"] = StaffRequest.query.filter_by(user_id=me.id).order_by(StaffRequest.at.desc()).limit(20).all()
+        ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
+        ctx["names"] = {u.id: u.name for u in User.query.all()}
+        ctx["kinds"], ctx["DAYS"], ctx["slots"] = KINDS, DAYS, SLOTS
+        ctx["today"] = today
+        others = [u for u in users() if u.id != me.id]
+        ctx["subs"] = [u for u in others if u.kind == "بديل"]
+        ctx["mates"] = others
+        ctx["sent_notes"] = StaffNote.query.filter_by(by_id=me.id).order_by(StaffNote.at.desc()).limit(20).all()
+        if name == "StaffSupply":
+            from . import galaxy
+            from .models import SyncLog
+            ctx["supply"] = galaxy.supply(today)
+            ctx["urgent"] = ItemRequest.query.filter_by(branch="Pharmacity", urgent=True, status="open").all()
+            last = SyncLog.query.order_by(SyncLog.at.desc()).first()
+            ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%d/%m %H:%M") if last else "—"
+    return ctx
+
+
+# ---- actions -------------------------------------------------------------------
+def _back(name, **kw):
+    return redirect(url_for("main.screen", name=name, **kw))
+
+
+@sbp.route("/staff/employee", methods=["POST"])
+@login_required
+def employee_save():
+    _admin()
+    f = request.form
+    try:
+        if f.get("id"):
+            u = db.session.get(User, int(f["id"])) or abort(404)
+        else:
+            phone = f["phone"].strip()
+            if not phone or User.query.filter_by(phone=phone).first():
+                raise ValueError
+            u = User(phone=phone, name=f["name"].strip(), invite_token=secrets.token_urlsafe(16))
+            db.session.add(u)
+        for k in ("name", "branch", "role", "kind"):
+            if f.get(k):
+                setattr(u, k, f[k].strip())
+        if f.get("rate"):
+            u.rate = float(f["rate"].replace(",", "."))
+        if "sub_order" in f:
+            u.sub_order = int(f["sub_order"]) if f["sub_order"].strip() else None
+        if "active" in f:
+            u.active = f["active"] == "1"
+        if f.get("reinvite"):
+            u.invite_token = secrets.token_urlsafe(16)
+        db.session.commit()
+    except (ValueError, KeyError):
+        db.session.rollback()
+        flash("تأكد من الاسم والتلفون (التلفون لازم ما يكون مكرر)")
+    return _back("PCSettings")
+
+
+@sbp.route("/staff/holiday", methods=["POST"])
+@login_required
+def holiday_save():
+    _admin()
+    f = request.form
+    try:
+        d = date.fromisoformat(f["day"])
+        if f.get("delete"):
+            Holiday.query.filter_by(day=d).delete()
+        else:
+            db.session.merge(Holiday(day=d, name=f.get("name", "").strip()))
+        db.session.commit()
+    except (ValueError, KeyError):
+        flash("اختار التاريخ")
+    return _back("PCSettings")
+
+
+@sbp.route("/join/<token>", methods=["GET", "POST"])
+def join(token):
+    """Sign-up link sent on WhatsApp: the employee picks a password once."""
+    from flask import render_template
+    from flask_login import login_user
+    u = User.query.filter_by(invite_token=token).first()
+    if not u:
+        return render_template("login.html", error="الرابط مش صالح أو انستخدم. اطلب رابط جديد.")
+    error = None
+    if request.method == "POST":
+        pw = request.form.get("password", "")
+        if len(pw) < 6:
+            error = "كلمة السر ٦ أحرف على الأقل"
+        elif pw != request.form.get("password2", ""):
+            error = "كلمتين السر مش متطابقات"
+        else:
+            u.set_password(pw)
+            u.invite_token = None
+            db.session.commit()
+            login_user(u)
+            return redirect(url_for("main.launcher"))
+    return render_template("join.html", user=u, error=error)
+
+
+@sbp.route("/staff/shift", methods=["POST"])
+@login_required
+def shift_save():
+    _admin()
+    f = request.form
+    ws = f.get("w", "")
+    try:
+        if f.get("copy"):
+            w = date.fromisoformat(ws)
+            prev = Shift.query.filter(Shift.day >= w - timedelta(days=7), Shift.day < w).all()
+            have = {(s.day, s.slot) for s in Shift.query.filter(Shift.day >= w, Shift.day < w + timedelta(days=7))}
+            for s in prev:
+                d = s.day + timedelta(days=7)
+                if (d, s.slot) not in have and d not in holidays():
+                    db.session.add(Shift(day=d, slot=s.slot, user_id=s.replaces or s.user_id,
+                                         start=s.start, end=s.end))
+        else:
+            d = date.fromisoformat(f["day"])
+            s = Shift.query.filter_by(day=d, slot=f["slot"]).first()
+            if not f.get("user_id"):
+                if s:
+                    db.session.delete(s)
+            else:
+                uid = int(f["user_id"])
+                if not s:
+                    s = Shift(day=d, slot=f["slot"], user_id=uid)
+                    db.session.add(s)
+                elif s.user_id != uid and not s.replaces:
+                    s.replaces = s.user_id                  # substitute keeps who they replace
+                s.user_id = uid
+                if s.replaces == uid:
+                    s.replaces = None
+                s.start = f.get("start") or s.start or "08:00"
+                s.end = f.get("end") or s.end or "14:00"
+        db.session.commit()
+    except (ValueError, KeyError):
+        db.session.rollback()
+        flash("في خانة ناقصة")
+    return _back("PCStaff", w=ws)
+
+
+@sbp.route("/staff/decide", methods=["POST"])
+@login_required
+def decide():
+    """Approve / reject a request or a time entry."""
+    _admin()
+    f = request.form
+    ok = f.get("ok") == "1"
+    if f.get("time_id"):
+        e = db.session.get(TimeEntry, int(f["time_id"])) or abort(404)
+        e.status = "approved" if ok else "rejected"
+    else:
+        r = db.session.get(StaffRequest, int(f["req_id"])) or abort(404)
+        r.status = "approved" if ok else "rejected"
+        if ok and r.kind == "leave" and r.other_user:
+            for s in Shift.query.filter_by(day=r.day, user_id=r.user_id).all():
+                s.replaces, s.user_id = r.user_id, r.other_user
+        if ok and r.kind == "swap" and r.other_user:
+            for s in Shift.query.filter_by(day=r.day, user_id=r.user_id).all():
+                s.user_id = r.other_user
+        if ok and r.kind == "punch" and r.text:
+            e = TimeEntry.query.filter_by(user_id=r.user_id, day=r.day).first() or \
+                TimeEntry(user_id=r.user_id, day=r.day)
+            parts = r.text.split("-")
+            if len(parts) == 2:
+                e.time_in, e.time_out = parts[0].strip(), parts[1].strip()
+            e.status = "approved"
+            db.session.add(e)
+    db.session.commit()
+    return _back("PCStaff", tab=f.get("tab", "shifts"))
+
+
+@sbp.route("/staff/adjust", methods=["POST"])
+@login_required
+def adjust():
+    _admin()
+    f = request.form
+    try:
+        db.session.add(PayAdjust(user_id=int(f["user_id"]), day=date.fromisoformat(f["day"]),
+                                 amount=float(f["amount"]), note=f.get("note", "")))
+        db.session.commit()
+    except (ValueError, KeyError):
+        flash("في خانة ناقصة")
+    return _back("PCStaff", tab="pay", m=f.get("m", ""))
+
+
+@sbp.route("/staff/item", methods=["POST"])
+@login_required
+def item_status():
+    _admin()
+    r = db.session.get(ItemRequest, int(request.form["id"])) or abort(404)
+    if request.form.get("status") in ("open", "ordered", "arrived", "closed"):
+        r.status = request.form["status"]
+        db.session.commit()
+    return _back("PCStaff", tab="items")
+
+
+@sbp.route("/staff/note", methods=["POST"])
+@login_required
+def note():
+    """Admin -> slot/employee, or employee -> admin / next shift."""
+    f = request.form
+    text = f.get("text", "").strip()
+    if text:
+        kind = f.get("target_kind", "admin")
+        if current_user.role != "admin" and kind == "user":
+            kind = "admin"
+        db.session.add(StaffNote(target_kind=kind, target=f.get("target", ""), text=text,
+                                 by_id=current_user.id))
+        db.session.commit()
+    return _back(f.get("back", "StaffNotes"), tab=f.get("tab", ""))
+
+
+@sbp.route("/staff/note/read", methods=["POST"])
+@login_required
+def note_read():
+    n = db.session.get(StaffNote, int(request.form["id"])) or abort(404)
+    mine = (n.target_kind == "admin" and current_user.role == "admin") or n.target_kind == "slot" \
+        or (n.target_kind == "user" and n.target == str(current_user.id))
+    if mine and not n.read_at:
+        n.read_at = datetime.utcnow()
+        db.session.commit()
+    return _back("PCStaff" if n.target_kind == "admin" else "StaffNotes", tab="notes" if n.target_kind == "admin" else "")
+
+
+@sbp.route("/staff/me", methods=["POST"])
+@login_required
+def me_action():
+    """Employee actions from the phone: time in/out, requests, item requests."""
+    f = request.form
+    act = f.get("act")
+    today = date.today()
+    try:
+        if act in ("in", "out"):
+            e = TimeEntry.query.filter_by(user_id=current_user.id, day=today).first()
+            if not e:
+                e = TimeEntry(user_id=current_user.id, day=today)
+                db.session.add(e)
+            now = (datetime.utcnow() + timedelta(hours=3)).strftime("%H:%M")   # Amman
+            if act == "in":
+                e.time_in = f.get("time") or now
+            else:
+                e.time_out = f.get("time") or now
+            e.status = "pending"
+        elif act == "request":
+            kind = f["kind"]
+            if kind not in KINDS:
+                raise ValueError
+            db.session.add(StaffRequest(
+                user_id=current_user.id, kind=kind,
+                day=date.fromisoformat(f.get("day") or today.isoformat()),
+                amount=float(f["amount"]) if f.get("amount") else None,
+                text=f.get("text", "").strip(),
+                other_user=int(f["other_user"]) if f.get("other_user") else None))
+        elif act == "item":
+            name = f.get("name", "").strip()
+            if not name:
+                raise ValueError
+            db.session.add(ItemRequest(user_id=current_user.id, branch=current_user.branch,
+                                       medicine_no=f.get("medicine_no") or None, name_text=name,
+                                       qty=int(f.get("qty") or 1), urgent=f.get("urgent") == "1",
+                                       customer=f.get("customer", "").strip() or None))
+        db.session.commit()
+        flash("انحفظ ✓")
+    except (ValueError, KeyError):
+        db.session.rollback()
+        flash("في خانة ناقصة")
+    return _back(f.get("back", "Staff"))

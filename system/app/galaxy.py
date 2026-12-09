@@ -237,29 +237,21 @@ def _boxes(item, qty_type, q):
     return q / per if per else 0
 
 
-def shortages(today=None):
-    """Items whose expected sales until the target date exceed what both
-    branches hold on sale. Monthly rate = max(year / 12, last 30 days); any
-    item sold in a branch this year keeps at least one box there. Branch
-    surplus covers the other branch first (transfer), the rest is ordered.
-    Returns [{"agent", "name", "items": [...]}] grouped by the item's agent."""
-    today = today or date.today()
-    days = (target_date(today) - today).days
+def _sales_stock():
+    """items, sales {(no, br): {q30,q180,q365}} in boxes, sellable stock
+    {(no, br): boxes} (places 1 + 3). br = "h2o" | "ph"."""
     items = {str(d.get("MEDICINE_NO")): d for d in _rows("MEDICINE_CARD")}
-    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
-
-    sales = {}   # (item, branch) -> {"q30", "q365"} in boxes
+    sales = {}
     for d in _rows("SALES_SUMMARY"):
         no = str(d.get("MEDICINE_NO"))
         it = items.get(no)
         if it is None:
             continue
         br = "ph" if str(d.get("COST_CENTER")) == "1" else "h2o"
-        s = sales.setdefault((no, br), {"q30": 0.0, "q365": 0.0})
-        for k, col in (("q30", "Q30"), ("q365", "Q365")):
+        s = sales.setdefault((no, br), {"q30": 0.0, "q180": 0.0, "q365": 0.0})
+        for k, col in (("q30", "Q30"), ("q180", "Q180"), ("q365", "Q365")):
             s[k] += _boxes(it, d.get("SALES_TYPE"), _num(d.get(col)))
-
-    stock = {}   # (item, branch) -> boxes on sale (places 1 + 3)
+    stock = {}
     for d in _rows("CHAIN_MED_INVENTORY"):
         if str(d.get("MEDICINE_PLACE_CODE")) not in ("1", "3"):
             continue
@@ -269,6 +261,26 @@ def shortages(today=None):
             continue
         br = "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o"
         stock[(no, br)] = stock.get((no, br), 0) + _boxes(it, d.get("QTY_TYPE"), _num(d.get("QTY")))
+    return items, sales, stock
+
+
+def _need(s, days):
+    """Boxes needed until the target date; at least one box if sold this year."""
+    if not s or s["q365"] <= 0:
+        return 0.0
+    return max(1.0, max(s["q365"] / 12, s["q30"]) * days / 30)
+
+
+def shortages(today=None):
+    """Items whose expected sales until the target date exceed what both
+    branches hold on sale. Monthly rate = max(year / 12, last 30 days); any
+    item sold in a branch this year keeps at least one box there. Branch
+    surplus covers the other branch first (transfer), the rest is ordered.
+    Returns [{"agent", "name", "items": [...]}] grouped by the item's agent."""
+    today = today or date.today()
+    days = (target_date(today) - today).days
+    items, sales, stock = _sales_stock()
+    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
 
     groups = {}
     for no in {k[0] for k in sales}:
@@ -277,9 +289,7 @@ def shortages(today=None):
         for br in ("h2o", "ph"):
             s = sales.get((no, br), {"q30": 0.0, "q365": 0.0})
             have = stock.get((no, br), 0.0)
-            n = 0.0
-            if s["q365"] > 0:
-                n = max(1.0, max(s["q365"] / 12, s["q30"]) * days / 30)
+            n = _need(sales.get((no, br)), days)
             need += n
             avail += have
             row[br] = round(have, 1)
@@ -296,3 +306,47 @@ def shortages(today=None):
         out.append({"agent": agent, "name": agents.get(agent) or "بدون مورد", "rows": rows})
     out.sort(key=lambda g: (-len(g["rows"]), g["name"]))
     return out
+
+
+def supply(today=None):
+    """Pharmacity supply list from H2O and the stagnant return list.
+    send = Pharmacity need until the target date - its stock, capped by what
+    H2O holds on sale. back = in Pharmacity, not sold there for 6 months,
+    and H2O needs it or has none."""
+    today = today or date.today()
+    days = (target_date(today) - today).days
+    items, sales, stock = _sales_stock()
+    send, back = [], []
+    for no, it in items.items():
+        ph_s, h_s = sales.get((no, "ph")), sales.get((no, "h2o"))
+        ph, h2o = stock.get((no, "ph"), 0.0), stock.get((no, "h2o"), 0.0)
+        name = (it.get("TRADE_NAME") or no).strip()
+        if ph_s:
+            want = _need(ph_s, days) - ph
+            q = int(min(want, h2o) + 0.5)
+            if q >= 1:
+                send.append({"no": no, "name": name, "qty": q, "ph": round(ph, 1),
+                             "h2o": round(h2o, 1), "short": h2o < want})
+        if ph >= 1 and (not ph_s or ph_s["q180"] <= 0):
+            if h2o <= 0 or _need(h_s, days) > h2o:
+                back.append({"no": no, "name": name, "qty": int(ph), "h2o": round(h2o, 1)})
+    send.sort(key=lambda r: r["name"].lower())
+    back.sort(key=lambda r: r["name"].lower())
+    return {"send": send, "back": back, "target": target_date(today)}
+
+
+def item_stock(no):
+    no = str(no)
+    it = next((d for (d,) in db.session.query(GalaxyRow.data).filter(
+        GalaxyRow.source_table == "MEDICINE_CARD",
+        GalaxyRow.data["MEDICINE_NO"].as_string() == no).limit(1)), None)
+    out = {"h2o": 0.0, "ph": 0.0}
+    if it is None:
+        return out
+    for (d,) in db.session.query(GalaxyRow.data).filter(
+            GalaxyRow.source_table == "CHAIN_MED_INVENTORY",
+            GalaxyRow.data["MEDICINE_NO"].as_string() == no):
+        if str(d.get("MEDICINE_PLACE_CODE")) in ("1", "3"):
+            br = "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o"
+            out[br] += _boxes(it, d.get("QTY_TYPE"), _num(d.get("QTY")))
+    return {k: round(v, 1) for k, v in out.items()}

@@ -12,6 +12,10 @@ class User(UserMixin, db.Model):
     branch = db.Column(db.String(20), nullable=False, default="H2O")  # H2O | Pharmacity
     password_hash = db.Column(db.String(255))                        # null until first login
     active = db.Column(db.Boolean, default=True)
+    kind = db.Column(db.String(10), default="أساسي")      # أساسي | بديل
+    rate = db.Column(db.Float, default=0.0)                # JOD per hour
+    sub_order = db.Column(db.Integer)                      # substitutes' order
+    invite_token = db.Column(db.String(40))                # sign-up link until registered
 
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
@@ -117,6 +121,101 @@ class FiledDoc(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class Holiday(db.Model):
+    __tablename__ = "holidays"
+    day = db.Column(db.Date, primary_key=True)
+    name = db.Column(db.String(80))
+
+
+class Shift(db.Model):
+    """Who works a slot (H2O A/B, Pharmacity A/B) on a day, and when."""
+    __tablename__ = "shifts"
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False)
+    slot = db.Column(db.String(20), nullable=False)
+    user_id = db.Column(db.Integer, nullable=False)
+    start = db.Column(db.String(5), default="08:00")
+    end = db.Column(db.String(5), default="14:00")
+    replaces = db.Column(db.Integer)                       # user id of the absent employee
+    __table_args__ = (db.UniqueConstraint("day", "slot", name="uq_shift_day_slot"),)
+
+
+class TimeEntry(db.Model):
+    """Worked time for one day. Until the fingerprint device is linked, staff
+    enter it from the phone and the admin approves; admin entries are approved."""
+    __tablename__ = "time_entries"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    day = db.Column(db.Date, nullable=False)
+    time_in = db.Column(db.String(5))
+    time_out = db.Column(db.String(5))
+    status = db.Column(db.String(10), default="pending")  # pending | approved | rejected
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+    @property
+    def hours(self):
+        try:
+            h1, m1 = map(int, self.time_in.split(":"))
+            h2, m2 = map(int, self.time_out.split(":"))
+        except (AttributeError, ValueError):
+            return 0.0
+        mins = (h2 * 60 + m2) - (h1 * 60 + m1)
+        if mins < 0:
+            mins += 24 * 60                                 # past midnight
+        return round(mins / 60.0, 2)
+
+
+class StaffRequest(db.Model):
+    """Leave, salary withdrawal, punch correction, shift swap: waits for the admin."""
+    __tablename__ = "staff_requests"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(12), nullable=False)       # leave | withdraw | punch | swap
+    day = db.Column(db.Date)
+    amount = db.Column(db.Float)
+    text = db.Column(db.String(255))
+    other_user = db.Column(db.Integer)                     # swap partner / substitute
+    status = db.Column(db.String(10), default="pending")  # pending | approved | rejected
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class PayAdjust(db.Model):
+    """Bonus (+) or deduction (-) the admin adds to a month's pay."""
+    __tablename__ = "pay_adjusts"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    day = db.Column(db.Date, nullable=False)
+    amount = db.Column(db.Float, nullable=False)
+    note = db.Column(db.String(120))
+
+
+class StaffNote(db.Model):
+    """Note to a shift slot (handover), to one employee, or to the admin."""
+    __tablename__ = "staff_notes"
+    id = db.Column(db.Integer, primary_key=True)
+    target_kind = db.Column(db.String(8), nullable=False)  # slot | user | admin
+    target = db.Column(db.String(30))                       # slot name or user id
+    text = db.Column(db.String(500), nullable=False)
+    by_id = db.Column(db.Integer)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+    read_at = db.Column(db.DateTime)
+
+
+class ItemRequest(db.Model):
+    """Staff item request (To Do): joins the shortages list directly."""
+    __tablename__ = "item_requests"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer)
+    branch = db.Column(db.String(20))
+    medicine_no = db.Column(db.String(32))                 # null = new item
+    name_text = db.Column(db.String(160))
+    qty = db.Column(db.Integer, default=1)
+    urgent = db.Column(db.Boolean, default=False)
+    customer = db.Column(db.String(120))                   # unusual quantity for a customer
+    status = db.Column(db.String(12), default="open")      # open | ordered | arrived | closed
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 class Setting(db.Model):
     """Small key/value settings (e.g. current bank balance)."""
     __tablename__ = "settings"
@@ -127,6 +226,18 @@ class Setting(db.Model):
 @login_manager.user_loader
 def load_user(user_id):
     return db.session.get(User, int(user_id))
+
+
+def migrate():
+    """Add columns that create_all cannot add to existing tables."""
+    from sqlalchemy import text, inspect
+    have = {c["name"] for c in inspect(db.engine).get_columns("users")}
+    add = {"kind": "VARCHAR(10)", "rate": "FLOAT", "sub_order": "INTEGER",
+           "invite_token": "VARCHAR(40)"}
+    with db.engine.begin() as con:
+        for col, typ in add.items():
+            if col not in have:
+                con.execute(text("ALTER TABLE users ADD COLUMN %s %s" % (col, typ)))
 
 
 def seed_if_empty():
