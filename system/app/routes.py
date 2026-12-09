@@ -748,7 +748,8 @@ def supplier_note():
     f = request.form
     if f.get("a") and f.get("text", "").strip():
         db.session.add(SupplierNote(agent_no=f["a"].strip(), kind=f.get("kind", ""), text=f["text"].strip()[:500],
-                                    by=current_user.name))
+                                    by=current_user.name, by_id=current_user.id,
+                                    done=current_user.role == "admin"))   # the admin's own notes need no answer
         db.session.commit()
         flash("انحفظت ✓")
     back = f.get("back", "AdminNotes")
@@ -758,6 +759,35 @@ def supplier_note():
         return redirect(url_for("main.screen", name=back, a=f.get("a"), tab="notes"))
     return redirect(url_for("main.screen", name=back, a=f.get("a")) if back == "AdminNotes"
                     else url_for("main.screen", name=back))
+
+
+@bp.route("/supplier/note/done", methods=["POST"])
+@login_required
+def supplier_note_done():
+    """Admin on a rep note: تمت (it leaves the count), or open a discussion
+    session "<supplier>: <short title>" with the note as its first message,
+    to tell the staff what to do (mohamad 10-12)."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import galaxy
+    from .models import SupplierNote, Topic, ChatSession, ChatMessage
+    f = request.form
+    n = db.session.get(SupplierNote, int(f["id"])) or abort(404)
+    n.done = True
+    title = (f.get("title") or "").strip()
+    if title:
+        t = Topic.query.filter_by(name="طلبيات").first() or Topic.query.order_by(Topic.id).first()
+        s = ChatSession(topic_id=t.id if t else None, by_id=current_user.id,
+                        title=("%s: %s" % (dict(galaxy.agents_list()).get(n.agent_no, n.agent_no), title))[:120])
+        db.session.add(s)
+        db.session.flush()
+        db.session.add(ChatMessage(session_id=s.id, user_id=current_user.id,
+                                   text=("ملاحظة %s (%s): %s" % (n.by or "", n.kind or "", n.text))[:1000]))
+        n.session_id = s.id
+        db.session.commit()
+        return redirect(url_for("main.screen", name="Chat", s=s.id))
+    db.session.commit()
+    return redirect(url_for("main.screen", name="AdminSupplier", a=n.agent_no, tab="notes"))
 
 
 def _ins_late():
@@ -814,10 +844,11 @@ def _admin_ctx(name):
             ctx["rows"] = g["rows"] if g else []
             ctx["agent_name"] = det["name"]
             notes = SupplierNote.query.filter_by(agent_no=a).order_by(SupplierNote.at.desc()).limit(100).all()
+            notes.sort(key=lambda n: bool(n.done))          # open ones first
             wh, exp = galaxy.cached(galaxy.supplier_stock, a)     # Galaxy-only: kept until the next sync
             rets = galaxy.cached(galaxy.pending_returns, a)
             ctx.update(notes=notes, wh=wh, exp=exp, rets=rets)
-            ctx["counts"] = {"short": len(ctx["rows"]), "notes": len(notes),
+            ctx["counts"] = {"short": len(ctx["rows"]), "notes": sum(1 for n in notes if not n.done),
                              "dmg": len(wh), "ret": len(rets)}
             if tab == "short" and ctx["rows"]:
                 ctx["offers"], _s = matching.offers_and_suggestions(short)

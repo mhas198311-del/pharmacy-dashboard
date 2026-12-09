@@ -278,6 +278,10 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
         if "mode" not in {c["name"] for c in inspect(db.engine).get_columns("item_requests")}:
             con.execute(text("ALTER TABLE item_requests ADD COLUMN mode VARCHAR(10) DEFAULT 'regular'"))
+        sn = {c["name"] for c in inspect(db.engine).get_columns("supplier_notes")}
+        for col, typ in (("by_id", "INTEGER"), ("done", "BOOLEAN DEFAULT FALSE"), ("session_id", "INTEGER")):
+            if col not in sn:
+                con.execute(text("ALTER TABLE supplier_notes ADD COLUMN %s %s" % (col, typ)))
         if "members" not in {c["name"] for c in inspect(db.engine).get_columns("topics")}:
             con.execute(text("ALTER TABLE topics ADD COLUMN members VARCHAR(500)"))
         sr = {c["name"] for c in inspect(db.engine).get_columns("staff_requests")}
@@ -455,6 +459,9 @@ class SupplierNote(db.Model):
     kind = db.Column(db.String(30))
     text = db.Column(db.String(500), nullable=False)
     by = db.Column(db.String(120))
+    by_id = db.Column(db.Integer)                  # who wrote it
+    done = db.Column(db.Boolean, default=False)    # admin handled it (تمت)
+    session_id = db.Column(db.Integer)             # discussion session the admin opened about it
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
