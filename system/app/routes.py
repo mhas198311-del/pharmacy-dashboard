@@ -193,6 +193,18 @@ def screen(name):
         ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
         ctx["offers"], sugg = matching.offers_and_suggestions(ctx["short"])
         ctx["need_match"] = {s["no"] for s in sugg}
+        ctx["why"] = matching.reasons([x["no"] for g in ctx["short"] for x in g["rows"]], ctx["offers"], ctx["need_match"])
+        bw = request.args.get("bundle")
+        if bw:      # urgent item just ordered from bw: what else that warehouse has
+            items = []
+            for g in ctx["short"]:
+                for x in g["rows"]:
+                    o = ctx["offers"].get(x["no"]) or []
+                    mine = next((r for r in o if r.wh == bw), None)
+                    if mine and x["no"] != request.args.get("src"):
+                        best = o[0].unit or 0
+                        items.append({"x": x, "row": mine, "best": o[0], "on": mine is o[0] or (best and (mine.unit or 9e9) <= best * 1.05)})
+            ctx["bundle"] = {"wh": bw, "items": items}
         from datetime import datetime
         from .models import OrderLine, ItemRequest, Setting, User as U
         ctx["po_tab"] = request.args.get("tab", "short")
@@ -598,6 +610,9 @@ def match_decide():
     link.status, link.by = ("linked" if ok else "rejected"), current_user.name
     db.session.add(link)
     db.session.commit()
+    if request.form.get("back") == "orders":
+        flash("انربط ✓")
+        return _orders_back("short")
     return redirect(url_for("main.screen", name="PCMatching"))
 
 
@@ -739,19 +754,65 @@ def _orders_back(tab="orders"):
 @bp.route("/orders/add", methods=["POST"])
 @login_required
 def order_add():
-    """Put a shortage item on a warehouse order using that warehouse's list row."""
+    """Put a shortage item on an order: a warehouse list row (bonus can be
+    edited), or the agent directly. An urgent item opens the bundle box."""
     if current_user.role != "admin":
         abort(403)
     from .models import OrderLine, PriceRow
     f = request.form
-    r = db.session.get(PriceRow, int(f["row"])) or abort(404)
-    from . import galaxy
-    name = next((it["name"] for g in galaxy.cached(galaxy.shortages) for it in g["rows"] if it["no"] == f["no"]), r.name)
-    db.session.add(OrderLine(medicine_no=f["no"], name=name, wh=r.wh, wh_name=r.name,
-                             qty=max(1, int(f.get("qty") or 1)), bonus=r.bonus, price=r.price, by=current_user.name))
+    qty = max(1, int(f.get("qty") or 1))
+    name = f.get("name") or f["no"]
+    if f.get("agent"):
+        db.session.add(OrderLine(medicine_no=f["no"], name=name, wh=f["agent"][:40], wh_name=name[:200],
+                                 qty=qty, bonus=(f.get("bonus") or "")[:20] or None, by=current_user.name))
+        wh = f["agent"]
+    else:
+        r = db.session.get(PriceRow, int(f["row"])) or abort(404)
+        db.session.add(OrderLine(medicine_no=f["no"], name=name[:200], wh=r.wh, wh_name=r.name,
+                                 qty=qty, bonus=(f.get("bonus", r.bonus) or "")[:20] or None,
+                                 price=r.price, by=current_user.name))
+        wh = r.wh
     db.session.commit()
-    flash("انضاف لطلبية %s ✓" % r.wh)
+    flash("انضاف لطلبية %s ✓" % wh)
+    if f.get("back") == "m":
+        return _orders_back("m")
+    if f.get("urgent") and not f.get("agent"):
+        return redirect(url_for("main.screen", name="PCOrders", tab="short", bundle=wh, src=f["no"]))
     return _orders_back("short")
+
+
+@bp.route("/orders/add-many", methods=["POST"])
+@login_required
+def order_add_many():
+    """Several items at once: "اعتمد المقترح للكل" or the urgent bundle box.
+    Fields: pick = "<row id>|<item no>|<qty>|<name>" (checked ones only)."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import OrderLine, PriceRow
+    n = 0
+    for v in request.form.getlist("pick"):
+        try:
+            rid, no, qty, name = v.split("|", 3)
+            r = db.session.get(PriceRow, int(rid))
+        except ValueError:
+            continue
+        if r:
+            db.session.add(OrderLine(medicine_no=no, name=name[:200], wh=r.wh, wh_name=r.name,
+                                     qty=max(1, int(qty or 1)), bonus=(r.bonus or "")[:20] or None,
+                                     price=r.price, by=current_user.name))
+            n += 1
+    db.session.commit()
+    flash("انضاف %d صنف للطلبيات ✓" % n)
+    return _orders_back("short")
+
+
+@bp.route("/api/wh-search")
+@login_required
+def wh_search():
+    """دوّر عليه بالقوائم: warehouse list rows matching a part of the name."""
+    from . import matching
+    return {"rows": [{"id": r.id, "wh": r.wh, "name": r.name, "exp": r.exp or "", "unit": r.unit,
+                      "bonus": r.bonus or "", "cash": r.cash} for r in matching.search_rows(request.args.get("q", ""))]}
 
 
 @bp.route("/orders/del", methods=["POST"])
@@ -870,16 +931,36 @@ def sync_status():
 
 
 def _with_requests(short):
-    """Shortages + a branch tag on items staff asked for; a requested item that
-    is not short is added to its supplier's group with the asked quantity."""
+    """Shortages + staff requests + what is already ordered:
+    - a requested item: need = max(calculated, asked) + quantities asked for a
+      customer; tagged with the branch, urgent ones first (agreement §3);
+    - a requested item that is not short joins its supplier's group;
+    - quantities already on an order (draft, or sent in the last 14 days) are
+      taken off the need, and the row leaves the list once fully covered (§4.8)."""
+    from datetime import datetime, timedelta
     from . import galaxy
-    from .models import ItemRequest
+    from .models import ItemRequest, OrderLine
     req = {}
     for r in ItemRequest.query.filter(ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open"):
-        q = req.setdefault(str(r.medicine_no), {"br": set(), "qty": 0})
+        q = req.setdefault(str(r.medicine_no), {"br": set(), "ask": 0, "cust": 0, "urgent": False})
         q["br"].add(r.branch or "H2O")
-        q["qty"] += r.qty or 1
-    groups = [dict(g, rows=[dict(x, req=sorted(req.get(x["no"], {}).get("br", ()))) for x in g["rows"]]) for g in short]
+        if (r.customer or "").strip():
+            q["cust"] += r.qty or 1
+        else:
+            q["ask"] = max(q["ask"], r.qty or 1)
+        q["urgent"] = q["urgent"] or bool(r.urgent)
+    booked = {}
+    for l in OrderLine.query.filter((OrderLine.status == "draft") | (
+            (OrderLine.status == "sent") & (OrderLine.sent_at >= datetime.utcnow() - timedelta(days=14)))):
+        booked.setdefault(l.medicine_no, []).append(l)
+
+    def dress(x, need):
+        q = req.get(x["no"], {})
+        need = max(need, q.get("ask", 0)) + q.get("cust", 0)
+        bk = booked.get(x["no"], [])
+        return dict(x, need=need - sum(l.qty or 0 for l in bk), req=sorted(q.get("br", ())),
+                    urgent=q.get("urgent", False), booked=["%s %d" % (l.wh, l.qty) for l in bk])
+    groups = [dict(g, rows=[dress(x, x["need"]) for x in g["rows"]]) for g in short]
     have = {x["no"] for g in groups for x in g["rows"]}
     missing = [no for no in req if no not in have]
     if missing:
@@ -897,6 +978,12 @@ def _with_requests(short):
                 g = byag[ag] = {"agent": ag, "name": agents.get(ag) or "بدون مورد", "rows": []}
                 groups.append(g)
             st = galaxy.item_stock(no)
-            g["rows"].append({"no": no, "name": (d.get("TRADE_NAME") or no).strip(), "h2o": st["h2o"], "ph": st["ph"],
-                              "h2o_30": 0, "ph_30": 0, "need": req[no]["qty"], "req": sorted(req[no]["br"])})
+            g["rows"].append(dress({"no": no, "name": (d.get("TRADE_NAME") or no).strip(), "h2o": st["h2o"],
+                                    "ph": st["ph"], "h2o_30": 0, "ph_30": 0}, 0))
+    for g in groups:
+        g["rows"] = [x for x in g["rows"] if x["need"] >= 1]
+        g["rows"].sort(key=lambda x: (not x["urgent"], x["name"].lower()))
+        g["urgent"] = any(x["urgent"] for x in g["rows"])
+    groups = [g for g in groups if g["rows"]]
+    groups.sort(key=lambda g: not g["urgent"])
     return groups

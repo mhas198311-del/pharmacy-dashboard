@@ -78,7 +78,7 @@ def _stamp():
 def offers_and_suggestions(shortage_groups):
     """For each shortage item: offers from linked warehouse rows (cheapest first)
     and, per warehouse without a link, the best name suggestion to confirm."""
-    st = _stamp()
+    st = _stamp() + (frozenset(it["no"] for g in shortage_groups for it in g["rows"]),)
     if _CACHE.get("stamp") == st:
         return _CACHE["val"]
     rows = PriceRow.query.filter(PriceRow.cash.is_(False)).all()
@@ -122,3 +122,40 @@ def offers_and_suggestions(shortage_groups):
     sugg.sort(key=lambda s: (s["item"].lower(), -s["score"]))
     _CACHE.update(stamp=st, val=(offers, sugg))
     return offers, sugg
+
+
+def reasons(nos, offers, need_match):
+    """Why a shortage item has no warehouse offer, one short line each."""
+    want = [n for n in nos if not offers.get(n)]
+    if not want:
+        return {}
+    links = {}
+    for m in MatchLink.query.filter(MatchLink.status == "linked", MatchLink.medicine_no.in_(want)):
+        links.setdefault(m.medicine_no, []).append(m)
+    out = {}
+    for no in want:
+        why = None
+        for m in links.get(no, []):
+            r = PriceRow.query.filter_by(wh=m.supplier, name=m.raw_name).first() or \
+                (PriceRow.query.filter_by(wh=m.supplier, code=m.code).first() if m.code else None)
+            if r is None:
+                continue
+            if r.cash:
+                why = "عند %s بس كاش" % r.wh
+            elif r.exp:
+                why = "عند %s بس انتهاؤه قريب (%s)" % (r.wh, r.exp)
+            if why:
+                break
+        out[no] = why or ("في اسم مقترح بحاجة تأكيد" if no in need_match else "مش موجود بأي قائمة")
+    return out
+
+
+def search_rows(q, limit=25):
+    """Warehouse list rows whose name contains every word of q."""
+    words = [w for w in str(q).replace("%", " ").split() if len(w) > 1]
+    if not words:
+        return []
+    qry = PriceRow.query
+    for w in words[:4]:
+        qry = qry.filter(PriceRow.name.ilike("%" + w + "%"))
+    return qry.order_by(PriceRow.unit).limit(limit).all()

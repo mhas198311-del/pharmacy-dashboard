@@ -28,30 +28,77 @@
     </header>
     <style>.po-tab{padding:9px 2px;font-size:15px;border-bottom:3px solid transparent;color:#4A5D6E;text-decoration:none}.po-tab.on{border-bottom-color:#1572A8;color:#0B3C5D;font-weight:700}
     .po-in{height:26px;border:1px solid #D5E2EC;border-radius:6px;font:inherit;font-size:12px;padding:0 4px}.po-b{height:26px;padding:0 10px;border:0;border-radius:6px;background:#1572A8;color:#fff;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+    .pi td{padding:8px 10px;border-top:1px solid #EEF3F7;text-align:center}.pi td.nm{text-align:right;font-weight:600;cursor:pointer}
+    .pi.urg td{background:#FFF6F6}.bdg{font-size:11px;border-radius:8px;padding:1px 6px;font-weight:600;white-space:nowrap}
+    .pio td.box{padding:6px 12px 12px;background:#FAFCFE;border-top:0}.opt{width:100%;border-collapse:collapse;font-size:12.5px}
+    .opt td,.opt th{padding:4px 6px;border-bottom:1px solid #EEF3F7;text-align:center}.opt th{color:#6B7C8C;font-weight:600;font-size:11.5px}
+    .opt tr.best td{background:#EAF6EE}
     .po-b.no{background:#fff;color:#A61B1B;border:1px solid #E8C4C4}.po th{padding:8px 10px;font-size:12px;font-weight:600;color:#4A5D6E;background:#F8FBFD;position:sticky;top:0}.po td{padding:7px 10px;border-top:1px solid #EEF3F7;font-size:13.5px;text-align:center}</style>
     <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC; align-items: center">
       {% for k,t,n in [('short','النواقص',short_count),('orders','الطلبيات',drafts_count),('transfer','التبادل بين الفرعين',transfer_count),('new','أصناف جديدة',new_items|length)] %}<a href="?tab={{k}}" class="po-tab{{' on' if po_tab==k}}">{{t}} <span style="color:#6B7C8C;font-weight:400">({{n}})</span></a>{% endfor %}
     </div>
     <div style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; flex-grow: 1; min-height: 0">
 {% if po_tab == 'short' %}
+      {% if bundle %}
+      <form method="post" action="{{ url_for('main.order_add_many') }}" style="margin:10px;border:2px solid #C62828;border-radius:12px;padding:10px 14px;background:#FFF8F8">
+        <b style="color:#0B3C5D">عند {{ bundle.wh }} كمان {{ bundle['items']|length }} أصناف من نواقصك</b> <span style="font-size:12px;color:#6B7C8C">المعلّم = {{ bundle.wh }} الأفضل أو قريب منه (٥٪)</span>
+        <div style="max-height:200px;overflow-y:auto;margin:6px 0">
+        {% for b in bundle['items'] %}<label style="display:flex;gap:8px;font-size:13px;padding:2px 0"><input type="checkbox" name="pick" value="{{ b.row.id }}|{{ b.x.no }}|{{ b.x.need }}|{{ b.x.name }}" {{ 'checked' if b.on }}><span dir="ltr">{{ b.x.name }}</span> × {{ b.x.need }} · {{ '%.3f'|format(b.row.unit or 0) }}{% if not b.on %} <span style="color:#A15C00">(الأفضل {{ b.best.wh }} {{ '%.3f'|format(b.best.unit or 0) }})</span>{% endif %}</label>
+        {% else %}<span style="color:#6B7C8C;font-size:13px">ما في غيره.</span>{% endfor %}</div>
+        {% if bundle['items'] %}<button class="po-b">ضيف المعلّم لطلبية {{ bundle.wh }}</button>{% endif %} <a href="?tab=short" style="font-size:13px;color:#6B7C8C;margin-inline-start:8px">سكّر</a>
+      </form>
+      {% endif %}
       <table style="width: 100%; border-collapse: collapse; font-size: 14px">
-        <thead><tr style="background: #FFFFFF"><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; text-align: right; width: 30%">الصنف</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">H2O متوفر</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">مبيع ٣٠ يوم</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">Pharmacity متوفر</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">مبيع ٣٠ يوم</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">المطلوب</th><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; text-align: right; width: 20%">أفضل مستودع (سعر العلبة الصافي)</th></tr></thead>
+        <thead><tr style="background: #FFFFFF"><th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: right; width: 30%">الصنف</th>{% for h in ['H2O متوفر','مبيع ٣٠ يوم','Pharmacity متوفر','مبيع ٣٠ يوم','المطلوب','أفضل خيار (سعر العلبة الصافي)'] %}<th style="position: sticky; top: 0; background: #FFFFFF; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center">{{ h }}</th>{% endfor %}</tr></thead>
         {% for g in short %}
         <tbody class="pg">
-        <tr class="pgh" onclick="poToggle(this.parentNode)" style="cursor:pointer"><td colspan="7" style="padding: 10px; background: #E3F1FA; font-weight: 700; color: #0B3C5D; font-size: 14px"><span class="pga" style="display:inline-block;width:16px">◂</span> {{ g.name }} <span style="font-weight: 400; font-size: 13px; color: #4A5D6E">· {{ g.rows|length }} أصناف{% if g.target %} · لحد {{ g.target }}{% endif %}</span>{% set nreq = g.rows|selectattr('req')|list|length %}{% if nreq %} <span style="font-size:11.5px;background:#FFF1DC;color:#A15C00;border-radius:8px;padding:1px 7px;font-weight:600">{{ nreq }} طلب موظفين</span>{% endif %}</td></tr>
-        {% for r in g.rows %}
-        <tr class="pi" style="display:none"><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-weight: 600" dir="ltr">{{ r.name }}{% for br in r.req %} <span dir="rtl" style="font-size:11px;background:#FFF1DC;color:#A15C00;border-radius:8px;padding:1px 6px;font-weight:600">طلب {{ br }}</span>{% endfor %}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.h2o_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">{{ r.ph_30|round|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 700; color: #0B3C5D">{{ r.need }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; font-size: 13px; color: #1572A8">{% set o = offers.get(r.no) %}{% if o %}<span title="{% for x in o[:4] %}{{ x.wh }}: {{ x.price }}{% if x.bonus %} بونص {{ x.bonus }}{% endif %}{% if x.disc %} خصم {{ x.disc }}%{% endif %} · {{ x.exp or '' }}&#10;{% endfor %}"><b>{{ o[0].wh }}</b> {{ '%.3f'|format(o[0].unit) }}{% if o[0].bonus %} · {{ o[0].bonus }}{% elif o[0].disc %} · {{ o[0].disc }}%{% endif %}{% if o|length > 1 %} <span style="color:#6B7C8C">(+{{ o|length - 1 }})</span>{% endif %}</span><form method="post" action="{{ url_for('main.order_add') }}" style="display:inline-flex;gap:3px;margin-inline-start:6px"><input type="hidden" name="no" value="{{ r.no }}"><input name="qty" value="{{ r.need }}" class="po-in" style="width:40px;text-align:center"><select name="row" class="po-in" style="max-width:90px">{% for x in o[:6] %}<option value="{{ x.id }}">{{ x.wh }}</option>{% endfor %}</select><button class="po-b">اطلب</button></form>{% if r.no in ordered %} <span style="color:#1F6B3A" title="بالطلبية">✓</span>{% endif %}{% elif r.no in need_match %}<a href="/s/PCMatching" style="color:#B26A00">بحاجة ربط</a>{% else %}<span style="color:#9AB0C2">مش بأي قائمة</span>{% endif %}</td></tr>
+        <tr class="pgh"><td colspan="7" style="padding: 10px; background: {{ '#FDECEC' if g.urgent else '#E3F1FA' }}; font-weight: 700; color: #0B3C5D; font-size: 14px"><span onclick="poToggle(this.closest('tbody'))" style="cursor:pointer"><span class="pga" style="display:inline-block;width:16px">◂</span> {{ g.name }} <span style="font-weight: 400; font-size: 13px; color: #4A5D6E">· {{ g.rows|length }} أصناف{% if g.target %} · لحد {{ g.target }}{% endif %}</span></span>{% if g.urgent %} <span class="bdg" style="background:#C62828;color:#fff">مستعجل</span>{% endif %}{% set nreq = g.rows|selectattr('req')|list|length %}{% if nreq %} <span class="bdg" style="background:#FFF1DC;color:#A15C00">{{ nreq }} طلب موظفين</span>{% endif %}
+          {% set picks = [] %}{% for x in g.rows %}{% set o = offers.get(x.no) %}{% if o %}{% set _ = picks.append(o[0].id ~ '|' ~ x.no ~ '|' ~ x.need ~ '|' ~ x.name) %}{% endif %}{% endfor %}
+          {% if picks %}<form method="post" action="{{ url_for('main.order_add_many') }}" style="display:inline;float:left" onsubmit="return confirm('بيطلب {{ picks|length }} صنف كل واحد من أفضل مستودع إله. أكيد؟')">{% for v in picks %}<input type="hidden" name="pick" value="{{ v }}">{% endfor %}<button class="po-b" style="background:#0B3C5D">اعتمد المقترح للكل ({{ picks|length }})</button></form>{% endif %}</td></tr>
+        {% for r in g.rows %}{% set o = offers.get(r.no) %}
+        <tr class="pi{{ ' urg' if r.urgent }}" style="display:none"><td class="nm" onclick="poOpt(this)"><span dir="ltr">{{ r.name }}</span>{% if r.urgent %} <span class="bdg" style="background:#C62828;color:#fff">مستعجل</span>{% endif %}{% for br in r.req %} <span class="bdg" style="background:#FFF1DC;color:#A15C00">طلب {{ br }}</span>{% endfor %}</td>
+          <td>{{ r.h2o|round|int }}</td><td style="color:#6B7C8C">{{ r.h2o_30|round|int }}</td><td>{{ r.ph|round|int }}</td><td style="color:#6B7C8C">{{ r.ph_30|round|int }}</td><td style="font-weight:700;color:#0B3C5D">{{ r.need }}</td>
+          <td style="font-size:13px;color:#1572A8;cursor:pointer" onclick="poOpt(this)">{% if o %}★ <b>{{ o[0].wh }}</b> {{ '%.3f'|format(o[0].unit or 0) }}{% if o[0].bonus %} · {{ o[0].bonus }}{% elif o[0].disc %} · {{ o[0].disc }}%{% endif %}{% if o|length > 1 %} <span style="color:#6B7C8C">(+{{ o|length - 1 }})</span>{% endif %}{% else %}<span style="color:#9A6B00">{{ why.get(r.no, '') }}</span>{% endif %}
+            {% if r.booked %}<div style="color:#1F6B3A;font-size:12px">محجوز: {{ r.booked|join('، ') }}</div>{% endif %}</td></tr>
+        <tr class="pio" style="display:none"><td colspan="7" class="box">
+          <table class="opt"><thead><tr><th style="text-align:right">المستودع</th><th style="text-align:right">الاسم عندهم</th><th>الانتهاء</th><th>السعر</th><th>صافي العلبة</th><th>البونص / الخصم</th><th></th></tr></thead><tbody>
+          {% for x in o or [] %}<tr class="{{ 'best' if loop.first }}"><td style="text-align:right;font-weight:700">{{ '★ ' if loop.first }}{{ x.wh }}</td><td style="text-align:right" dir="ltr">{{ x.name }}</td><td>{{ x.exp or '' }}</td><td>{{ x.price or '' }}</td><td>{{ '%.3f'|format(x.unit or 0) }}</td><td>{{ x.bonus or '' }}{% if x.disc %} {{ x.disc }}%{% endif %}</td>
+            <td><form method="post" action="{{ url_for('main.order_add') }}" style="display:inline-flex;gap:3px"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="row" value="{{ x.id }}">{% if r.urgent %}<input type="hidden" name="urgent" value="1">{% endif %}<input name="qty" value="{{ r.need }}" class="po-in" style="width:40px;text-align:center" title="العدد"><input name="bonus" value="{{ x.bonus or '' }}" class="po-in" style="width:84px" placeholder="بونص" title="البونص"><button class="po-b">اطلب</button></form></td></tr>{% endfor %}
+          <tr><td style="text-align:right;font-weight:700;color:#0B3C5D">الوكيل</td><td style="text-align:right">{{ g.name }}</td><td colspan="4" style="color:#6B7C8C;font-size:12px">آخر بونص من الوكيل بيطلع لما نقرأ أصناف فواتير الشراء</td>
+            <td><form method="post" action="{{ url_for('main.order_add') }}" style="display:inline-flex;gap:3px"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ g.name }}"><input name="qty" value="{{ r.need }}" class="po-in" style="width:40px;text-align:center"><input name="bonus" class="po-in" style="width:84px" placeholder="بونص"><button class="po-b">اطلب</button></form></td></tr>
+          </tbody></table>
+          {% if not o %}<div style="margin-top:8px;font-size:12.5px"><b style="color:#0B3C5D">دوّر عليه بالقوائم:</b> <input class="po-in whq" value="{{ r.name.split(' ')[0] }}" dir="ltr" style="width:180px"> <button type="button" class="po-b" onclick="whSearch(this, '{{ r.no }}')">دوّر</button><div class="whres"></div></div>{% endif %}
+        </td></tr>
         {% endfor %}
         </tbody>
         {% else %}
-        <tbody><tr><td colspan="7" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في نواقص حالياً</td></tr></tbody>
+        <tbody><tr><td colspan="7" style="padding: 8px 10px; text-align: center; color: #6B7C8C">ما في نواقص حالياً</td></tr></tbody>
         {% endfor %}
       </table>
       <script>
       function poToggle(g, open) {
         if (open === undefined) open = g.querySelector('.pi').style.display === 'none';
         g.querySelectorAll('.pi').forEach(function (r) { r.style.display = open ? '' : 'none'; });
+        if (!open) g.querySelectorAll('.pio').forEach(function (r) { r.style.display = 'none'; });
         g.querySelector('.pga').textContent = open ? '▾' : '◂';
+      }
+      function poOpt(td) { var o = td.closest('tr').nextElementSibling; o.style.display = o.style.display === 'none' ? '' : 'none'; }
+      function whSearch(btn, no) {
+        var box = btn.parentNode, q = box.querySelector('.whq').value, out = box.querySelector('.whres');
+        out.textContent = '...';
+        fetch('/api/wh-search?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
+          out.innerHTML = d.rows.length ? '' : '<span style="color:#6B7C8C">ما لقيت</span>';
+          d.rows.forEach(function (x) {
+            var f = document.createElement('form'); f.method = 'post'; f.action = '/match/decide';
+            f.style.cssText = 'display:flex;gap:8px;align-items:center;padding:2px 0';
+            f.innerHTML = '<input type="hidden" name="row"><input type="hidden" name="no"><input type="hidden" name="ok" value="1"><input type="hidden" name="back" value="orders"><b></b><span dir="ltr"></span><span style="color:#6B7C8C"></span><button class="po-b">اربط</button>';
+            f.row.value = x.id; f.no.value = no;
+            f.querySelector('b').textContent = x.wh;
+            f.querySelector('span').textContent = x.name;
+            f.querySelectorAll('span')[1].textContent = (x.exp || '') + ' · ' + (x.unit ? x.unit.toFixed(3) : '') + (x.cash ? ' · كاش' : '');
+            out.appendChild(f);
+          });
+        });
       }
       document.getElementById('poq').addEventListener('input', function () {
         var q = this.value.trim().toLowerCase();
@@ -61,6 +108,7 @@
             var hit = !q || head.indexOf(q) !== -1 || r.textContent.toLowerCase().indexOf(q) !== -1;
             r.style.display = q && hit ? '' : 'none'; any = any || hit;
           });
+          g.querySelectorAll('.pio').forEach(function (r) { r.style.display = 'none'; });
           g.style.display = any ? '' : 'none';
           g.querySelector('.pga').textContent = q && any ? '▾' : '◂';
         });
