@@ -10,11 +10,14 @@ from .models import GalaxyRow, InsPayment, InsAlloc, InsFormState
 SERVICE = 0.06
 PART_COL = "REMAIN_VALUE"              # patient participation (matches the old Excel files, checked 09-12)
 LATE_DAYS = 60
+START = "2026-01-01"                   # claims before this are left out (mohamad 09-12)
 
 
 def is_claim(d):
     """A real claim: has a form or card number and the company pays part of it.
     Galaxy also tags plain cash sales with a company (no form, nothing covered)."""
+    if str(d.get("SALES_DATE") or "")[:10] < START:
+        return False
     return bool(str(d.get("MEDICINE_FORM_NO") or "").strip() or str(d.get("CARD_NO") or "").strip()) \
         and _num(d.get("TOTAL_DISCOUNT")) > 0
 
