@@ -200,7 +200,9 @@ def ingest(table):
 def ingest_finish(table):
     """End of one table's run: drop rows that no longer exist in the pharmacy
     program (e.g. a sold-out batch) and write ONE log line with rows + duration.
-    Safety: if this run saw under half of what we hold, keep the old rows."""
+    Safety: if this run saw under half of the previous run, keep the old rows.
+    (Compared with the previous run, not with what we hold: some Galaxy tables
+    get rebuilt, so their row ids change every run and old copies must go.)"""
     if not INGEST_TOKEN or request.headers.get("X-Sync-Token") != INGEST_TOKEN:
         abort(401)
     from datetime import datetime
@@ -208,10 +210,11 @@ def ingest_finish(table):
     seen = int(p.get("rows") or 0)
     note = str(p.get("note") or "")[:200]
     q = GalaxyRow.query.filter(GalaxyRow.source_table == table)
-    held = q.count()
+    prev = SyncLog.query.filter_by(source_table=table).order_by(SyncLog.at.desc()).first()
+    base = prev.rows if prev and prev.rows else q.count()
     pruned = 0
     since = p.get("since")
-    if since and seen and seen * 2 >= held:
+    if since and seen and seen * 2 >= base:
         cut = datetime.fromisoformat(since)
         pruned = q.filter(GalaxyRow.synced_at < cut).delete(synchronize_session=False)
     elif since and seen:
