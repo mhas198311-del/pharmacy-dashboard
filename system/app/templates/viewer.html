@@ -17,12 +17,20 @@
   .stage{display:flex;justify-content:center;padding:18px 10px 40px}
   .scaler{transform-origin:top center}
   .board{box-shadow:0 8px 30px rgba(11,60,93,.15);border-radius:4px;overflow:hidden}
+  html.dark .board{filter:invert(1) hue-rotate(180deg)}
+  html.dark .board img,html.dark .board nav,html.dark .board .m-head{filter:invert(1) hue-rotate(180deg)}
+  html.dark .board nav img,html.dark .board .m-head img{filter:none}
+  html.dark body{background:#11161B}
+  .dm{background:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;color:#fff;padding:5px 9px;cursor:pointer;font-size:14px}
 </style>
+<script>if (localStorage.getItem('h2o-dark') === '1') document.documentElement.classList.add('dark');
+function h2oDark() { var on = document.documentElement.classList.toggle('dark'); localStorage.setItem('h2o-dark', on ? '1' : '0'); }</script>
 </head>
 <body>
   <div class="bar">
     <a href="{{ url_for('main.launcher') }}">‹ القائمة</a>
     <span class="title">{{ meta.title }}</span>
+    <button type="button" class="dm" onclick="h2oDark()" title="الوضع الليلي">☾</button>
     <a href="{{ url_for('main.logout') }}">خروج</a>
   </div>
   {% with msgs = get_flashed_messages() %}{% if msgs %}<div style="background:#FFF8E1;color:#7A4B00;text-align:center;padding:8px;font-size:14px">{{ msgs|join(' · ') }}</div>{% endif %}{% endwith %}

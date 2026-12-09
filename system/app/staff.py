@@ -83,6 +83,31 @@ def _note(target_kind, target, text):
                              text=text[:500], by_id=current_user.id))
 
 
+def slot_times():
+    """Default start/end per shift slot (settings), e.g. {"H2O A": ("08:00", "14:00")}."""
+    from .models import Setting
+    out = {}
+    for st in Setting.query.filter(Setting.key.like("slot_time:%")):
+        a, _, b = (st.value or "").partition("-")
+        out[st.key[10:]] = (a.strip(), b.strip())
+    return out
+
+
+@sbp.route("/staff/slot-times", methods=["POST"])
+@login_required
+def slot_times_save():
+    _admin()
+    import re
+    from .models import Setting
+    for i, slot in enumerate(SLOTS):
+        a, b = request.form.get("s%d" % i, ""), request.form.get("e%d" % i, "")
+        if re.fullmatch(r"\d{2}:\d{2}", a) and re.fullmatch(r"\d{2}:\d{2}", b):
+            db.session.merge(Setting(key="slot_time:" + slot, value=a + "-" + b))
+    db.session.commit()
+    flash("انحفظت أوقات الشفتات ✓")
+    return _back("PCSettings", sec="hol")
+
+
 def holidays():
     return {h.day for h in Holiday.query.all()}
 
@@ -177,6 +202,12 @@ def screen_ctx(name):
         ctx["hols"] = Holiday.query.order_by(Holiday.day).all()
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
+        ctx["slot_times"] = slot_times()
+        if request.args.get("sec") == "chat":
+            from .models import Topic
+            from . import community
+            community.ensure_topics()
+            ctx["topics_all"] = Topic.query.order_by(Topic.id).all()
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
         if request.args.get("sec") == "wh":
             from . import filing, galaxy
@@ -191,6 +222,11 @@ def screen_ctx(name):
                 out.append((no, "الافتراضي (كل الموردين)" if no == "*" else (names.get(no) or no),
                             rows.get(no), galaxy._term(tm, no), "%d/%d" % (tg.day, tg.month)))
             ctx["sup_terms"] = out
+        if request.args.get("sec") == "ins":
+            from . import insurance
+            ctx["ins_fee"] = round(insurance.service() * 100, 2)
+            ctx["ins_comps"] = [(c, n, insurance.match_method(c)) for c, n in
+                                sorted(insurance.companies().items(), key=lambda x: x[1])]
         if request.args.get("sec") == "fil":
             from . import filing
             from .models import SupplierPage
@@ -399,8 +435,9 @@ def shift_save():
                 s.user_id = uid
                 if s.replaces == uid:
                     s.replaces = None
-                s.start = f.get("start") or s.start or "08:00"
-                s.end = f.get("end") or s.end or "14:00"
+                dst, den = slot_times().get(s.slot, ("08:00", "14:00"))
+                s.start = f.get("start") or s.start or dst
+                s.end = f.get("end") or s.end or den
         db.session.commit()
     except (ValueError, KeyError):
         db.session.rollback()

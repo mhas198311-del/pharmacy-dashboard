@@ -275,6 +275,8 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
         if "unread" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
+        if "members" not in {c["name"] for c in inspect(db.engine).get_columns("topics")}:
+            con.execute(text("ALTER TABLE topics ADD COLUMN members VARCHAR(500)"))
         sr = {c["name"] for c in inspect(db.engine).get_columns("staff_requests")}
         if "deadline" not in sr:
             con.execute(text("ALTER TABLE staff_requests ADD COLUMN deadline TIMESTAMP"))
@@ -411,6 +413,7 @@ class Topic(db.Model):
     __tablename__ = "topics"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(60), nullable=False)
+    members = db.Column(db.String(500))                    # user ids "3,7"; empty = everyone
 
 
 class ChatSession(db.Model):

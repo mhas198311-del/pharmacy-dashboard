@@ -994,6 +994,28 @@ def supplier_opening(agent_no):
     return redirect(url_for("main.screen", name="PCSuppliers", agent=agent_no))
 
 
+@bp.route("/settings/ins", methods=["POST"])
+@login_required
+def settings_ins():
+    """Insurance settings: service fee % and the matching method per company."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import Setting
+    f = request.form
+    if "service" in f:
+        try:
+            v = float(f["service"])
+            if not 0 <= v < 50:
+                raise ValueError
+            db.session.merge(Setting(key="ins_service", value=str(v)))
+        except ValueError:
+            flash("النسبة لازم تكون رقم بين 0 و 50")
+    if f.get("comp") and f.get("match") in ("form", "member"):
+        db.session.merge(Setting(key="ins_match:%s" % f["comp"][:40], value=f["match"]))
+    db.session.commit()
+    return redirect(url_for("main.screen", name="PCSettings", sec="ins"))
+
+
 @bp.route("/supplier/terms", methods=["POST"])
 @login_required
 def supplier_terms():

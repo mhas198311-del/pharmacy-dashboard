@@ -62,7 +62,7 @@ def sent_orders(today=None):
             if l.price and pr and pr > l.price * 1.001:
                 rem.append(("price", "السعر %.3f أعلى من القائمة %.3f" % (pr, l.price)))
             exp = str(got.get("EXPIRE_DATE") or "")[:10]
-            if exp and exp < (today + timedelta(days=365)).isoformat():
+            if exp and exp > "2000" and exp < (today + timedelta(days=365)).isoformat():   # 1999-01-01 = no expiry kept
                 rem.append(("exp", "انتهاء قريب %s" % exp[:7]))
         rem = [{"key": "%d:%s" % (l.id, k), "text": t} for k, t in rem if ("%d:%s" % (l.id, k)) not in done]
         g["lines"].append({"line": l, "got": got, "remarks": rem})

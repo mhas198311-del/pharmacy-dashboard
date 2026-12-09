@@ -31,7 +31,7 @@
       </style>
       {% set sec = request.args.get('sec','emp') %}
       <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px">
-        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','العطل الرسمية','أيام العطل (كل ساعاتها إضافي)'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك')] %}
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المواضيع الرئيسية وأعضاء كل موضوع')] %}
         <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
         {% endfor %}
       </aside>
@@ -74,6 +74,11 @@
         </div>
         <span style="font-size: 12px; color: #6B7C8C">أي تعديل بينحفظ لحاله · رابط التسجيل بيفتح واتساب والرسالة جاهزة لرقم الموظف، وإنت بتكبس إرسال · الموقوف بيضل بالسجل وما بيطلع بالتقويم · ترتيب البديل: ١ أول واحد بيوصله الطلب</span>
       {% elif sec == 'hol' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">أوقات الشفتات</h2>
+        <form method="post" action="{{ url_for('staff.slot_times_save') }}" class="ps" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#F5F9FC;border-radius:10px;padding:8px;font-size:13px">
+          {% for sl in slots %}{% set tm = slot_times.get(sl, ('08:00','14:00')) %}<span dir="ltr"><b>{{ sl }}</b> <input type="time" name="s{{ loop.index0 }}" value="{{ tm[0] }}"> – <input type="time" name="e{{ loop.index0 }}" value="{{ tm[1] }}"></span>{% endfor %}
+          <button class="ps-btn">حفظ</button>
+        </form>
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">العطل الرسمية</h2>
         <form method="post" action="{{ url_for('staff.holiday_save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px">
           <input type="date" name="day" required><input name="name" placeholder="اسم العطلة" style="width:200px">
@@ -116,9 +121,34 @@
       {% elif sec == 'chq' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الشيكات</h2>
         <p style="margin:0;font-size:14px">رصيد البنك بينحط من <a href="{{ url_for('main.screen', name='PCCheques') }}" style="color:#1572A8;font-weight:700">شاشة الشيكات</a>. طباعة ورقة الشيك بتحتاج معايرة على ورقة حقيقية، بنعملها سوا لما تكون جاهز.</p>
+      {% elif sec == 'chat' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">النقاش: المواضيع وأعضاؤها</h2>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">علّم مين بيشوف كل موضوع. موضوع بدون ولا علامة بيشوفه الكل. الإدارة بتشوف كل المواضيع دايماً.</p>
+        <form method="post" action="{{ url_for('community.save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px"><input type="hidden" name="act" value="topic"><input type="hidden" name="back" value="settings"><input name="name" placeholder="+ موضوع رئيسي جديد" required style="width:240px"><button class="ps-btn">إضافة</button></form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:right">الموضوع</th><th style="text-align:right">الأعضاء</th><th></th></tr></thead>
+          <tbody>{% for t in topics_all %}{% set mem = (t.members or '').split(',') %}
+          <tr><td style="text-align:right;font-weight:700">{{ t.name }}</td>
+            <td style="text-align:right"><form id="tp{{ t.id }}" method="post" action="{{ url_for('community.save') }}" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin:0"><input type="hidden" name="act" value="members"><input type="hidden" name="topic" value="{{ t.id }}">
+              {% for u in emps if u.role == 'staff' %}<label style="font-size:13px;white-space:nowrap"><input type="checkbox" name="m" value="{{ u.id }}" {{ 'checked' if (u.id|string) in mem }}> {{ u.name }}</label>{% endfor %}</form></td>
+            <td><button form="tp{{ t.id }}" class="ps-btn">حفظ</button></td></tr>
+          {% endfor %}</tbody></table>
+        </div>
       {% elif sec == 'ins' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">التأمين</h2>
-        <p style="margin:0;font-size:14px">نسبة الخصم ٦٪ من إجمالي الوصفة. الشركات والجهات بتيجي من البرنامج تلقائياً وبتطلع بـ<a href="{{ url_for('main.screen', name='PCInsurance') }}" style="color:#1572A8;font-weight:700">شاشة التأمين</a>.</p>
+        <form method="post" action="{{ url_for('main.settings_ins') }}" style="display:flex;gap:8px;align-items:center;font-size:14px">
+          <b>بدل الخدمات</b> <input name="service" type="number" step="0.01" min="0" max="50" value="{{ ins_fee|round(2) }}" onchange="this.form.submit()" style="width:70px;text-align:center"> ٪ من إجمالي الوصفة قبل أي خصم
+        </form>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">الشركات بتيجي من البرنامج تلقائياً. <b>طريقة المطابقة</b> لما ترفع تفاصيل دفعة: <b>برقم النموذج</b> إذا أرقام الشركة نفس أرقام البرنامج، أو <b>برقم المشترك + التاريخ + المبلغ</b> إذا مختلفة (وإذا طلع أكثر من نموذج بتختار بكبسة).</p>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:right">الشركة</th><th>طريقة المطابقة</th></tr></thead>
+          <tbody>{% for c, n, mm in ins_comps %}
+          <tr><td style="text-align:right">{{ n or c }}</td><td><form method="post" action="{{ url_for('main.settings_ins') }}" style="margin:0"><input type="hidden" name="comp" value="{{ c }}"><select name="match" onchange="this.form.submit()"><option value="form" {{ 'selected' if mm == 'form' }}>برقم النموذج</option><option value="member" {{ 'selected' if mm == 'member' }}>برقم المشترك + التاريخ + المبلغ</option></select></form></td></tr>
+          {% else %}<tr><td colspan="2" style="color:#6B7C8C">لسا ما وصلت الشركات من البرنامج</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
       {% else %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الموردين</h2>
         <p style="margin:0;font-size:13px;color:#4A5D6E">السطر الأول هو الافتراضي لكل مورد. لأي مورد مختلف عدّل سطره، والخانة الفاضية بتاخذ الافتراضي. <b>عمر الذمة</b> بالأيام من تاريخ الفاتورة أو من تاريخ الكشف. <b>الكشف</b> من يوم X بالشهر لنفس اليوم بالشهر الجاي. <b>شهر الطلبيات</b> ببلش يوم X، ونواقص المورد بتغطي لحد بداية شهره الجاي + ٧ أيام.</p>

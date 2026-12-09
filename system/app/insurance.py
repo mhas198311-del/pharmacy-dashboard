@@ -5,7 +5,7 @@ against forms oldest first; a short-paid form gets objection or skip."""
 from datetime import date
 from . import db
 from .galaxy import _rows, _num
-from .models import GalaxyRow, InsPayment, InsAlloc, InsFormState
+from .models import GalaxyRow, InsPayment, InsAlloc, InsFormState, Setting
 
 SERVICE = 0.06
 PART_COL = "REMAIN_VALUE"              # patient participation (matches the old Excel files, checked 09-12)
@@ -33,9 +33,27 @@ def beneficiaries():
             for d in _rows("BENIFICIARY_COMP_DEFINITION")}
 
 
+def service():
+    """Service fee share (settings; default 6%)."""
+    st = db.session.get(Setting, "ins_service")
+    try:
+        return float(st.value) / 100 if st and st.value else SERVICE
+    except ValueError:
+        return SERVICE
+
+
+def match_method(comp):
+    """How the company's payment details are matched to our forms:
+    "form" = by form number (same numbers as the program), "member" = by
+    member card + visit date + amount (mohamad picks when several fit)."""
+    st = db.session.get(Setting, "ins_match:%s" % comp)
+    return st.value if st and st.value in ("form", "member") else "form"
+
+
 def forms(comp=None, benif=None):
     """All insurance forms (newest sync), with required / paid / remaining."""
     bens = beneficiaries()
+    fee = service()
     paid = dict(db.session.query(InsAlloc.form, db.func.sum(InsAlloc.amount)).group_by(InsAlloc.form).all())
     states = {s.form: s.state for s in InsFormState.query.all()}
     out = []
@@ -49,7 +67,7 @@ def forms(comp=None, benif=None):
             continue
         total = _num(d.get("TOTAL_INVOICE"))
         part = _num(d.get(PART_COL))
-        req = round(total * (1 - SERVICE) - part, 3)
+        req = round(total * (1 - fee) - part, 3)
         p = round(paid.get(key) or 0, 3)
         dt = str(d.get("SALES_DATE") or "")[:10]
         out.append({"key": key, "no": d.get("MEDICINE_FORM_NO") or "", "date": dt, "month": dt[:7],
