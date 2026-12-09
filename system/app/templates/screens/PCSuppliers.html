@@ -36,7 +36,7 @@
             <span style="font-size: 13px; color: #4A5D6E">المندوب: بينضاف من الموبايل · الكشف من {{ sup.terms.stmt_day }} لـ{{ sup.terms.stmt_day }} بالشهر</span>
           </div>
           <div style="display: flex; gap: 8px">
-            <button type="button" onclick="h2oPrint({table: this.closest('section').querySelector('table'), title: {{ ({'statement':'كشف حساب','expiring':'التوالف','stock':'بضاعة المورد بالمستودع'}.get(tab, 'كشف حساب') ~ ' - ' ~ sup.name)|tojson|forceescape }}, sub: 'المورد رقم {{ sup.no }}'})" style="height: 36px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 14px; font-weight: 600">تصدير PDF</button>
+            <button type="button" onclick="h2oPrint({table: this.closest('section').querySelector('table'), title: {{ ({'statement':'كشف حساب','expiring':'التوالف','stock':'بضاعة المورد بالمستودع','notes':'ملاحظات المندوب','returns':'المرتجع الأولي المعلّق','short':'النواقص'}.get(tab, 'كشف حساب') ~ ' - ' ~ sup.name)|tojson|forceescape }}, sub: 'المورد رقم {{ sup.no }}'})" style="height: 36px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 14px; font-weight: 600">تصدير PDF</button>
             <button type="button" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">طباعة شيك</button>
           </div>
         </div>
@@ -56,10 +56,10 @@
         </div>
         <div style="display: flex; gap: 20px; border-bottom: 1px solid #D5E2EC; font-size: 14px">
           <a href="?agent={{ sup.no }}&tab=statement" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'statement' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">كشف الحساب</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">ملاحظات المندوب</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">المرتجع الأولي</a>
+          <a href="?agent={{ sup.no }}&tab=notes" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'notes' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">ملاحظات المندوب</a>
+          <a href="?agent={{ sup.no }}&tab=returns" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'returns' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">المرتجع الأولي</a>
           <a href="?agent={{ sup.no }}&tab=expiring" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'expiring' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">التوالف</a>
-          <a href="#" style="padding: 7px 2px; color: #4A5D6E; text-decoration: none">النواقص</a>
+          <a href="?agent={{ sup.no }}&tab=short" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'short' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">النواقص</a>
           <a href="?agent={{ sup.no }}&tab=stock" style="{{ 'padding: 7px 2px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700; text-decoration: none' if tab == 'stock' else 'padding: 7px 2px; color: #4A5D6E; text-decoration: none' }}">بضاعته بالمستودع</a>
         </div>
         {% if tab == 'stock' %}
@@ -84,6 +84,46 @@
         </table>
         </div>
         <span style="font-size: 12px; color: #6B7C8C">المنتهي واللي بينتهي خلال ٦ شهور بالفرعين والمستودع</span>
+        {% elif tab == 'notes' %}
+        <form method="post" action="{{ url_for('main.supplier_note') }}" style="display: flex; gap: 8px; align-items: center">
+          <input type="hidden" name="a" value="{{ sup.no }}"><input type="hidden" name="back" value="PCSuppliers">
+          <select name="kind" style="height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; font: inherit; font-size: 13px"><option>ملاحظة</option><option>عرض</option><option>نقص</option><option>تأخير</option></select>
+          <input name="text" required placeholder="ملاحظة عن المورد أو المندوب" style="flex-grow: 1; height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px">
+          <button style="height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #fff; font: inherit; font-size: 13px; font-weight: 600">إضافة</button>
+        </form>
+        <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">التاريخ</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">النوع</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الملاحظة</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">مين كتبها</th></tr></thead>
+          <tbody>
+          {% for n in notes %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.at.strftime('%d/%m/%Y') if n.at else '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.kind or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right">{{ n.text }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #4A5D6E">{{ n.by or '' }}</td></tr>
+          {% else %}<tr><td colspan="4" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في ملاحظات لهالمورد</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">ملاحظات الموظفين والإدارة وملاحظات وصول الطلبيات · الأحدث أول</span>
+        {% elif tab == 'returns' %}
+        <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">التاريخ</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الرقم</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الفرع</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">أيام التعليق</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">القيمة</th></tr></thead>
+          <tbody>
+          {% for r in rets %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.date }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.number or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.branch }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center{{ '; color: #C62828; font-weight: 700' if r.late }}">{{ r.days if r.days is not none else '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ '{:,.2f}'.format(r.total) }}</td></tr>
+          {% else %}<tr><td colspan="5" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في مرتجع أولي معلّق</td></tr>{% endfor %}
+          {% if rets %}<tr><td colspan="4" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right; font-weight: 700">المجموع ({{ rets|length }})</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 700">{{ '{:,.2f}'.format(rets|sum(attribute='total')) }}</td></tr>{% endif %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">المرتجع اللي صارله أكثر من ٦٠ يوم بدون مرتجع رسمي بالأحمر · بيختفي لحاله لما ينزل الرسمي بالبرنامج</span>
+        {% elif tab == 'short' %}
+        <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الصنف</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">بيع H2O ٣٠ يوم</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">موجود H2O</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">بيع Pharmacity ٣٠ يوم</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">موجود Pharmacity</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">المطلوب</th></tr></thead>
+          <tbody>
+          {% for r in (short.rows if short else []) %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right" dir="ltr">{{ r.name }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o_30|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.h2o|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph_30|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ r.ph|int }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 700; color: #0B3C5D">{{ r.need }}</td></tr>
+          {% else %}<tr><td colspan="6" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في نواقص من هالمورد</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">{% if short %}بيغطي لحد {{ short.target }} · {% endif %}للطلب والمقارنة بين المستودعات افتح <a href="{{ url_for('main.screen', name='PCOrders') }}" style="color: #1572A8">النواقص والطلبيات</a></span>
         {% else %}
         <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
         <table style="width: 100%; border-collapse: collapse; font-size: 14px">

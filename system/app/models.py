@@ -103,6 +103,21 @@ class Cheque(db.Model):
     status = db.Column(db.String(12), default="صادر")
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+    ask_date = db.Column(db.Date)     # postponement asked, waiting for the company
+    old_due = db.Column(db.Date)      # original date once a postponement was approved
+
+
+class HomeTask(db.Model):
+    """A note from the admin phone to the PC home: edit / print a cheque,
+    review a supplier account."""
+    __tablename__ = "home_tasks"
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(30), nullable=False)
+    agent_no = db.Column(db.String(32))
+    text = db.Column(db.String(300))
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+    done = db.Column(db.Boolean, default=False)
 
 
 class SupplierPage(db.Model):
@@ -257,6 +272,10 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
         if "unread" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
+        ch = {c["name"] for c in inspect(db.engine).get_columns("cheques")}
+        for col in ("ask_date", "old_due"):
+            if col not in ch:
+                con.execute(text("ALTER TABLE cheques ADD COLUMN %s DATE" % col))
         if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:
             con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
 

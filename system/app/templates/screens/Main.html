@@ -15,7 +15,7 @@
     <a href="/s/PCSettings" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; color: #DCEBF5; font-size: 16px">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
   </nav>
-  <main style="flex-grow: 1; padding: 40px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 36px; background: #F5F9FC">
+  <main style="flex-grow: 1; padding: 40px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: {{ 18 if tasks else 36 }}px; background: #F5F9FC">
     <header style="display: flex; align-items: center; justify-content: space-between">
       <div style="display: flex; flex-direction: column; gap: 4px">
         <h1 style="margin: 0; font-size: 30px; font-weight: 700; color: #0B3C5D">{{ greet }}، {{ current_user.name }}</h1>
@@ -67,6 +67,17 @@
         <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">عروض قرب الانتهاء، البوستات</p>
       </a>
     </div>
+    {% if tasks %}
+    <section style="background: #FFFFFF; border: 1px solid #F0C2C2; border-radius: 14px; padding: 10px 16px; max-height: 128px; overflow-y: auto; flex-shrink: 0">
+      <b style="color: #C62828; font-size: 14px">بتستناك من الموبايل ({{ tasks|length }})</b>
+      {% for t in tasks %}<form method="post" action="{{ url_for('main.home_task') }}" style="display: flex; align-items: center; gap: 10px; font-size: 14px; border-top: 1px solid #EEF3F7; padding: 5px 0; margin: 0">
+        <input type="hidden" name="done" value="{{ t.id }}">
+        <b style="color: #0B3C5D; white-space: nowrap">{{ t.kind }}</b><span style="flex-grow: 1">{% if t.agent_no %}<a href="/s/PCSuppliers?agent={{ t.agent_no }}" style="color: #1572A8">{{ task_names.get(t.agent_no, t.agent_no) }}</a> · {% endif %}{{ t.text or '' }}</span>
+        <span style="color: #6B7C8C; font-size: 12px; white-space: nowrap">{{ (t.at.strftime('%d/%m') ~ ' · ') if t.at }}{{ t.by or '' }}</span>
+        <button style="height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: #1F8A4C; color: #fff; font: inherit; font-size: 13px; cursor: pointer">خلص ✓</button></form>{% endfor %}
+    </section>
+    {% else %}
     <p style="margin: 0; font-size: 14px; color: #5B6B7A">الرقم الأحمر = أشياء بتستناك: الموردين (شيكات مستحقة خلال أسبوع + طلبات أصناف مستعجلة)، الموظفين (طلبات وأوقات للاعتماد)، التأمين (مطالبات متأخرة أكثر من شهرين)، الدعاية (مرشحين للعرض). الكبسة على أي مربع بتفتح القسم، وأوله قائمة "بتستناك".</p>
+    {% endif %}
   </main>
 </div>

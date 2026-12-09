@@ -8,9 +8,24 @@
     <section class="m-card" style="{{ 'border-color:#C62828' if d.after < 0 }}">
       <div class="m-row"><b>{{ DAYS_AR[d.day.weekday()] }} {{ d.day.strftime('%d/%m') }}</b><span>{{ '%.2f'|format(d.total) }} · <span class="m-muted">بعدها {{ '%.2f'|format(d.after) }}</span></span></div>
       {% for c in by_day[d.day] %}
-      <div class="m-row" style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px"><span>{{ sup_names.get(c.agent_no, c.agent_no) }} <span class="m-muted">#{{ c.number }} · {{ c.status }}</span></span>
-        <span style="display:flex;gap:6px;align-items:center"><b>{{ '%.2f'|format(c.amount) }}</b>
-        <form method="post" action="{{ url_for('main.cheque_save') }}"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="status" value="مصروف"><input type="hidden" name="mobile" value="1"><button class="m-st approved" style="border:0;cursor:pointer">انصرف ✓</button></form></span></div>
+      <details style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px">
+        <summary class="m-row" style="list-style:none"><span>{{ sup_names.get(c.agent_no, c.agent_no) }} <span class="m-muted">#{{ c.number }} · {{ c.status }}</span>
+          {% if c.ask_date %}<span class="m-st pending">طلب تأجيل لـ {{ c.ask_date.strftime('%d/%m') }} · بانتظار الشركة</span>{% endif %}
+          {% if c.old_due %}<span class="m-st">مؤجل (كان {{ c.old_due.strftime('%d/%m') }})</span>{% endif %}</span>
+          <b>{{ '%.2f'|format(c.amount) }}</b></summary>
+        <div style="display:flex;flex-direction:column;gap:6px;padding:6px 0">
+          <form method="post" action="{{ url_for('main.cheque_save') }}" style="margin:0"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="status" value="مصروف"><input type="hidden" name="mobile" value="1"><button class="m-st approved" style="border:0;cursor:pointer;font:inherit;font-size:13px">سداد (انصرف) ✓</button></form>
+          {% if c.ask_date %}
+          <form method="post" action="{{ url_for('main.cheque_save') }}" style="margin:0;display:flex;gap:6px"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="mobile" value="1">
+            <button name="post" value="yes" class="m-st approved" style="border:0;cursor:pointer;font:inherit;font-size:13px">وافقوا</button><button name="post" value="no" class="m-st rejected" style="border:0;cursor:pointer;font:inherit;font-size:13px">رفضوا</button></form>
+          {% else %}
+          <form method="post" action="{{ url_for('main.cheque_save') }}" style="margin:0;display:flex;gap:6px;align-items:center"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="mobile" value="1"><input type="hidden" name="post" value="ask">
+            <span>بدنا نأجل لحد</span><input type="date" name="to" required class="m-in" style="height:32px;width:auto;font-size:13px"><button class="m-st pending" style="border:0;cursor:pointer;font:inherit;font-size:13px">طلب تأجيل (واتساب)</button></form>
+          {% endif %}
+          <form method="post" action="{{ url_for('main.home_task') }}" style="margin:0;display:flex;gap:6px"><input type="hidden" name="kind" value="تعديل شيك"><input type="hidden" name="a" value="{{ c.agent_no }}"><input type="hidden" name="back" value="AdminCheques"><input type="hidden" name="pre" value="شيك #{{ c.number }} ({{ '%.2f'|format(c.amount) }}): ">
+            <input name="text" class="m-in" style="height:32px;font-size:13px" placeholder="شو بدك تعدل على شيك #{{ c.number }}؟" required><button class="m-st" style="border:0;cursor:pointer;font:inherit;font-size:13px">طلب تعديل</button></form>
+        </div>
+      </details>
       {% endfor %}
     </section>
     {% else %}<div class="m-muted">ما في شيكات مفتوحة</div>{% endfor %}

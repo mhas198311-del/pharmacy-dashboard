@@ -15,6 +15,7 @@
         <a class="m-st" href="{{ url_for('main.screen', name='AdminDamaged', a=s.no) }}">توالف</a>
         <a class="m-st" href="{{ url_for('main.screen', name='AdminStatement', a=s.no) }}">كشف حساب</a>
         <a class="m-st" href="{{ url_for('main.screen', name='AdminReturns', a=s.no) }}">مرتجع أولي</a>
+        {% for k in ['طباعة شيك', 'مراجعة الحساب'] %}<form method="post" action="{{ url_for('main.home_task') }}" style="margin:0"><input type="hidden" name="kind" value="{{ k }}"><input type="hidden" name="a" value="{{ s.no }}"><button class="m-st pending" style="border:0;cursor:pointer;font:inherit;font-size:12px">{{ k }}</button></form>{% endfor %}
       </div>
       {% for r in short_by.get(s.no, []) %}
       <div class="m-row" style="border-top:1px solid #EEF3F7;padding-top:6px;margin-top:6px;font-size:13px"><span dir="ltr">{{ r.name }}</span>

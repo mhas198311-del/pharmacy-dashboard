@@ -511,6 +511,25 @@ def closed_returns(agent_no=None, since="", until=""):
     return out
 
 
+def pending_returns(agent_no, today=None):
+    """Preliminary returns still waiting for the official one; red after 60 days."""
+    today = today or date.today()
+    out = []
+    for d in _rows("RETURN_DEBIT_VOUCHER_TIT"):
+        if str(d.get("RETURN_FLAG")) != "0" or _no(d) != str(agent_no):
+            continue
+        dt = str(d.get("RETURN_DATE") or "")[:10]
+        try:
+            days = (today - date.fromisoformat(dt)).days
+        except ValueError:
+            days = None
+        out.append({"date": dt, "days": days, "late": days is not None and days > 60,
+                    "number": d.get("RETURN_VOU_NO"), "total": _num(d.get("TOTAL_VOUCHER")),
+                    "branch": "Pharmacity" if str(d.get("COST_CENTER")) == "1" else "H2O"})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    return out
+
+
 def expired_warehouse(agent_no=None, today=None):
     """Expired lots in the warehouse (place 2) grouped by the item's agent."""
     now = (today or date.today()).isoformat()

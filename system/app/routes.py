@@ -115,7 +115,7 @@ def screen(name):
     if name == "Main":
         from datetime import date, datetime, timedelta
         from . import galaxy
-        from .models import Cheque, StaffRequest, TimeEntry, ItemRequest, Offer
+        from .models import Cheque, StaffRequest, TimeEntry, ItemRequest, Offer, HomeTask
         now = datetime.utcnow() + timedelta(hours=3)
         today = now.date()
         months = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب",
@@ -129,11 +129,14 @@ def screen(name):
             "sup": Cheque.query.filter(Cheque.status.in_(("صادر", "مسلّم")),
                                        Cheque.due_date <= today + timedelta(days=7)).count()
                    + ItemRequest.query.filter_by(urgent=True, status="open").count()
-                   + _late_orders(),
+                   + _late_orders()
+                   + HomeTask.query.filter_by(done=False).count(),
             "ins": _ins_late(),
             "staff": StaffRequest.query.filter_by(status="pending").count()
                      + TimeEntry.query.filter_by(status="pending").count(),
             "mkt": sum(1 for c in cands if (c["no"], c["branch"], c["exp"]) not in done)}
+        ctx["tasks"] = HomeTask.query.filter_by(done=False).order_by(HomeTask.at).all()
+        ctx["task_names"] = dict(galaxy.agents_list()) if ctx["tasks"] else {}
     if name == "PCReports":
         from datetime import date
         from . import galaxy
@@ -305,6 +308,13 @@ def screen(name):
         ctx["tab"] = request.args.get("tab", "statement")
         if ctx["sup"] and ctx["tab"] in ("stock", "expiring"):
             ctx["wh"], ctx["exp"] = galaxy.supplier_stock(pick)
+        elif ctx["sup"] and ctx["tab"] == "notes":
+            from .models import SupplierNote
+            ctx["notes"] = SupplierNote.query.filter_by(agent_no=pick).order_by(SupplierNote.at.desc()).limit(200).all()
+        elif ctx["sup"] and ctx["tab"] == "returns":
+            ctx["rets"] = galaxy.pending_returns(pick)
+        elif ctx["sup"] and ctx["tab"] == "short":
+            ctx["short"] = next((g for g in galaxy.cached(galaxy.shortages) if g["agent"] == pick), None)
     return render_template("viewer.html", name=name, meta=m,
                            template="screens/%s.html" % name, **ctx)
 
@@ -479,6 +489,14 @@ def cheque_save():
                 c.amount = float(f["amount"].replace(",", ""))
             if f.get("status"):
                 c.status = f["status"]
+            if f.get("post") == "ask":          # ask the company; the cheque keeps its date
+                c.ask_date = date.fromisoformat(f.get("to", ""))
+                db.session.commit()
+                return redirect(_postpone_wa(c))
+            if f.get("post") == "yes" and c.ask_date:
+                c.old_due, c.due_date, c.ask_date = c.old_due or c.due_date, c.ask_date, None
+            if f.get("post") == "no":
+                c.ask_date = None
         else:
             num = f.get("number", "").strip()
             if not num or not f.get("agent_no"):
@@ -728,6 +746,8 @@ def supplier_note():
         db.session.commit()
         flash("انحفظت ✓")
     back = f.get("back", "AdminNotes")
+    if back == "PCSuppliers":
+        return redirect(url_for("main.screen", name=back, agent=f.get("a"), tab="notes"))
     return redirect(url_for("main.screen", name=back, a=f.get("a")) if back == "AdminNotes"
                     else url_for("main.screen", name=back))
 
@@ -1089,3 +1109,38 @@ def _late_orders():
         return orders.late_count()
     except Exception:   # never break the home screen over this count
         return 0
+
+
+def _postpone_wa(c):
+    """WhatsApp link with the ready postponement message to the supplier's rep."""
+    from urllib.parse import quote
+    from . import galaxy
+    from .models import Setting
+    name = dict(galaxy.agents_list()).get(c.agent_no, c.agent_no)
+    rep = db.session.get(Setting, "rep:" + name)
+    ph = (rep.value if rep else "").strip()
+    ph = ("962" + ph[1:]) if ph.startswith("0") else ph
+    msg = ("صيدلية H2O - طلب تأجيل شيك\nرقم الشيك: %s\nالمبلغ: %.2f\nالاستحقاق: %s\nبدنا نأجله لحد: %s"
+           % (c.number, c.amount, c.due_date.strftime("%d/%m/%Y"), c.ask_date.strftime("%d/%m/%Y")))
+    return "https://wa.me/%s?text=%s" % (ph, quote(msg))
+
+
+@bp.route("/home/task", methods=["POST"])
+@login_required
+def home_task():
+    """Admin phone -> PC home note (edit / print cheque, review account); or mark one done."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import HomeTask
+    f = request.form
+    if f.get("done"):
+        t = db.session.get(HomeTask, int(f["done"])) or abort(404)
+        t.done = True
+        db.session.commit()
+        return redirect(url_for("main.screen", name="Main"))
+    if f.get("kind") in ("تعديل شيك", "طباعة شيك", "مراجعة الحساب"):
+        db.session.add(HomeTask(kind=f["kind"], agent_no=f.get("a") or None, text=(f.get("pre", "") + (f.get("text") or ""))[:300],
+                                by=current_user.name))
+        db.session.commit()
+        flash("انبعتت للشاشة الرئيسية بالكمبيوتر ✓")
+    return redirect(url_for("main.screen", name=f.get("back") or "Admin"))
