@@ -485,6 +485,10 @@ def filing_save():
         elif act == "page":
             if f.get("page", "").strip():
                 db.session.merge(SupplierPage(agent_no=f["agent_no"], page=f["page"].strip()))
+        elif act == "auto":
+            n, left = filing.auto_number(int(f["files"]), int(f["per"]))
+            flash("انرقّم %d مورد%s" % (n, (" · %d ما إلهم مكان، زيد عدد الملفات أو الصفحات" % left) if left else ""))
+            return redirect(url_for("main.screen", name="PCSettings", sec="fil"))
         elif act == "pages":
             saved, missing = filing.set_pages(f.get("text", ""))
             flash("انحفظ %d%s" % (saved, (" · ما لقيت: " + "، ".join(missing[:5])) if missing else ""))

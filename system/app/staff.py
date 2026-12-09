@@ -121,6 +121,17 @@ def screen_ctx(name):
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
+        if request.args.get("sec") == "fil":
+            from . import filing
+            from .models import SupplierPage
+            from .galaxy import _rows, _no, _name
+            names = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+            ctx["fl_files"], ctx["fl_per"] = filing.layout()
+            byf = {}
+            for p in SupplierPage.query.all():
+                k = filing._page_key(p.page)
+                byf.setdefault(k[1] if k[0] == 0 else 0, []).append((k, names.get(p.agent_no, p.agent_no)))
+            ctx["fl_list"] = [(f, [n for _k, n in sorted(v)]) for f, v in sorted(byf.items())]
     elif name == "PCStaff":
         ctx["tab"] = request.args.get("tab", "shifts")
         try:

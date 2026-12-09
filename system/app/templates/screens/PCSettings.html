@@ -31,7 +31,7 @@
       </style>
       {% set sec = request.args.get('sec','emp') %}
       <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px">
-        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','العطل الرسمية','أيام العطل (كل ساعاتها إضافي)'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','المستودعات','أيام السداد، قالب الأعمدة'),('fil','الفهرسة','ملف Excel السنوي (ملف/صفحة)'),('chq','الشيكات','رصيد البنك، ورقة الشيك')] %}
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','العطل الرسمية','أيام العطل (كل ساعاتها إضافي)'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','المستودعات','أيام السداد، قالب الأعمدة'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك')] %}
         <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
         {% endfor %}
       </aside>
@@ -101,7 +101,18 @@
         <span style="font-size: 12px; color: #6B7C8C">الموظف بيشوف مهام شفته اليوم على تلفونه وبيعلّم عليها</span>
       {% elif sec == 'fil' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الفهرسة</h2>
-        <p style="margin:0;font-size:14px">ملف/صفحة كل مورد بتنلصق من Excel مباشرة من <a href="{{ url_for('main.screen', name='PCFiling') }}" style="color:#1572A8;font-weight:700">شاشة الفهرسة</a> (زر "أرقام الملفات").</p>
+        <p style="margin:0;font-size:14px;color:#4A5D6E">النظام بيرقّم الموردين اللي إلهم فواتير ذمم آخر سنة بالترتيب الأبجدي: الملف ١ صفحة ١، ٢، ... وبعدين الملف ٢. المورد الجديد بياخذ أول صفحة فاضية بالآخر، وما حدا بيتحرك من مكانه.</p>
+        <form method="post" action="{{ url_for('main.filing_save') }}" onsubmit="return confirm('رح ينعاد ترقيم كل الموردين من أول. متأكد؟')" style="display:flex;gap:10px;align-items:center;font-size:14px">
+          <input type="hidden" name="act" value="auto">
+          عدد الملفات <input name="files" type="number" min="1" required value="{{ fl_files or '' }}" style="width:80px;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 8px;font:inherit">
+          صفحات بكل ملف <input name="per" type="number" min="1" required value="{{ fl_per or '' }}" style="width:80px;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 8px;font:inherit">
+          <button style="height:34px;padding:0 16px;border:0;border-radius:8px;background:#1572A8;color:#fff;font:inherit;font-weight:700">رقّم أبجدياً</button>
+        </form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start">
+          {% for f, ns in fl_list %}<div style="width:230px;border:1px solid #D5E2EC;border-radius:10px;padding:8px 10px;font-size:12.5px"><b style="color:#0B3C5D">ملف {{ f }}</b> <span style="color:#6B7C8C">· {{ ns|length }}</span>
+            <ol style="margin:4px 0 0;padding-right:18px">{% for n in ns %}<li>{{ n }}</li>{% endfor %}</ol></div>
+          {% else %}<span style="color:#6B7C8C;font-size:13px">لسا ما في ترقيم.</span>{% endfor %}
+        </div>
       {% elif sec == 'chq' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الشيكات</h2>
         <p style="margin:0;font-size:14px">رصيد البنك بينحط من <a href="{{ url_for('main.screen', name='PCCheques') }}" style="color:#1572A8;font-weight:700">شاشة الشيكات</a>. طباعة ورقة الشيك بتحتاج معايرة على ورقة حقيقية، بنعملها سوا لما تكون جاهز.</p>
