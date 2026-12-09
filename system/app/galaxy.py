@@ -265,16 +265,17 @@ def _sales_stock():
 
 
 def _need(s, days):
-    """Boxes needed until the target date; at least one box if sold this year."""
+    """Boxes needed until the target date from the sales rate only. No minimum
+    box: an item with no real movement is not ordered (mohamad 09-12)."""
     if not s or s["q365"] <= 0:
         return 0.0
-    return max(1.0, max(s["q365"] / 12, s["q30"]) * days / 30)
+    return max(s["q365"] / 12, s["q30"]) * days / 30
 
 
 def shortages(today=None):
     """Items whose expected sales until the target date exceed what both
     branches hold on sale. Monthly rate = max(year / 12, last 30 days); any
-    item sold in a branch this year keeps at least one box there. Branch
+    item is ordered only from its sales rate (no minimum box). Branch
     surplus covers the other branch first (transfer), the rest is ordered.
     Returns [{"agent", "name", "items": [...]}] grouped by the item's agent."""
     today = today or date.today()
