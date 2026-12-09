@@ -1,16 +1,19 @@
 {% set active = 'Admin' %}{% include 'screens/_m_style.html' %}
 <style>
   .sp-root{direction:ltr}
-  .sp-hide{transition:max-height .2s;max-height:60px;overflow:hidden}
-  .sp-root.up .sp-hide{max-height:0}
+  .sp-root{overflow:hidden}
+  .sp-top{position:absolute;top:0;left:0;right:0;z-index:4;transition:transform .2s}
+  .sp-root.up .sp-top{transform:translateY(-38px)}
+  .sp-bot{position:absolute;left:0;right:0;bottom:0;z-index:4;transition:transform .2s}
+  .sp-root.up .sp-bot{transform:translateY(100%)}
   .sp-head{background:#0B3C5D;color:#fff;padding:10px 14px 0;flex-shrink:0}
   .sp-head h1{margin:0;font-size:19px;font-weight:700;text-align:right;direction:rtl;display:flex;justify-content:space-between;align-items:center}
   .sp-head h1 a{color:#fff;text-decoration:none;font-size:20px}
   .sp-tabs{display:flex;justify-content:center;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
   .sp-tabs a{padding:6px 0;color:#BFD6E6;text-decoration:none}.sp-tabs a.on{color:#fff;font-weight:700;border-bottom:3px solid #5DB3E6}
   .sp-tabs i{font-style:normal;font-size:11px;background:#1572A8;border-radius:9px;padding:0 5px;margin-inline-start:3px;color:#fff}
-  .sp-main{flex-grow:1;min-height:0;overflow-y:auto;direction:ltr}
-  .sp-cols{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.1fr;background:#fff;border-bottom:1px solid #D5E2EC;font-size:11px;color:#4A5D6E;text-align:center;padding:6px 10px}
+  .sp-main{flex-grow:1;min-height:0;overflow-y:auto;direction:ltr;padding-top:var(--th,110px);padding-bottom:var(--bh,70px);box-sizing:border-box}
+  .sp-cols{position:sticky;top:var(--st,110px);transition:top .2s;z-index:2;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.1fr;background:#fff;border-bottom:1px solid #D5E2EC;font-size:11px;color:#4A5D6E;text-align:center;padding:6px 10px}
   .sp-cols b{display:block;color:#0B3C5D}
   .sp-it{background:#fff;border-bottom:1px solid #E6EDF3;padding:9px 12px;display:flex;flex-direction:column;gap:5px}
   .sp-it.focus{outline:2px solid #C62828;outline-offset:-2px}
@@ -31,7 +34,8 @@
   .sp-list{padding:10px 12px;display:flex;flex-direction:column;gap:8px;direction:rtl}
 </style>
 <div class="m-root sp-root" id="sp-root" style="position:relative">
-  <div class="m-logo sp-hide"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <div class="sp-top" id="sp-top">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   {% if det %}
   <div class="sp-head">
     <h1><span>{{ det.name }}</span><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">→</a></h1>
@@ -40,6 +44,9 @@
       <a href="?a={{ a }}&tab={{ k }}" class="{{ 'on' if tab == k }}">{{ t }}{% if k != 'stmt' and counts[k] %}<i>{{ counts[k] }}</i>{% endif %}</a>{% endfor %}
     </div>
   </div>
+  {% endif %}
+  </div>
+  {% if det %}
   <main class="sp-main" id="sp-main">
     {% if tab == 'short' %}
     <div class="sp-cols"><span><b>H2O</b>موجود</span><span><b>H2O</b>مباع</span><span><b>Ph</b>موجود</span><span><b>Ph</b>مباع</span><span><b>المقترح</b>&nbsp;</span></div>
@@ -111,9 +118,9 @@
     {% endif %}
   </main>
   {% else %}
-  <main class="m-main"><div class="m-muted">اختار مورد من شاشة الموردين</div></main>
+  <main class="m-main" style="padding-top:60px"><div class="m-muted">اختار مورد من شاشة الموردين</div></main>
   {% endif %}
-  <div class="sp-hide">{% include 'screens/_admin_nav.html' %}</div>
+  <div class="sp-bot" id="sp-bot">{% include 'screens/_admin_nav.html' %}</div>
   <div class="sp-dim" id="sp-dim" onclick="spClose()"></div>
   <div class="sp-sheet" id="sp-sheet"><div style="width:44px;height:5px;border-radius:3px;background:#C9D8E4;margin:0 auto 4px"></div><div id="sp-body" style="display:flex;flex-direction:column;gap:8px"></div></div>
 </div>
@@ -121,6 +128,12 @@
 function spOpen(no){var t=document.getElementById('opt'+no);var b=document.getElementById('sp-body');b.innerHTML='';b.appendChild(t.content.cloneNode(true));document.getElementById('sp-sheet').classList.add('on');document.getElementById('sp-dim').classList.add('on');}
 function spClose(){document.getElementById('sp-sheet').classList.remove('on');document.getElementById('sp-dim').classList.remove('on');}
 (function(){var m=document.getElementById('sp-main'),root=document.getElementById('sp-root');if(!m)return;var last=0;
-  m.addEventListener('scroll',function(){var y=m.scrollTop;if(y>last+4&&y>30)root.classList.add('up');else if(y<last-4)root.classList.remove('up');last=y;});
-  var f=document.querySelector('.sp-it.focus');if(f)setTimeout(function(){m.scrollTop=f.offsetTop-60;},50);})();
+  /* top and bottom bars float over the list and slide away, so the list never changes size (no shaking) */
+  var th=document.getElementById('sp-top').offsetHeight,bh=document.getElementById('sp-bot').offsetHeight;
+  function setv(up){root.style.setProperty('--st',(up?th-38:th)+'px');}
+  root.style.setProperty('--th',th+'px');root.style.setProperty('--bh',bh+'px');setv(false);
+  m.addEventListener('scroll',function(){var y=m.scrollTop,up=root.classList.contains('up');
+    if(!up&&y>last+8&&y>40){root.classList.add('up');setv(true);}else if(up&&(y<last-8||y<10)){root.classList.remove('up');setv(false);}
+    if(Math.abs(y-last)>8||y<10)last=y;},{passive:true});
+  var f=document.querySelector('.sp-it.focus');if(f)setTimeout(function(){m.scrollTop=f.offsetTop-th-40;},50);})();
 </script>
