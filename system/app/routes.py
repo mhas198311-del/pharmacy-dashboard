@@ -239,6 +239,15 @@ def screen(name):
         ctx["bens"] = sorted(((k, v["name"]) for k, v in bens.items() if v["comp"] == c), key=lambda x: x[1]) if c else []
         ctx["c"], ctx["b"], ctx["itab"] = c, b, request.args.get("tab", "comp")
         ctx["s"] = ins.summary(c, b or None) if c else None
+        objs = [f for m in (ctx["s"] or {}).get("months", []) for f in m["rows"] if f["state"] == "objection"]
+        ctx["objn"], ctx["objsum"] = len(objs), sum(f["remaining"] for f in objs)
+        bname = dict(ctx["bens"]).get(b, "")
+        ctx["objp"] = {"to": "السادة " + comps.get(c, "") + " المحترمين" + ("، المستفيد: " + bname if bname else ""),
+                       "title": "الموضوع: اعتراض على خصومات مطالبات",
+                       "sub": "%d نموذج · مجموع الفروقات %.2f دينار" % (ctx["objn"], ctx["objsum"]),
+                       "letter": "تحية طيبة وبعد،\nنرجو التكرم بمراجعة النماذج المبينة أدناه، حيث تم تسديدها بأقل من "
+                                 "المبلغ المستحق، وتسديد الفروقات الظاهرة في الجدول، أو تزويدنا بأسباب الخصم.",
+                       "after": "وتفضلوا بقبول فائق الاحترام والتقدير،", "sign": "صيدلية H2O - الإدارة"}
         if name == "AdminInsurance":
             ctx["all"] = [(k, comps[k], ins.summary(k)) for k, _n in ctx["comps"][:12]]
     if name.startswith("Admin"):

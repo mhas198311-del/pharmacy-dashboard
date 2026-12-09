@@ -36,7 +36,7 @@
       <label style="font-size:13px;color:#4A5D6E">الشركة <select name="c" class="in-sel" onchange="this.form.b.value='';this.form.submit()"><option value="">اختار</option>{% for code, n in comps %}<option value="{{code}}" {{'selected' if c==code}}>{{n}} ({{ counts.get(code,0) }})</option>{% endfor %}</select></label>
       <label style="font-size:13px;color:#4A5D6E">المستفيد <select name="b" class="in-sel" onchange="this.form.submit()"><option value="">كل المستفيدين</option>{% for no, bn in bens %}<option value="{{no}}" {{'selected' if b==no}}>{{bn}}</option>{% endfor %}</select></label>
       <span style="flex-grow:1"></span>
-      {% if itab == 'obj' and c %}<button type="button" class="in-b" style="height:34px;padding:0 14px" onclick="window.print()">قائمة الاعتراضات PDF</button>{% endif %}
+      {% if itab == 'obj' and c %}<button type="button" class="in-b" style="height:34px;padding:0 14px" onclick="h2oPrint(Object.assign({table:'#objt'}, window.OBJP))">قائمة الاعتراضات PDF</button><script>window.OBJP = {{ objp|tojson }};</script>{% endif %}
     </form>
     {% if not c %}
       <p style="color:#6B7C8C">اختار شركة. الرقم جنب كل شركة = عدد الوصفات آخر سنتين.</p>
@@ -78,9 +78,10 @@
         {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في حوالات مدخلة</td></tr>{% endfor %}</tbody>
       </table>
     {% else %}
-      <table class="in" style="width:100%;border-collapse:collapse">
+      <table id="objt" class="in" style="width:100%;border-collapse:collapse">
         <thead><tr><th>رقم النموذج</th><th>التاريخ</th><th>البطاقة</th><th style="text-align:right">المريض</th><th>المطلوب</th><th>المدفوع</th><th>الفرق</th></tr></thead>
-        <tbody>{% for m in s.months %}{% for f in m.rows if f.state == 'objection' %}<tr><td>{{ f.no }}</td><td>{{ f.date }}</td><td>{{ f.card }}</td><td style="text-align:right">{{ f.patient }}</td><td>{{ '%.2f'|format(f.required) }}</td><td>{{ '%.2f'|format(f.paid) }}</td><td><b>{{ '%.2f'|format(f.remaining) }}</b></td></tr>{% endfor %}{% endfor %}</tbody>
+        <tbody>{% for m in s.months %}{% for f in m.rows if f.state == 'objection' %}<tr><td>{{ f.no }}</td><td>{{ f.date }}</td><td>{{ f.card }}</td><td style="text-align:right">{{ f.patient }}</td><td>{{ '%.2f'|format(f.required) }}</td><td>{{ '%.2f'|format(f.paid) }}</td><td><b>{{ '%.2f'|format(f.remaining) }}</b></td></tr>{% endfor %}{% endfor %}
+          {% if objn %}<tr><td colspan="6" style="text-align:right;font-weight:700">المجموع ({{ objn }} نموذج)</td><td style="font-weight:700">{{ '%.2f'|format(objsum) }}</td></tr>{% endif %}</tbody>
       </table>
     {% endif %}
     </section>

@@ -39,7 +39,7 @@
           <select name="a"><option value="">{{ 'اختار مورد' if rp.r=='stmt' else 'كل الموردين' }}</option>{% for no,n in rp.agents %}<option value="{{no}}" {{'selected' if rp.a==no}}>{{n}}</option>{% endfor %}</select>
           {% if rp.r != 'exp' %}<input type="date" name="from" value="{{rp.f}}" title="من"><input type="date" name="to" value="{{rp.t}}" title="لـ">{% endif %}
           {% if rp.r == 'chq' %}<select name="s"><option value="">كل الحالات</option>{% for s in rp.statuses %}<option {{'selected' if rp.s==s}}>{{s}}</option>{% endfor %}</select>{% endif %}
-          <button class="rp-b">اعرض</button><button type="button" class="rp-b" style="background:#0B3C5D" onclick="window.print()">طباعة / PDF</button>
+          <button class="rp-b">اعرض</button><button type="button" class="rp-b" style="background:#0B3C5D" onclick="h2oPrint({table:'.rp', title:{{ rp.title|tojson|forceescape }}, sub:{{ ((dict(rp.agents).get(rp.a, '') ~ '  ') ~ (('من ' ~ rp.f ~ ' ') if rp.f else '') ~ (('لـ ' ~ rp.t) if rp.t else ''))|trim|tojson|forceescape }}})">طباعة / PDF</button>
         </form>
         <div style="flex-grow:1;min-height:0;overflow-y:auto">
         <table class="rp" style="width:100%;border-collapse:collapse">
