@@ -22,6 +22,12 @@
       </form>
       <span class="m-muted">الوقت بينحسب بالراتب بعد ما تعتمده الإدارة</span>
     </section>
+    {% if tasks %}<section style="display:flex;flex-direction:column;gap:8px">
+      <h2>مهام الشفت اليوم</h2>
+      <div class="m-card" style="gap:0;padding:2px 14px">{% for t in tasks %}
+        <form method="post" action="{{ url_for('staff.task_save') }}" style="border-bottom:1px solid #EEF3F7"><input type="hidden" name="act" value="tick"><input type="hidden" name="id" value="{{ t.id }}">
+          <label style="display:flex;align-items:center;gap:12px;padding:10px 0;font-size:15px"><input type="checkbox" onchange="this.form.submit()" {{ 'checked' if t.id in done }} style="width:20px;height:20px;accent-color:#1572A8"><span style="{{ 'text-decoration:line-through;color:#6B7C8C' if t.id in done }}">{{ t.text }}</span></label></form>{% endfor %}</div>
+    </section>{% endif %}
     <section style="display:flex;flex-direction:column;gap:8px">
       <h2>ملاحظات إلك</h2>
       {% for n in my_notes[:3] %}

@@ -695,6 +695,12 @@ def _admin_ctx(name):
         ctx["on_now"] = [(e, users[e.user_id]) for e in TimeEntry.query.filter_by(day=today).all()
                          if e.time_in and not e.time_out and e.user_id in users]
         ctx["grid"] = week_grid(week_start(today))
+        from .models import ShiftTask, TaskDone
+        done = {t.task_id for t in TaskDone.query.filter_by(day=today)}
+        tasks = {}
+        for t in ShiftTask.query.all():
+            tasks.setdefault(t.slot, []).append(t.id in done)
+        ctx["tasks_today"] = sorted((k, sum(v), len(v)) for k, v in tasks.items())
         ctx["pending_n"] = StaffRequest.query.filter_by(status="pending").count() + \
             TimeEntry.query.filter_by(status="pending").count()
     return ctx

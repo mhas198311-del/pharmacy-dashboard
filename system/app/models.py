@@ -384,3 +384,20 @@ class SupplierNote(db.Model):
     text = db.Column(db.String(500), nullable=False)
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class ShiftTask(db.Model):
+    """Fixed task list per shift slot (opening, closing, fridge temperature...)."""
+    __tablename__ = "shift_tasks"
+    id = db.Column(db.Integer, primary_key=True)
+    slot = db.Column(db.String(20), nullable=False)
+    text = db.Column(db.String(160), nullable=False)
+
+
+class TaskDone(db.Model):
+    __tablename__ = "task_done"
+    id = db.Column(db.Integer, primary_key=True)
+    task_id = db.Column(db.Integer, index=True)
+    day = db.Column(db.Date, index=True)
+    user_id = db.Column(db.Integer)
+    at = db.Column(db.DateTime, server_default=db.func.now())

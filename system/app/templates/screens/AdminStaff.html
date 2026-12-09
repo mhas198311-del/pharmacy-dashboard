@@ -7,6 +7,7 @@
       {% for b in ['H2O','Pharmacity'] %}<div class="m-card"><b dir="ltr">{{ b }}</b>
         {% for e, u in on_now if u.branch == b %}<div class="m-row" style="font-size:13px"><span>{{ u.name }}</span><span class="m-muted" dir="ltr">{{ e.time_in }}</span></div>{% else %}<span class="m-muted">ما حدا</span>{% endfor %}</div>{% endfor %}
     </div>
+    {% if tasks_today %}<div class="m-card"><h2>مهام الشفت اليوم</h2>{% for slot, d, n in tasks_today %}<div class="m-row" style="font-size:13px"><span dir="ltr">{{ slot }}</span><span class="m-st {{ 'approved' if d == n else 'pending' }}">{{ d }} من {{ n }}</span></div>{% endfor %}</div>{% endif %}
     <section class="m-card" style="gap:0;padding:4px 10px">
       <div class="m-row" style="padding:6px 0"><h2>دوام هالأسبوع</h2><span class="m-muted">{{ grid[0].day.strftime('%d/%m') }} – {{ grid[-1].day.strftime('%d/%m') }}</span></div>
       {% for r in grid %}

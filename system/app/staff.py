@@ -6,7 +6,7 @@ from flask import Blueprint, request, redirect, url_for, abort, flash
 from flask_login import login_required, current_user
 from . import db
 from .models import (User, Holiday, Shift, TimeEntry, StaffRequest, PayAdjust,
-                     StaffNote, ItemRequest)
+                     StaffNote, ItemRequest, ShiftTask, TaskDone)
 
 sbp = Blueprint("staff", __name__)
 SLOTS = ["H2O A", "H2O B", "Pharmacity A", "Pharmacity B"]
@@ -118,6 +118,8 @@ def screen_ctx(name):
     if name == "PCSettings":
         ctx["emps"] = users(active_only=False)
         ctx["hols"] = Holiday.query.order_by(Holiday.day).all()
+        ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
+        ctx["slots"] = SLOTS
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
     elif name == "PCStaff":
         ctx["tab"] = request.args.get("tab", "shifts")
@@ -164,6 +166,9 @@ def screen_ctx(name):
         ctx["mates"] = others
         ctx["sent_notes"] = StaffNote.query.filter_by(by_id=me.id).order_by(StaffNote.at.desc()).limit(20).all()
         if name == "Staff":
+            slot = ctx["today_shift"].slot if ctx["today_shift"] else None
+            ctx["tasks"] = ShiftTask.query.filter_by(slot=slot).order_by(ShiftTask.id).all() if slot else []
+            ctx["done"] = {t.task_id for t in TaskDone.query.filter_by(day=today).all()}
             from . import galaxy
             ctx["agents"] = galaxy.agents_list()
         if name == "StaffSupply":
@@ -211,6 +216,29 @@ def employee_save():
         db.session.rollback()
         flash("تأكد من الاسم والتلفون (التلفون لازم ما يكون مكرر)")
     return _back("PCSettings")
+
+
+@sbp.route("/staff/task", methods=["POST"])
+@login_required
+def task_save():
+    """Admin: add/remove a shift task. Staff: tick a task done today."""
+    f = request.form
+    if f.get("act") == "tick":
+        t = int(f["id"])
+        d = TaskDone.query.filter_by(task_id=t, day=date.today()).first()
+        if d:
+            db.session.delete(d)
+        else:
+            db.session.add(TaskDone(task_id=t, day=date.today(), user_id=current_user.id))
+        db.session.commit()
+        return _back("Staff")
+    _admin()
+    if f.get("act") == "del":
+        ShiftTask.query.filter_by(id=int(f["id"])).delete()
+    elif f.get("text", "").strip() and f.get("slot") in SLOTS:
+        db.session.add(ShiftTask(slot=f["slot"], text=f["text"].strip()[:160]))
+    db.session.commit()
+    return redirect(url_for("main.screen", name="PCSettings", sec="tasks"))
 
 
 @sbp.route("/staff/holiday", methods=["POST"])
