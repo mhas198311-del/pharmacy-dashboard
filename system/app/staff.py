@@ -26,6 +26,63 @@ def week_start(d):
     return d - timedelta(days=(d.weekday() - 5) % 7)
 
 
+def amman_now():
+    return datetime.utcnow() + timedelta(hours=3)
+
+
+def _free_subs(day, skip=()):
+    """Substitutes free on `day`, in the admin's order: no shift that day, the
+    weekday not marked unavailable, not already asked for that day."""
+    busy = {s.user_id for s in Shift.query.filter_by(day=day)}
+    busy |= {r.other_user for r in StaffRequest.query.filter_by(day=day, kind="leave", status="offer")}
+    out = []
+    for u in users():
+        if u.kind != "بديل" or u.id in busy or str(u.id) in skip:
+            continue
+        if str(day.weekday()) in (u.off_days or "").split(","):
+            continue
+        out.append(u)
+    return sorted(out, key=lambda u: (u.sub_order is None, u.sub_order or 0, u.name))
+
+
+def route_leave(r):
+    """Ask the next free substitute (answer by 3 PM the next day), else nosub."""
+    skip = set(filter(None, (r.tried or "").split(",")))
+    subs = _free_subs(r.day, skip)
+    if subs:
+        n = amman_now()
+        r.other_user, r.status = subs[0].id, "offer"
+        r.deadline = datetime(n.year, n.month, n.day, 15) + timedelta(days=1)
+    else:
+        r.other_user, r.status, r.deadline = None, "nosub", None
+
+
+def advance_offers():
+    """Substitutes who did not answer in time: pass the request to the next one."""
+    late = StaffRequest.query.filter(StaffRequest.status == "offer", StaffRequest.kind == "leave",
+                                     StaffRequest.deadline < amman_now()).all()
+    for r in late:
+        r.tried = ",".join(filter(None, [r.tried, str(r.other_user)]))
+        route_leave(r)
+    if late:
+        db.session.commit()
+
+
+def alt_days(user_id, start, n=14):
+    """Days I work in the next n days where a substitute is free."""
+    out = []
+    for s in Shift.query.filter(Shift.user_id == user_id, Shift.day >= start,
+                                Shift.day < start + timedelta(days=n)).order_by(Shift.day):
+        if s.day not in out and _free_subs(s.day):
+            out.append(s.day)
+    return out[:6]
+
+
+def _note(target_kind, target, text):
+    db.session.add(StaffNote(target_kind=target_kind, target=str(target) if target else None,
+                             text=text[:500], by_id=current_user.id))
+
+
 def holidays():
     return {h.day for h in Holiday.query.all()}
 
@@ -146,6 +203,7 @@ def screen_ctx(name):
                 byf.setdefault(k[1] if k[0] == 0 else 0, []).append((k, names.get(p.agent_no, p.agent_no)))
             ctx["fl_list"] = [(f, [n for _k, n in sorted(v)]) for f, v in sorted(byf.items())]
     elif name == "PCStaff":
+        advance_offers()
         ctx["tab"] = request.args.get("tab", "shifts")
         try:
             ws = week_start(date.fromisoformat(request.args.get("w", "")))
@@ -168,7 +226,9 @@ def screen_ctx(name):
         ctx["item_reqs"] = ItemRequest.query.order_by(ItemRequest.at.desc()).limit(200).all()
         ctx["notes"] = StaffNote.query.order_by(StaffNote.at.desc()).limit(200).all()
     elif name in ("Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffRequest", "StaffSupply"):
+        advance_offers()
         ws = week_start(today)
+        ctx["offers"] = StaffRequest.query.filter_by(status="offer", other_user=me.id).order_by(StaffRequest.day).all()
         mine = Shift.query.filter(Shift.user_id == me.id, Shift.day >= ws,
                                   Shift.day <= ws + timedelta(days=13)).order_by(Shift.day).all()
         ctx["my_shifts"] = mine
@@ -181,6 +241,7 @@ def screen_ctx(name):
             ((StaffNote.target_kind == "slot") & (StaffNote.target.in_(slots or {"-"}))))
         ctx["my_notes"] = q.order_by(StaffNote.at.desc()).limit(50).all()
         ctx["my_reqs"] = StaffRequest.query.filter_by(user_id=me.id).order_by(StaffRequest.at.desc()).limit(20).all()
+        ctx["alt"] = {r.id: alt_days(me.id, today) for r in ctx["my_reqs"] if r.status == "nosub"}
         ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
         ctx["names"] = {u.id: u.name for u in User.query.all()}
         ctx["kinds"], ctx["DAYS"], ctx["slots"] = KINDS, DAYS, SLOTS
@@ -454,12 +515,55 @@ def me_action():
             kind = f["kind"]
             if kind not in KINDS:
                 raise ValueError
-            db.session.add(StaffRequest(
+            r = StaffRequest(
                 user_id=current_user.id, kind=kind,
                 day=date.fromisoformat(f.get("day") or today.isoformat()),
                 amount=float(f["amount"]) if f.get("amount") else None,
                 text=f.get("text", "").strip(),
-                other_user=int(f["other_user"]) if f.get("other_user") else None))
+                other_user=int(f["other_user"]) if f.get("other_user") else None)
+            db.session.add(r)
+            if kind == "leave":
+                route_leave(r)
+            elif kind == "swap":
+                if not r.other_user:
+                    raise ValueError
+                r.status = "offer"          # the colleague agrees first
+        elif act in ("answer", "escalate", "move"):
+            r = db.session.get(StaffRequest, int(f["req_id"])) or abort(404)
+            names = {u.id: u.name for u in User.query.all()}
+            if act == "answer":
+                if r.status != "offer" or r.other_user != current_user.id:
+                    abort(403)
+                ok = f.get("ok") == "1"
+                d = r.day.strftime("%d/%m")
+                if r.kind == "leave" and ok:
+                    for sh in Shift.query.filter_by(day=r.day, user_id=r.user_id).all():
+                        sh.replaces, sh.user_id = r.user_id, current_user.id
+                    r.status = "approved"
+                    _note("admin", None, "إجازة: %s رح يغطي %s يوم %s" % (current_user.name, names.get(r.user_id, ""), d))
+                    _note("user", r.user_id, "إجازتك يوم %s انقبلت ✓ البديل: %s" % (d, current_user.name))
+                elif r.kind == "leave":
+                    r.tried = ",".join(filter(None, [r.tried, str(current_user.id)]))
+                    route_leave(r)
+                elif ok:   # swap: the colleague takes my shift that day
+                    for sh in Shift.query.filter_by(day=r.day, user_id=r.user_id).all():
+                        sh.user_id = current_user.id
+                    r.status = "approved"
+                    _note("admin", None, "تبديل شفت: %s أخذ شفت %s يوم %s" % (current_user.name, names.get(r.user_id, ""), d))
+                    _note("user", r.user_id, "%s وافق على التبديل يوم %s ✓" % (current_user.name, d))
+                else:
+                    r.status = "rejected"
+                    _note("user", r.user_id, "%s ما وافق على التبديل يوم %s" % (current_user.name, d))
+            else:
+                if r.user_id != current_user.id or r.status != "nosub":
+                    abort(403)
+                if act == "escalate":
+                    r.status = "pending"        # last step: the admin decides
+                else:
+                    r.day, r.tried = date.fromisoformat(f["day"]), None
+                    route_leave(r)
+        elif act == "offdays":
+            current_user.off_days = ",".join(sorted(set(f.getlist("off")) & {str(i) for i in range(7)}))
         elif act == "item":
             name = f.get("name", "").strip()
             if not name:

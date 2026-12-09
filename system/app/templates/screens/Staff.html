@@ -10,6 +10,7 @@
     </div>
   </header>
   <main class="m-main">
+    {% include 'screens/_offers.html' %}
     <section class="m-card">
       <div class="m-row"><b style="color:#0B3C5D">دوام اليوم</b>
         {% if today_entry %}<span class="m-st {{ today_entry.status }}">{{ ST[today_entry.status] }}</span>{% endif %}</div>

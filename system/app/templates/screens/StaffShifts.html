@@ -1,9 +1,10 @@
 {% set active = 'StaffShifts' %}{% include 'screens/_m_style.html' %}
-{% set ST = {'pending':'بالانتظار','approved':'موافق ✓','rejected':'مرفوض'} %}
+{% set ST = {'pending':'عند الإدارة','approved':'موافق ✓','rejected':'مرفوض','offer':'بانتظار رد','nosub':'ما في بديل'} %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head"><h1>دوامي</h1><span class="m-sub">هالأسبوع والأسبوع الجاي</span></header>
   <main class="m-main">
+    {% include 'screens/_offers.html' %}
     <section class="m-card" style="gap:0;padding:4px 14px">
       {% for s in my_shifts %}
       <div class="m-row" style="padding:9px 0;border-bottom:1px solid #EEF3F7;{{ 'font-weight:700' if s.day == today }}">
@@ -16,7 +17,7 @@
       <form method="post" action="{{ url_for('staff.me_action') }}">
         <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="leave">
         <input class="m-in" type="date" name="day" required>
-        <select class="m-in" name="other_user"><option value="">البديل (اختياري)</option>{% for u in subs %}<option value="{{u.id}}">{{u.name}}</option>{% endfor %}</select>
+        <span class="m-muted" style="font-size:12px">الطلب بيروح للبديل المتوفر حسب الترتيب، وإذا ما رد لحد ٣ العصر ثاني يوم بيروح للي بعده.</span>
         <input class="m-in" name="text" placeholder="السبب (اختياري)">
         <button class="m-btn">ابعت الطلب</button>
       </form>
@@ -26,6 +27,7 @@
         <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="swap">
         <input class="m-in" type="date" name="day" required>
         <select class="m-in" name="other_user" required><option value="">مع مين؟</option>{% for u in mates %}<option value="{{u.id}}">{{u.name}}</option>{% endfor %}</select>
+        <span class="m-muted" style="font-size:12px">زميلك بياخذ شفتك بهاليوم بعد ما يوافق.</span>
         <button class="m-btn">ابعت الطلب</button>
       </form>
     </details>
@@ -37,11 +39,25 @@
         <button class="m-btn">ابعت الطلب</button>
       </form>
     </details>
+    {% if current_user.kind == 'بديل' %}
+    <details class="m-card"><summary>أيام ما بكون متوفر فيها</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="offdays">
+        <div style="display:flex;flex-wrap:wrap;gap:10px">{% for i in [5,6,0,1,2,3,4] %}<label style="font-size:14px"><input type="checkbox" name="off" value="{{ i }}" {{ 'checked' if (i|string) in (current_user.off_days or '').split(',') }}> {{ DAYS[i] }}</label>{% endfor %}</div>
+        <button class="m-btn">حفظ</button>
+      </form>
+    </details>
+    {% endif %}
     <section style="display:flex;flex-direction:column;gap:8px">
       <h2>طلباتي</h2>
       {% for r in my_reqs if r.kind != 'withdraw' %}
       <div class="m-card"><div class="m-row"><b>{{ kinds[r.kind] }} · {{ r.day.strftime('%d/%m') if r.day }}</b><span class="m-st {{ r.status }}">{{ ST[r.status] }}</span></div>
-        {% if r.other_user or r.text %}<span class="m-muted">{% if r.other_user %}مع {{ names.get(r.other_user,'') }} {% endif %}{{ r.text or '' }}</span>{% endif %}</div>
+        {% if r.other_user or r.text %}<span class="m-muted">{% if r.other_user %}{{ 'عند البديل' if r.kind == 'leave' and r.status == 'offer' else 'مع' }} {{ names.get(r.other_user,'') }}{% if r.deadline and r.status == 'offer' %} (لحد {{ r.deadline.strftime('%d/%m %H:%M') }}){% endif %} {% endif %}{{ r.text or '' }}</span>{% endif %}
+        {% if r.status == 'nosub' %}
+        <span style="font-size:13px">ما في بديل متوفر بهاليوم.{% if alt[r.id] %} في بديل بهالأيام:{% endif %}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">{% for d in alt[r.id] %}<form method="post" action="{{ url_for('staff.me_action') }}" style="margin:0"><input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="move"><input type="hidden" name="req_id" value="{{ r.id }}"><input type="hidden" name="day" value="{{ d.isoformat() }}"><button class="m-st approved" style="border:0;font:inherit;font-size:13px">{{ DAYS[d.weekday()] }} {{ d.strftime('%d/%m') }}</button></form>{% endfor %}
+          <form method="post" action="{{ url_for('staff.me_action') }}" style="margin:0"><input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="escalate"><input type="hidden" name="req_id" value="{{ r.id }}"><button class="m-st pending" style="border:0;font:inherit;font-size:13px">رفع للإدارة</button></form></div>
+        {% endif %}</div>
       {% else %}<div class="m-muted">ما في طلبات</div>{% endfor %}
     </section>
   </main>

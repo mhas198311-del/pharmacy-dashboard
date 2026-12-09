@@ -16,6 +16,7 @@ class User(UserMixin, db.Model):
     rate = db.Column(db.Float, default=0.0)                # JOD per hour
     sub_order = db.Column(db.Integer)                      # substitutes' order
     invite_token = db.Column(db.String(40))                # sign-up link until registered
+    off_days = db.Column(db.String(20))                    # substitute: weekdays not available, "4,5"
 
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
@@ -204,7 +205,9 @@ class StaffRequest(db.Model):
     amount = db.Column(db.Float)
     text = db.Column(db.String(255))
     other_user = db.Column(db.Integer)                     # swap partner / substitute
-    status = db.Column(db.String(10), default="pending")  # pending | approved | rejected
+    status = db.Column(db.String(10), default="pending")  # offer | nosub | pending | approved | rejected
+    deadline = db.Column(db.DateTime)                      # Amman time the asked substitute must answer by
+    tried = db.Column(db.String(120))                      # substitutes who said no / did not answer
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
@@ -262,7 +265,7 @@ def migrate():
     from sqlalchemy import text, inspect
     have = {c["name"] for c in inspect(db.engine).get_columns("users")}
     add = {"kind": "VARCHAR(10)", "rate": "FLOAT", "sub_order": "INTEGER",
-           "invite_token": "VARCHAR(40)"}
+           "invite_token": "VARCHAR(40)", "off_days": "VARCHAR(20)"}
     with db.engine.begin() as con:
         for col, typ in add.items():
             if col not in have:
@@ -272,6 +275,11 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
         if "unread" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
+        sr = {c["name"] for c in inspect(db.engine).get_columns("staff_requests")}
+        if "deadline" not in sr:
+            con.execute(text("ALTER TABLE staff_requests ADD COLUMN deadline TIMESTAMP"))
+        if "tried" not in sr:
+            con.execute(text("ALTER TABLE staff_requests ADD COLUMN tried VARCHAR(120)"))
         ch = {c["name"] for c in inspect(db.engine).get_columns("cheques")}
         for col in ("ask_date", "old_due"):
             if col not in ch:
