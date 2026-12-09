@@ -35,14 +35,33 @@
       <button class="ml-b" style="height:34px">رفع</button>
       <span style="font-size:12px;color:#6B7C8C">ممكن تختار كل الملفات مرة وحدة إذا اسم كل ملف فيه اسم المستودع. القائمة الجديدة بتحل محل القديمة.</span>
     </form>
+    {% if tpl_wh %}
+    <form method="post" action="{{ url_for('main.lists_template') }}" style="background:#FFF8E6;border:1px solid #E8C877;border-radius:14px;padding:12px 14px;overflow:auto;max-height:330px">
+      <input type="hidden" name="wh" value="{{ tpl_wh }}">
+      <b style="color:#0B3C5D">قالب أعمدة {{ tpl_wh }}:</b> <span style="font-size:12.5px;color:#4A5D6E">هاي أول أسطر من الملف مقسمة لخانات. اختار فوق كل عمود شو هو، والباقي "تجاهل". بينحفظ وبينستخدم كل شهر.</span>
+      {% if tpl_lines %}{% set ncol = tpl_lines|map('length')|max %}
+      <table class="ml" style="width:100%;border-collapse:collapse;margin-top:8px" dir="ltr">
+        <thead><tr>{% for i in range(ncol) %}<th><select name="c{{ i }}" class="ml-in" style="height:28px"><option value="">تجاهل</option><option value="code"{{ ' selected' if tpl_roles.get(i) == 'code' }}>كود</option><option value="name"{{ ' selected' if tpl_roles.get(i) == 'name' }}>اسم</option><option value="exp"{{ ' selected' if tpl_roles.get(i) == 'exp' }}>انتهاء</option><option value="price"{{ ' selected' if tpl_roles.get(i) == 'price' }}>سعر</option><option value="bonus"{{ ' selected' if tpl_roles.get(i) == 'bonus' }}>بونص</option><option value="disc"{{ ' selected' if tpl_roles.get(i) == 'disc' }}>خصم</option></select></th>{% endfor %}</tr></thead>
+        <tbody>{% for cells in tpl_lines %}<tr>{% for i in range(ncol) %}<td style="font-size:12px">{{ cells[i] if i < cells|length else '' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      <button class="ml-b" style="margin-top:8px">احفظ القالب واقرأ الملف</button>{% else %}<p style="color:#C62828">ما في ملف مرفوع لهالمستودع لسا. ارفعه أول.</p>{% endif %}
+      <a href="?" style="font-size:13px;color:#6B7C8C;margin-inline-start:8px">إلغاء</a>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('main.lists_wh') }}" style="display:flex;gap:8px;align-items:center;font-size:13px">
+      <b style="color:#0B3C5D">+ مستودع جديد:</b><input name="name" required placeholder="اسم المستودع" class="ml-in" style="width:180px"><button class="ml-b">إضافة</button>
+      <span style="color:#6B7C8C">أول ملف بترفعه إله بيطلب منك تحدد أعمدته مرة وحدة</span>
+    </form>
     <div style="background:#FFFFFF;border:1px solid #D5E2EC;border-radius:14px;overflow:auto;flex-grow:1;min-height:0">
       <table class="ml" style="width:100%;border-collapse:collapse">
-        <thead><tr><th style="text-align:right">المستودع</th><th>آخر قائمة</th><th>عمرها</th><th>أصناف انقرت</th><th>مربوطة بأصنافنا</th><th>الملف</th></tr></thead>
+        <thead><tr><th style="text-align:right">المستودع</th><th>فعّال</th><th>نفس المورد بالبرنامج</th><th>آخر قائمة</th><th>عمرها</th><th>أصناف انقرت</th><th>ما انقرا</th><th>مربوطة بأصنافنا</th><th>الملف</th></tr></thead>
         <tbody>{% for l in lists %}
-        <tr><td style="text-align:right;font-weight:700">{{ l.wh }}</td>
+        <tr style="{{ 'opacity:.5' if not l.w.active }}"><td style="text-align:right;font-weight:700">{{ l.wh }}{% if l.w.tpl %} <a href="?tpl={{ l.wh|urlencode }}" style="font-size:11px;color:#1572A8;font-weight:400">الأعمدة</a>{% endif %}</td>
+          <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}"><select name="active" class="ml-in" style="height:28px" onchange="this.form.submit()"><option value="1">فعّال</option><option value="0" {{ 'selected' if not l.w.active }}>موقوف</option></select></form></td>
+          <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}"><select name="agent_no" class="ml-in" style="height:28px;max-width:170px" onchange="this.form.submit()"><option value="">— اختار —</option>{% for no, n in agents %}<option value="{{ no }}" {{ 'selected' if l.w.agent_no == no }}>{{ n }}</option>{% endfor %}</select></form></td>
           <td>{{ (l.list.at).strftime('%d/%m/%Y') if l.list else '—' }}</td>
           <td>{% if l.list %}<span style="{{ 'color:#C62828;font-weight:700' if l.old }}">{{ l.age }} يوم</span>{% else %}<span style="color:#C62828">ما انرفعت</span>{% endif %}</td>
-          <td>{{ l.list.rows if l.list else '' }}</td><td>{{ l.linked if l.list else '' }}</td>
+          <td>{{ l.list.rows if l.list else '' }}</td><td style="{{ 'color:#C62828' if l.list and l.list.unread }}">{{ l.list.unread or '' if l.list else '' }}</td><td>{{ l.linked if l.list else '' }}</td>
           <td style="font-size:12px;color:#6B7C8C">{{ l.list.filename if l.list else '' }}</td></tr>
         {% endfor %}</tbody>
       </table>

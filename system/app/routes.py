@@ -128,7 +128,8 @@ def screen(name):
         ctx["home"] = {
             "sup": Cheque.query.filter(Cheque.status.in_(("صادر", "مسلّم")),
                                        Cheque.due_date <= today + timedelta(days=7)).count()
-                   + ItemRequest.query.filter_by(urgent=True, status="open").count(),
+                   + ItemRequest.query.filter_by(urgent=True, status="open").count()
+                   + _late_orders(),
             "ins": _ins_late(),
             "staff": StaffRequest.query.filter_by(status="pending").count()
                      + TimeEntry.query.filter_by(status="pending").count(),
@@ -178,7 +179,18 @@ def screen(name):
     if name == "PCLists":
         from . import matching, pricelists
         ctx["lists"] = matching.lists_summary()
-        ctx["whs"] = pricelists.WAREHOUSES
+        ctx["whs"] = [w.name for w in matching.warehouses()]
+        from . import galaxy
+        ctx["agents"] = sorted(((galaxy._no(d), galaxy._name(d)) for d in galaxy._rows("MEDICINE_AGENT")), key=lambda a: a[1])
+        tw = request.args.get("tpl")
+        if tw:
+            from .models import PriceList
+            pl = PriceList.query.filter_by(wh=tw).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
+            ctx["tpl_wh"], ctx["tpl_lines"] = tw, (pricelists.sample_lines(pl.raw) if pl else [])
+            import json
+            from .models import Warehouse
+            w = db.session.get(Warehouse, tw)
+            ctx["tpl_roles"] = {v: k for k, v in json.loads(w.tpl).items()} if w and w.tpl else {}
     if name == "PCMatching":
         from . import galaxy, matching
         offers, sugg = matching.offers_and_suggestions(galaxy.cached(galaxy.shortages))
@@ -215,7 +227,10 @@ def screen(name):
             groups.setdefault(l.wh, []).append(l)
         ctx["drafts"], ctx["drafts_count"] = sorted(groups.items()), len(drafts)
         ctx["ordered"] = {l.medicine_no for l in drafts}
-        ctx["sent"] = OrderLine.query.filter(OrderLine.status == "sent", OrderLine.sent_at >= datetime.utcnow() - timedelta(days=14)).order_by(OrderLine.sent_at.desc()).all()
+        from . import orders as _ord
+        ctx["arrivals"] = _ord.sent_orders()
+        ctx["late_orders"] = sum(1 for g in ctx["arrivals"] if g["late"])
+        ctx["agent_bonus"] = {(galaxy._no(d), str(d.get("MEDICINE_NO"))): d for d in galaxy._rows("AGENT_BONUS")} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
         ctx["transfer"] = galaxy.cached(galaxy.supply)
         ctx["transfer_count"] = len(ctx["transfer"]["send"])
@@ -589,10 +604,71 @@ def lists_upload():
         try:
             wh, n = matching.save_list(f.read(), f.filename, request.form.get("wh") or None, current_user.name)
             done.append("%s: %d صنف" % (wh, n))
+        except matching.NeedTemplate as e:
+            flash("%s: حدد الأعمدة لهالمستودع (شكل الملف جديد أو تغيّر)" % e)
+            return redirect(url_for("main.screen", name="PCLists", tpl=str(e)))
         except Exception as e:   # bad/unknown file: tell him, keep the others
             db.session.rollback()
             done.append("%s: %s" % (f.filename, e))
     flash(" · ".join(done) or "ما اخترت ملف")
+    return redirect(url_for("main.screen", name="PCLists"))
+
+
+@bp.route("/lists/wh", methods=["POST"])
+@login_required
+def lists_wh():
+    """Add a warehouse, switch it on/off, or link it to its supplier in the program."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import matching
+    from .models import Warehouse
+    f = request.form
+    name = (f.get("name") or "").strip()[:40]
+    if not name:
+        return redirect(url_for("main.screen", name="PCLists"))
+    matching.warehouses(active_only=False)
+    w = db.session.get(Warehouse, name) or Warehouse(name=name, active=True)
+    if "active" in f:
+        w.active = f["active"] == "1"
+    if "agent_no" in f:
+        w.agent_no = f["agent_no"] or None
+    db.session.add(w)
+    db.session.commit()
+    matching._CACHE.clear()
+    return redirect(url_for("main.screen", name="PCLists"))
+
+
+@bp.route("/lists/template", methods=["POST"])
+@login_required
+def lists_template():
+    """Save a warehouse's column template and re-read its last uploaded file."""
+    if current_user.role != "admin":
+        abort(403)
+    import json
+    from . import matching
+    from .models import Warehouse, PriceList
+    f = request.form
+    wh = f.get("wh", "")
+    tpl = {}
+    for i in range(30):
+        role = f.get("c%d" % i)
+        if role in ("code", "name", "exp", "price", "bonus", "disc"):
+            tpl[role] = i
+    if "name" not in tpl or "price" not in tpl:
+        flash("لازم تحدد عمود الاسم وعمود السعر عالأقل")
+        return redirect(url_for("main.screen", name="PCLists", tpl=wh))
+    w = db.session.get(Warehouse, wh) or abort(404)
+    w.tpl = json.dumps(tpl)
+    db.session.commit()
+    pl = PriceList.query.filter_by(wh=wh).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
+    if pl:
+        try:
+            _wh, n = matching.save_list(None, pl.filename or wh, wh, current_user.name, raw=pl.raw)
+            flash("%s: انقرا %d صنف ✓" % (wh, n))
+        except Exception as e:
+            db.session.rollback()
+            flash("%s: لسا ما انقرا، جرّب تعيين ثاني (%s)" % (wh, e))
+            return redirect(url_for("main.screen", name="PCLists", tpl=wh))
     return redirect(url_for("main.screen", name="PCLists"))
 
 
@@ -815,6 +891,23 @@ def wh_search():
                       "bonus": r.bonus or "", "cash": r.cash} for r in matching.search_rows(request.args.get("q", ""))]}
 
 
+@bp.route("/orders/remark", methods=["POST"])
+@login_required
+def order_remark():
+    """Arrival remark: حفظ = goes to the supplier's rep notes, تخطي = dropped."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import ArrivalCheck, SupplierNote
+    f = request.form
+    st = "saved" if f.get("state") == "saved" else "skipped"
+    db.session.merge(ArrivalCheck(key=f["key"][:60], state=st))
+    if st == "saved" and f.get("agent"):
+        db.session.add(SupplierNote(agent_no=f["agent"], kind="وصول طلبية", text=f.get("text", "")[:500],
+                                    by=current_user.name))
+    db.session.commit()
+    return _orders_back("orders")
+
+
 @bp.route("/orders/del", methods=["POST"])
 @login_required
 def order_del():
@@ -925,7 +1018,8 @@ def sync_status():
              "SALES_SUMMARY": "ملخص المبيعات",
              "INSURANCE_COMP_DEFINITION": "شركات التأمين",
              "BENIFICIARY_COMP_DEFINITION": "المستفيدين",
-             "INSURANCE_FORMS": "نماذج التأمين"}
+             "INSURANCE_FORMS": "نماذج التأمين",
+             "PURCHASE_LINES": "أصناف فواتير الشراء", "AGENT_BONUS": "آخر بونص من كل مورد"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time
 
@@ -987,3 +1081,11 @@ def _with_requests(short):
     groups = [g for g in groups if g["rows"]]
     groups.sort(key=lambda g: not g["urgent"])
     return groups
+
+
+def _late_orders():
+    try:
+        from . import orders
+        return orders.late_count()
+    except Exception:   # never break the home screen over this count
+        return 0

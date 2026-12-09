@@ -252,6 +252,11 @@ def migrate():
         for col, typ in add.items():
             if col not in have:
                 con.execute(text("ALTER TABLE users ADD COLUMN %s %s" % (col, typ)))
+        pl = {c["name"] for c in inspect(db.engine).get_columns("price_lists")}
+        if "raw" not in pl:
+            con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
+        if "unread" not in pl:
+            con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
         if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:
             con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
 
@@ -287,6 +292,17 @@ class Offer(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class Warehouse(db.Model):
+    """A warehouse (وسيط) whose price lists are uploaded. The ten built-in ones
+    use the ported parser; a new one needs a column template (tpl, JSON:
+    {"code": i, "name": i, "exp": i, "price": i, "bonus": i, "disc": i})."""
+    __tablename__ = "warehouses"
+    name = db.Column(db.String(40), primary_key=True)
+    active = db.Column(db.Boolean, default=True)
+    agent_no = db.Column(db.String(32))                    # the same supplier in the pharmacy program
+    tpl = db.Column(db.Text)
+
+
 class PriceList(db.Model):
     """One uploaded warehouse price list (only the latest one's rows are kept)."""
     __tablename__ = "price_lists"
@@ -296,6 +312,8 @@ class PriceList(db.Model):
     rows = db.Column(db.Integer, default=0)
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+    raw = db.Column(db.Text)                               # layout text (kept for re-reading with a template)
+    unread = db.Column(db.Integer, default=0)
 
 
 class PriceRow(db.Model):
@@ -385,6 +403,14 @@ class ChatMessage(db.Model):
     session_id = db.Column(db.Integer, index=True)
     user_id = db.Column(db.Integer)
     text = db.Column(db.String(1000), nullable=False)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class ArrivalCheck(db.Model):
+    """mohamad's decision on one arrival remark (key = order line id + remark kind)."""
+    __tablename__ = "arrival_checks"
+    key = db.Column(db.String(60), primary_key=True)
+    state = db.Column(db.String(10))                      # saved | skipped
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 

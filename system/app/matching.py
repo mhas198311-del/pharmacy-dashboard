@@ -28,15 +28,50 @@ def import_reference():
     db.session.commit()
 
 
-def save_list(data, filename, wh, by):
-    """Parse one PDF and replace that warehouse's rows. Returns (wh, rows)."""
-    text = pricelists.layout_text(data)
-    wh, rows = pricelists.parse_text(text, os.path.splitext(filename)[0], wh or None)
-    if wh not in pricelists.WAREHOUSES:
+def warehouses(active_only=True):
+    """Warehouse rows; the ten built-in ones are created on first use."""
+    from .models import Warehouse
+    have = {w.name: w for w in Warehouse.query.all()}
+    for n in pricelists.WAREHOUSES:
+        if n not in have:
+            have[n] = Warehouse(name=n, active=True)
+            db.session.add(have[n])
+    db.session.commit()
+    order = {n: i for i, n in enumerate(pricelists.WAREHOUSES)}
+    ws = sorted(have.values(), key=lambda w: (order.get(w.name, 99), w.name))
+    return [w for w in ws if w.active or not active_only]
+
+
+class NeedTemplate(Exception):
+    pass
+
+
+def save_list(data, filename, wh, by, raw=None):
+    """Parse one PDF and replace that warehouse's rows. Returns (wh, rows).
+    A warehouse without a built-in reader needs its column template first
+    (NeedTemplate); too many unreadable lines = the file's layout changed."""
+    import json
+    text = raw if raw is not None else pricelists.layout_text(data)
+    names = {w.name: w for w in warehouses(active_only=False)}
+    if not wh:
+        wh = next((n for n in names if n in filename), None) or pricelists.whname(os.path.splitext(filename)[0], text)
+    w = names.get(wh)
+    if w is None:
         raise ValueError("ما عرفت المستودع، اختاره من القائمة")
-    if not rows:
-        raise ValueError("ما انقرا ولا صنف من الملف")
-    pl = PriceList(wh=wh, filename=filename[:200], rows=len(rows), by=by)
+    bad = 0
+    if w.tpl:
+        rows, bad = pricelists.parse_template(text, wh, json.loads(w.tpl))
+    elif wh in pricelists.WAREHOUSES:
+        wh, rows = pricelists.parse_text(text, os.path.splitext(filename)[0], wh)
+    else:
+        db.session.add(PriceList(wh=wh, filename=filename[:200], rows=0, by=by, raw=text))
+        db.session.commit()
+        raise NeedTemplate(wh)
+    if not rows or (w.tpl and bad > len(rows)):
+        db.session.add(PriceList(wh=wh, filename=filename[:200], rows=0, by=by, raw=text, unread=bad))
+        db.session.commit()
+        raise NeedTemplate(wh) if w.tpl or wh not in pricelists.WAREHOUSES else ValueError("ما انقرا ولا صنف من الملف")
+    pl = PriceList(wh=wh, filename=filename[:200], rows=len(rows), by=by, raw=text, unread=bad)
     db.session.add(pl)
     db.session.flush()
     PriceRow.query.filter_by(wh=wh).delete()
@@ -54,15 +89,16 @@ def lists_summary():
     links = {}
     for m in MatchLink.query.filter_by(status="linked"):
         links.setdefault(m.supplier, set()).add(m.code or m.raw_name)
-    for wh in pricelists.WAREHOUSES:
-        pl = PriceList.query.filter_by(wh=wh).order_by(PriceList.at.desc()).first()
+    for w in warehouses(active_only=False):
+        wh = w.name
+        pl = PriceList.query.filter_by(wh=wh).filter(PriceList.rows > 0).order_by(PriceList.at.desc()).first()
         linked = 0
         if pl:
             ks = links.get(wh, set())
             linked = sum(1 for (c, n) in db.session.query(PriceRow.code, PriceRow.name).filter_by(wh=wh)
                          if c in ks or n in ks)
         age = (datetime.utcnow() - pl.at).days if pl else None
-        out.append({"wh": wh, "list": pl, "age": age, "old": age is None or age > 35, "linked": linked})
+        out.append({"wh": wh, "w": w, "list": pl, "age": age, "old": age is None or age > 35, "linked": linked})
     return out
 
 
@@ -70,7 +106,9 @@ _CACHE = {}
 
 
 def _stamp():
-    return (db.session.query(db.func.max(SyncLog.id)).scalar(),
+    from .models import Warehouse
+    return (tuple(sorted((w.name, bool(w.active)) for w in Warehouse.query.all())),
+            db.session.query(db.func.max(SyncLog.id)).scalar(),
             db.session.query(db.func.max(PriceList.id)).scalar(),
             MatchLink.query.count(), date.today())
 
@@ -81,7 +119,8 @@ def offers_and_suggestions(shortage_groups):
     st = _stamp() + (frozenset(it["no"] for g in shortage_groups for it in g["rows"]),)
     if _CACHE.get("stamp") == st:
         return _CACHE["val"]
-    rows = PriceRow.query.filter(PriceRow.cash.is_(False)).all()
+    active = [w.name for w in warehouses()]
+    rows = PriceRow.query.filter(PriceRow.cash.is_(False), PriceRow.wh.in_(active)).all()
     by_code = {(r.wh, r.code): r for r in rows}
     by_name = {(r.wh, r.name): r for r in rows}
     linked, rejected = {}, set()
@@ -105,7 +144,7 @@ def offers_and_suggestions(shortage_groups):
             offers[no] = opts
             have = {r.wh for r in linked.get(no, [])}
             t = whmatch.norm(it["name"])
-            for wh in pricelists.WAREHOUSES:
+            for wh in active:
                 if wh in have:
                     continue
                 best = None

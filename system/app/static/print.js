@@ -21,7 +21,7 @@ function h2oPrint(o) {
     'table{width:100%;border-collapse:collapse;font-size:12px}th{background:#E3F1FA;color:#0B3C5D;font-weight:700;padding:6px;border:1px solid #C9DCEA;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     'td{padding:5px 6px;border:1px solid #DDE7EF;text-align:center}tr{break-inside:avoid}thead{display:table-header-group}' +
     '.sign{margin-top:36px;display:flex;justify-content:space-between}.sign div{min-width:200px;text-align:center;border-top:1px solid #10263A;padding-top:6px}' +
-    '.bar{position:fixed;top:8px;left:8px}.bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid #1572A8;background:#1572A8;color:#fff;cursor:pointer}' +
+    '.bar{position:fixed;bottom:12px;left:12px}.bar button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid #1572A8;background:#1572A8;color:#fff;cursor:pointer}' +
     '@media print{.bar{display:none}}</style></head><body>' +
     '<div class="bar"><button onclick="print()">طباعة / PDF</button></div>' +
     '<header><img src="' + logo + '" alt="H2O"><div class="who"><b>صيدلية H2O</b><br>التاريخ: ' + date + '</div></header>' +

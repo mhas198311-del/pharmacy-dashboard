@@ -141,3 +141,49 @@ def unit_price(r):
     for a, b in r.get("bonus") or []:
         best = min(best, p * a / (a + b))
     return round(best, 3)
+
+
+def split_cells(line):
+    return [c.strip() for c in re.split(r"\s{2,}", line.strip()) if c.strip()]
+
+
+def sample_lines(raw, n=8):
+    """Lines that look like item rows (several cells, a number in them)."""
+    out = []
+    for ln in unicodedata.normalize('NFKC', raw).splitlines():
+        cells = split_cells(ln)
+        if len(cells) >= 3 and any(re.search(r"\d", c) for c in cells) and re.search(r"[A-Za-z\u0600-\u06ff]", ln):
+            out.append(cells)
+            if len(out) >= n:
+                break
+    return out
+
+
+def parse_template(raw, wh, tpl):
+    """Rows by a column template. Returns (rows, lines that looked like items
+    but failed the checks)."""
+    need = [tpl[k] for k in ("code", "name", "price") if isinstance(tpl.get(k), int)]  # bonus/disc/exp may be blank
+    rows, bad = [], 0
+    for ln in unicodedata.normalize('NFKC', raw).splitlines():
+        cells = split_cells(ln)
+        if len(cells) < 3 or not re.search(r"\d", ln):
+            continue
+        if need and len(cells) <= max(need):
+            bad += 1
+            continue
+        get = lambda k: cells[tpl[k]] if isinstance(tpl.get(k), int) and tpl[k] < len(cells) else ""
+        code, name = get("code"), get("name")
+        try:
+            price = float(get("price").replace(",", ""))
+        except ValueError:
+            price = None
+        if (tpl.get("code") is not None and not re.fullmatch(r"\d{2,8}", code)) or not price \
+                or not re.search(r"[A-Za-z\u0600-\u06ff]", name):
+            bad += 1
+            continue
+        bon = [(int(a), int(b)) for a, b in BON.findall(get("bonus")) if int(a) > 0]
+        dm = re.findall(r"\d+", get("disc"))
+        cash = 'كاش' in ln.replace(' ', '') or 'cash' in ln.lower()
+        rows.append(dict(wh=wh, code=code or None, name=' '.join(name.split()), exp=norm_exp(get("exp")),
+                         bonus=bon, disc=int(dm[0]) if dm else 0, price=price, cash=cash))
+    return rows, bad
