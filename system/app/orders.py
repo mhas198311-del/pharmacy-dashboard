@@ -3,7 +3,7 @@ suppliers: arrival remarks with skip / save). Reads PURCHASE_LINES (invoice
 lines of the last 60 days) and AGENT_BONUS from the sync."""
 from datetime import datetime, timedelta, date
 from . import db
-from .galaxy import _rows, _no, _name, _num
+from .galaxy import _rows, _no, _name, _num, cached
 from .models import OrderLine, ArrivalCheck, Warehouse
 
 LATE_DAYS = 7          # confirmed and not arrived after 7 days = late (red), mohamad 10-12
@@ -30,6 +30,15 @@ def _bonus_ratio(b):
     return best
 
 
+def _invoice_index():
+    """(agent by name, {(agent, item): invoice lines}), rebuilt after each sync."""
+    agents_by_name = {_name(d): _no(d) for d in _rows("MEDICINE_AGENT")}
+    inv = {}
+    for d in _rows("PURCHASE_LINES"):
+        inv.setdefault((_no(d), str(d.get("MEDICINE_NO"))), []).append(d)
+    return agents_by_name, inv
+
+
 def sent_orders(today=None, keep_done=False):
     """Confirmed orders until they arrive complete (mohamad 10-12):
     [{wh, sent, agent, lines: [{line, got, remarks, diff}], arrived, partial,
@@ -41,10 +50,7 @@ def sent_orders(today=None, keep_done=False):
     if not lines:
         return []
     whs = {w.name: w for w in Warehouse.query.all()}
-    agents_by_name = {_name(d): _no(d) for d in _rows("MEDICINE_AGENT")}
-    inv = {}
-    for d in _rows("PURCHASE_LINES"):
-        inv.setdefault((_no(d), str(d.get("MEDICINE_NO"))), []).append(d)
+    agents_by_name, inv = cached(_invoice_index)
     done = {c.key: c.state for c in ArrivalCheck.query.all()}
     groups = {}
     for l in lines:

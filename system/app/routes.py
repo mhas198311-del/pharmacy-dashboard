@@ -313,12 +313,12 @@ def screen(name):
                                                   Cheque.status.in_(("صادر", "مسلّم"))).count() if pick else 0
         ctx["tab"] = request.args.get("tab", "statement")
         if ctx["sup"] and ctx["tab"] in ("stock", "expiring"):
-            ctx["wh"], ctx["exp"] = galaxy.supplier_stock(pick)
+            ctx["wh"], ctx["exp"] = galaxy.cached(galaxy.supplier_stock, pick)
         elif ctx["sup"] and ctx["tab"] == "notes":
             from .models import SupplierNote
             ctx["notes"] = SupplierNote.query.filter_by(agent_no=pick).order_by(SupplierNote.at.desc()).limit(200).all()
         elif ctx["sup"] and ctx["tab"] == "returns":
-            ctx["rets"] = galaxy.pending_returns(pick)
+            ctx["rets"] = galaxy.cached(galaxy.pending_returns, pick)
         elif ctx["sup"] and ctx["tab"] == "short":
             ctx["short"] = next((g for g in galaxy.cached(galaxy.shortages) if g["agent"] == pick), None)
     return render_template("viewer.html", name=name, meta=m,
@@ -776,6 +776,15 @@ def _drafts():
     return sorted(groups.items()), len(drafts), reps
 
 
+def _agent_bonus():
+    """{agent: {item: last AGENT_BONUS row}} (built once per sync)."""
+    from . import galaxy
+    out = {}
+    for d in galaxy._rows("AGENT_BONUS"):
+        out.setdefault(galaxy._no(d), {})[str(d.get("MEDICINE_NO"))] = d
+    return out
+
+
 def _admin_ctx(name):
     """Data for the admin phone screens."""
     from datetime import date
@@ -805,18 +814,14 @@ def _admin_ctx(name):
             ctx["rows"] = g["rows"] if g else []
             ctx["agent_name"] = det["name"]
             notes = SupplierNote.query.filter_by(agent_no=a).order_by(SupplierNote.at.desc()).limit(100).all()
-            wh, exp = galaxy.supplier_stock(a)
-            rets = galaxy.pending_returns(a)
+            wh, exp = galaxy.cached(galaxy.supplier_stock, a)     # Galaxy-only: kept until the next sync
+            rets = galaxy.cached(galaxy.pending_returns, a)
             ctx.update(notes=notes, wh=wh, exp=exp, rets=rets)
             ctx["counts"] = {"short": len(ctx["rows"]), "notes": len(notes),
                              "dmg": len(wh), "ret": len(rets)}
             if tab == "short" and ctx["rows"]:
                 ctx["offers"], _s = matching.offers_and_suggestions(short)
-                ab = {}
-                for d in galaxy._rows("AGENT_BONUS"):
-                    if galaxy._no(d) == a:
-                        ab[str(d.get("MEDICINE_NO"))] = d
-                ctx["ab"] = ab
+                ctx["ab"] = galaxy.cached(_agent_bonus).get(a, {})
     elif name == "AdminStatement":
         ctx["det"] = galaxy.supplier_detail(a) if a else None
     elif name == "AdminReturns":
@@ -849,7 +854,7 @@ def _admin_ctx(name):
                 q = q.filter_by(agent_no=a)
             ctx["notes"] = q.order_by(SupplierNote.at.desc()).limit(100).all()
         elif a:
-            ctx["wh"], ctx["exp"] = galaxy.supplier_stock(a)
+            ctx["wh"], ctx["exp"] = galaxy.cached(galaxy.supplier_stock, a)
     elif name == "AdminCheques":
         from . import cheques as chq
         from .models import Cheque
