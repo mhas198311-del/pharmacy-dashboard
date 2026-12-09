@@ -255,3 +255,17 @@ def seed_if_empty():
             u.set_password(pw)
         db.session.add(u)
     db.session.commit()
+
+
+class Offer(db.Model):
+    """Near-expiry shelf item put on discount (marketing)."""
+    __tablename__ = "offers"
+    id = db.Column(db.Integer, primary_key=True)
+    medicine_no = db.Column(db.String(32), nullable=False)
+    name = db.Column(db.String(160))
+    branch = db.Column(db.String(20))
+    expiry = db.Column(db.String(10))
+    qty = db.Column(db.Float)
+    pct = db.Column(db.Integer, default=25)
+    status = db.Column(db.String(10), default="on")         # on | ended | skip
+    at = db.Column(db.DateTime, server_default=db.func.now())

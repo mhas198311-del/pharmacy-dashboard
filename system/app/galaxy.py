@@ -350,3 +350,56 @@ def item_stock(no):
             br = "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o"
             out[br] += _boxes(it, d.get("QTY_TYPE"), _num(d.get("QTY")))
     return {k: round(v, 1) for k, v in out.items()}
+
+
+MEDICINE_SPECS = {"1", "24", "27", "29"}     # PRODUCT_SPECIFICATION codes that are drugs
+
+
+_CACHE = {}
+
+
+def cached(fn, *args):
+    """Result of fn(*args), recomputed only after a new sync (or a new day)."""
+    from .models import SyncLog
+    last = db.session.query(db.func.max(SyncLog.id)).scalar()
+    key = (fn.__name__, args)
+    hit = _CACHE.get(key)
+    stamp = (last, date.today())
+    if not hit or hit[0] != stamp:
+        hit = _CACHE[key] = (stamp, fn(*args))
+    return hit[1]
+
+
+def marketing_candidates(months=6, today=None):
+    """Non-medicine shelf lots (both branches) expiring within `months` that
+    won't sell by themselves before expiry at the current sales rate.
+    Returns (candidates, sells_alone_count)."""
+    today = today or date.today()
+    lo, hi = today.isoformat(), _add_months(today, months).isoformat()
+    items, sales, _stock = _sales_stock()
+    lots = {}
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        exp = str(d.get("EXPIRE_DATE") or "")[:10]
+        no = str(d.get("MEDICINE_NO"))
+        it = items.get(no)
+        if (it is None or str(it.get("PRODUCT_SPEC_CODE")) in MEDICINE_SPECS
+                or str(d.get("MEDICINE_PLACE_CODE")) not in ("1", "3") or not (lo <= exp <= hi)):
+            continue
+        br = "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o"
+        q = _boxes(it, d.get("QTY_TYPE"), _num(d.get("QTY")))
+        if q > 0:
+            lots[(no, br, exp)] = lots.get((no, br, exp), 0) + q
+    out, alone = [], 0
+    for (no, br, exp), q in lots.items():
+        s = sales.get((no, br)) or {"q30": 0.0, "q365": 0.0}
+        rate = max(s["q365"] / 12, s["q30"])                 # boxes per month
+        left = (date.fromisoformat(exp) - today).days / 30
+        if rate * left >= q:
+            alone += 1
+            continue
+        out.append({"no": no, "name": (items[no].get("TRADE_NAME") or no).strip(),
+                    "branch": "Pharmacity" if br == "ph" else "H2O", "exp": exp,
+                    "expiry": exp[5:7] + "/" + exp[:4], "qty": round(q, 1),
+                    "rate": round(rate, 1), "price": items[no].get("PUBLIC_PRICE")})
+    out.sort(key=lambda r: (r["exp"], r["name"].lower()))
+    return out, alone

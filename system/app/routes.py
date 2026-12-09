@@ -45,7 +45,7 @@ GROUPS = [
 
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
-                "StaffRequest", "StaffSupply"}
+                "StaffRequest", "StaffSupply", "Main", "PCMarketing"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -107,6 +107,35 @@ def screen(name):
     ctx = {}
     from .staff import screen_ctx
     ctx.update(screen_ctx(name))
+    if name == "Main":
+        from datetime import date, datetime, timedelta
+        from . import galaxy
+        from .models import Cheque, StaffRequest, TimeEntry, ItemRequest, Offer
+        now = datetime.utcnow() + timedelta(hours=3)
+        today = now.date()
+        months = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب",
+                  "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"]
+        days = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+        ctx["greet"] = "صباح الخير" if now.hour < 12 else "مساء الخير"
+        ctx["today_txt"] = "%s %d %s %d" % (days[today.weekday()], today.day, months[today.month - 1], today.year)
+        done = {(o.medicine_no, o.branch, o.expiry) for o in Offer.query.filter(Offer.status != "ended")}
+        cands = galaxy.cached(galaxy.marketing_candidates)[0]
+        ctx["home"] = {
+            "sup": Cheque.query.filter(Cheque.status.in_(("صادر", "مسلّم")),
+                                       Cheque.due_date <= today + timedelta(days=7)).count()
+                   + ItemRequest.query.filter_by(urgent=True, status="open").count(),
+            "ins": 0,
+            "staff": StaffRequest.query.filter_by(status="pending").count()
+                     + TimeEntry.query.filter_by(status="pending").count(),
+            "mkt": sum(1 for c in cands if (c["no"], c["branch"], c["exp"]) not in done)}
+    if name == "PCMarketing":
+        from . import galaxy
+        from .models import Offer
+        ctx["mk_tab"] = request.args.get("tab", "cand")
+        done = {(o.medicine_no, o.branch, o.expiry) for o in Offer.query.filter(Offer.status != "ended")}
+        cands, ctx["alone"] = galaxy.cached(galaxy.marketing_candidates)
+        ctx["cands"] = [c for c in cands if (c["no"], c["branch"], c["exp"]) not in done]
+        ctx["offers"] = Offer.query.filter_by(status="on").order_by(Offer.expiry).all()
     if name == "PCOrders":
         from datetime import timedelta
         from . import galaxy
@@ -398,6 +427,36 @@ def api_suppliers():
         abort(403)
     from . import galaxy
     return {"suppliers": galaxy.suppliers()}
+
+
+@bp.route("/offers/save", methods=["POST"])
+@login_required
+def offers_save():
+    """Approve ticked near-expiry candidates as offers, skip one, or end an offer."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import Offer
+    from . import galaxy
+    f = request.form
+    if f.get("end"):
+        o = db.session.get(Offer, int(f["end"]))
+        if o:
+            o.status = "ended"
+        db.session.commit()
+        return redirect(url_for("main.screen", name="PCMarketing", tab="on"))
+    keys = [f["skip"]] if f.get("skip") else (f.getlist("pick") if f.get("approve") else [])
+    if keys:
+        cands = {(c["no"], c["branch"], c["exp"]): c for c in galaxy.cached(galaxy.marketing_candidates)[0]}
+        for k in keys:
+            c = cands.get(tuple(k.split("|")))
+            if not c:
+                continue
+            db.session.add(Offer(medicine_no=c["no"], name=c["name"], branch=c["branch"], expiry=c["exp"],
+                                 qty=c["qty"], pct=int(f.get("pct|" + k) or 25),
+                                 status="skip" if f.get("skip") else "on"))
+        db.session.commit()
+        flash("انحفظ ✓ (%d)" % len(keys))
+    return redirect(url_for("main.screen", name="PCMarketing"))
 
 
 @bp.route("/api/stock/<no>")

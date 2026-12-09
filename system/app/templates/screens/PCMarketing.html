@@ -16,34 +16,63 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
   </nav>
   <main style="flex-grow: 1; padding: 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; background: #F5F9FC; overflow: hidden">
-    <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC"><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700">مرشحين للعرض <span style="background: #C62828; color: #FFFFFF; border-radius: 10px; padding: 0 7px; font-size: 12px">٥</span></a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">على العرض</a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">عروض الموردين</a><a href="#" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">البوستات <span style="background: #C62828; color: #FFFFFF; border-radius: 10px; padding: 0 7px; font-size: 12px">١</span></a><a href="{{ url_for('main.print_near_expiry') }}" style="padding: 9px 2px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">قريب الانتهاء 🖨</a></div>
+    <style>
+      .mk-tab{padding:9px 2px;font-size:15px;border-bottom:3px solid transparent;color:#4A5D6E;text-decoration:none}
+      .mk-tab.on{border-bottom-color:#1572A8;color:#0B3C5D;font-weight:700}
+      .mk-n{background:#C62828;color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
+      .mk th{padding:8px 8px;font-size:12px;font-weight:700;color:#0B3C5D;background:#E3F1FA;text-align:center;position:sticky;top:0}
+      .mk td{padding:6px 8px;border-top:1px solid #EEF3F7;font-size:13px;text-align:center}
+      .mk input,.mk select{height:26px;border:1px solid #D5E2EC;border-radius:6px;font:inherit;font-size:12px;padding:0 4px}
+      .mk-b{height:34px;padding:0 16px;border:0;border-radius:8px;background:#1572A8;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+      .mk-b.sm{height:26px;padding:0 10px;font-size:12px}.mk-b.no{background:#fff;color:#4A5D6E;border:1px solid #D5E2EC}
+    </style>
+    <div style="display: flex; gap: 22px; border-bottom: 1px solid #D5E2EC">
+      <a href="?tab=cand" class="mk-tab{{' on' if mk_tab=='cand'}}">مرشحين للعرض <span class="mk-n">{{ cands|length }}</span></a>
+      <a href="?tab=on" class="mk-tab{{' on' if mk_tab=='on'}}">على العرض <span class="mk-n" style="background:#1572A8">{{ offers|length }}</span></a>
+      <a href="{{ url_for('main.print_near_expiry') }}" class="mk-tab">قريب الانتهاء 🖨</a>
+    </div>
     <div style="display: flex; gap: 14px; flex-grow: 1; min-height: 0">
       <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden; min-width: 0; display: flex; flex-direction: column">
-        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 14px"><span style="font-weight: 700; color: #0B3C5D">مرشحين هالأسبوع</span><span style="font-size: 12px; color: #6B7C8C">على الرف · بينتهي خلال ٦ شهور · مش أدوية</span></div>
-        <table style="width: 100%; border-collapse: collapse">
-          <thead><tr><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; width: 40px"></th><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الصنف</th><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الفرع</th><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الانتهاء</th><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">على الرف</th><th style="padding: 8px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">العرض</th></tr></thead>
-          <tbody><tr><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #1572A8"></td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600" dir="ltr">Vichy Mineral 89 50ml</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">H2O</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٠٤/٢٠٢٧</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٣</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; font-weight: 700; color: #1572A8">٢٥٪</td></tr><tr><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #1572A8"></td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600" dir="ltr">Solgar Vitamin C 1000</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">H2O</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٠٥/٢٠٢٧</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٢</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; font-weight: 700; color: #1572A8">٢٥٪</td></tr><tr><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #1572A8"></td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600" dir="ltr">Bioderma Sensibio H2O 250</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">Pharmacity</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٠٣/٢٠٢٧</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٤</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; font-weight: 700; color: #1572A8">٢٥٪</td></tr><tr><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px"><input type="checkbox"  style="width: 18px; height: 18px; accent-color: #1572A8"></td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600" dir="ltr">Centrum Women 30 tab</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">H2O</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٠٥/٢٠٢٧</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٢</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; font-weight: 700; color: #1572A8">٢٥٪</td></tr><tr><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px"><input type="checkbox" checked style="width: 18px; height: 18px; accent-color: #1572A8"></td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; text-align: right; font-weight: 600" dir="ltr">Eucerin Sun Gel SPF50</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">Pharmacity</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٠٢/٢٠٢٧</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px">٥</td><td style="padding: 7px 8px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13px; font-weight: 700; color: #1572A8">٢٥٪</td></tr></tbody>
+      {% if mk_tab == 'cand' %}
+        <form method="post" action="{{ url_for('main.offers_save') }}" style="display:flex;flex-direction:column;min-height:0;flex-grow:1">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;gap:10px">
+          <span style="font-weight:700;color:#0B3C5D">مرشحين</span>
+          <span style="font-size:12px;color:#6B7C8C;flex-grow:1">على الرف · بينتهي خلال ٦ شهور · مش أدوية · ما رح ينباع لحاله قبل الانتهاء ({{ alone }} صنف بينباعوا لحالهم وانشالوا)</span>
+          <input class="mk" placeholder="بحث" style="height:30px;border:1px solid #D5E2EC;border-radius:8px;padding:0 8px;width:160px" dir="ltr">
+        </div>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="mk" style="width:100%;border-collapse:collapse">
+          <thead><tr><th><input type="checkbox" onclick="document.querySelectorAll('.mk-c').forEach(c=>{if(c.closest('tr').style.display!='none')c.checked=this.checked})"></th><th style="text-align:right">الصنف</th><th>الفرع</th><th>الانتهاء</th><th>على الرف</th><th>مبيع شهري</th><th>السعر</th><th>الخصم</th><th></th></tr></thead>
+          <tbody>
+          {% for r in cands %}{% set k = r.no ~ '|' ~ r.branch ~ '|' ~ r.exp %}
+          <tr><td><input type="checkbox" class="mk-c" name="pick" value="{{ k }}"></td><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.branch }}</td>
+            <td style="">{{ r.expiry }}</td><td>{{ r.qty|round(1) }}</td><td>{{ r.rate }}</td><td>{{ r.price or '' }}</td>
+            <td><select name="pct|{{ k }}">{% for p in [10,15,20,25,30,40,50] %}<option {{'selected' if p==25}}>{{p}}</option>{% endfor %}</select>٪</td>
+            <td><button class="mk-b sm no" name="skip" value="{{ k }}" title="ما بدي عرض عليه">تخطي</button></td></tr>
+          {% else %}<tr><td colspan="9" style="color:#6B7C8C">ما في مرشحين</td></tr>{% endfor %}
+          </tbody>
         </table>
-        <div style="padding: 10px 14px; border-top: 1px solid #EEF3F7; font-size: 13px; color: #4A5D6E; display: flex; gap: 18px"><span>انشالوا: <a href="#" style="color: #1572A8; font-weight: 600">٣ لقائمة الإرجاع</a></span><a href="#" style="color: #1572A8; font-weight: 600">٢ لقائمة التحويل</a><a href="#" style="color: #1572A8; font-weight: 600">٤ بينباعوا لحالهم</a></div>
-        <div style="margin-top: auto; padding: 12px 14px; display: flex; gap: 10px; justify-content: flex-start; border-top: 1px solid #EEF3F7">
-          <button type="button" style="height: 38px; padding: 0 16px; border: 0; border-radius: 10px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">اعتمد المعلّم (٤)</button>
-          <span style="font-size: 12px; color: #6B7C8C; align-self: center">بيروح للبوست الأسبوعي، وقائمة الخصم للموظفين على الكاشير</span>
         </div>
+        <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid #EEF3F7">
+          <button class="mk-b" name="approve" value="1">اعتمد المعلّم</button>
+          <span style="font-size:12px;color:#6B7C8C">بيروح لقائمة "على العرض" (الخصم للموظفين على الكاشير). البوستات بنربطها بعدين.</span>
+        </div>
+        </form>
+      {% else %}
+        <div style="padding:10px 14px;font-weight:700;color:#0B3C5D">على العرض</div>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="mk" style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:right">الصنف</th><th>الفرع</th><th>الانتهاء</th><th>الكمية وقت العرض</th><th>الخصم</th><th>من</th><th></th></tr></thead>
+          <tbody>
+          {% for o in offers %}
+          <tr><td style="text-align:right" dir="ltr">{{ o.name }}</td><td>{{ o.branch }}</td><td>{{ o.expiry[5:7] }}/{{ o.expiry[:4] }}</td><td>{{ o.qty|round(1) }}</td><td>{{ o.pct }}٪</td><td>{{ o.at.strftime('%d/%m') if o.at }}</td>
+            <td><form method="post" action="{{ url_for('main.offers_save') }}"><button class="mk-b sm no" name="end" value="{{ o.id }}">أنهي العرض</button></form></td></tr>
+          {% else %}<tr><td colspan="7" style="color:#6B7C8C">ما في عروض شغالة</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% endif %}
       </section>
-      <aside style="width: 280px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column">
-        <div style="padding: 10px 12px; background: #F8FBFD; font-weight: 700; color: #0B3C5D">البوست الأسبوعي</div>
-        <div style="margin: 12px; border-radius: 12px; aspect-ratio: 1; background: linear-gradient(135deg, #0B3C5D, #1572A8); color: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 14px; box-sizing: border-box">
-          <span style="font-size: 13px; letter-spacing: 1px" dir="ltr">H2O PHARMACY</span>
-          <span style="font-size: 30px; font-weight: 700" dir="ltr">25% OFF</span>
-          <span style="font-size: 13px" dir="ltr">Vichy · Solgar · Bioderma · Eucerin</span>
-          <span style="font-size: 13px; color: #CFE3F0">خصم ٢٥٪ لحد ما تخلص الكمية</span>
-        </div>
-        <div style="padding: 0 12px; font-size: 12px; color: #4A5D6E">فيسبوك + إنستغرام · ستوري لكل صنف</div>
-        <div style="margin-top: auto; padding: 12px; display: flex; gap: 8px">
-          <button type="button" style="flex-grow: 1; height: 36px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">إرسال للمراجعة</button>
-          <button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #D5E2EC; border-radius: 8px; background: #FFFFFF; color: #4A5D6E; font: inherit; font-size: 14px">تعديل</button>
-        </div>
-      </aside>
     </div>
  </main>
 </div>
