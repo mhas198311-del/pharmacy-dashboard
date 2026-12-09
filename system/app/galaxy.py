@@ -310,8 +310,8 @@ def shortages(today=None):
 
 def supply(today=None):
     """Pharmacity supply list from H2O and the stagnant return list.
-    send = Pharmacity need until the target date - its stock, capped by what
-    H2O holds on sale. back = in Pharmacity, not sold there for 6 months,
+    send = Pharmacity need until the target date - its stock when H2O's surplus
+    covers it; otherwise both stocks are split by each branch's sales rate. back = in Pharmacity, not sold there for 6 months,
     and H2O needs it or has none."""
     today = today or date.today()
     days = (target_date(today) - today).days
@@ -322,11 +322,18 @@ def supply(today=None):
         ph, h2o = stock.get((no, "ph"), 0.0), stock.get((no, "h2o"), 0.0)
         name = (it.get("TRADE_NAME") or no).strip()
         if ph_s:
-            want = _need(ph_s, days) - ph
+            n_ph, n_h = _need(ph_s, days), _need(h_s, days)
+            want = n_ph - ph
+            surplus = h2o - n_h
+            if surplus < want:   # H2O can't cover it all: split both stocks by sales rate
+                r_ph = max(ph_s["q365"] / 12, ph_s["q30"])
+                r_h = max(h_s["q365"] / 12, h_s["q30"]) if h_s else 0.0
+                share = (ph + h2o) * r_ph / (r_ph + r_h) if r_ph + r_h else 0.0
+                want = min(want, share - ph)
             q = int(min(want, h2o) + 0.5)
             if q >= 1:
                 send.append({"no": no, "name": name, "qty": q, "ph": round(ph, 1),
-                             "h2o": round(h2o, 1), "short": h2o < want})
+                             "h2o": round(h2o, 1), "short": surplus < n_ph - ph})
         if ph >= 1 and (not ph_s or ph_s["q180"] <= 0):
             if h2o <= 0 or _need(h_s, days) > h2o:
                 back.append({"no": no, "name": name, "qty": int(ph), "h2o": round(h2o, 1)})

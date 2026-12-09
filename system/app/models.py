@@ -57,7 +57,8 @@ class MatchLink(db.Model):
     supplier = db.Column(db.String(120), default="")      # supplier/warehouse the name came from
     raw_name = db.Column(db.String(255), nullable=False)   # the supplier's own text
     medicine_no = db.Column(db.String(32))                 # our MEDICINE_CARD item (null if ignored)
-    status = db.Column(db.String(16), default="linked")    # linked | ignored
+    status = db.Column(db.String(16), default="linked")    # linked | ignored | rejected
+    code = db.Column(db.String(20))                        # warehouse's own item code
     at = db.Column(db.DateTime, server_default=db.func.now())
     by = db.Column(db.String(120))
     __table_args__ = (db.UniqueConstraint("supplier", "raw_name",
@@ -238,6 +239,8 @@ def migrate():
         for col, typ in add.items():
             if col not in have:
                 con.execute(text("ALTER TABLE users ADD COLUMN %s %s" % (col, typ)))
+        if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:
+            con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
 
 
 def seed_if_empty():
@@ -269,3 +272,29 @@ class Offer(db.Model):
     pct = db.Column(db.Integer, default=25)
     status = db.Column(db.String(10), default="on")         # on | ended | skip
     at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class PriceList(db.Model):
+    """One uploaded warehouse price list (only the latest one's rows are kept)."""
+    __tablename__ = "price_lists"
+    id = db.Column(db.Integer, primary_key=True)
+    wh = db.Column(db.String(40), nullable=False)
+    filename = db.Column(db.String(200))
+    rows = db.Column(db.Integer, default=0)
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+class PriceRow(db.Model):
+    __tablename__ = "price_rows"
+    id = db.Column(db.Integer, primary_key=True)
+    list_id = db.Column(db.Integer, index=True)
+    wh = db.Column(db.String(40), index=True)
+    code = db.Column(db.String(20))
+    name = db.Column(db.String(200))
+    exp = db.Column(db.String(7))                           # YYYY-MM
+    bonus = db.Column(db.String(60))                        # "5+1,10+3"
+    disc = db.Column(db.Integer, default=0)
+    price = db.Column(db.Float)
+    unit = db.Column(db.Float)                              # net price per box
+    cash = db.Column(db.Boolean, default=False)

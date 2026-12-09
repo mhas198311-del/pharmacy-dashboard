@@ -166,7 +166,7 @@ def screen_ctx(name):
         if name == "StaffSupply":
             from . import galaxy
             from .models import SyncLog
-            ctx["supply"] = galaxy.supply(today)
+            ctx["supply"] = galaxy.cached(galaxy.supply)
             ctx["urgent"] = ItemRequest.query.filter_by(branch="Pharmacity", urgent=True, status="open").all()
             last = SyncLog.query.order_by(SyncLog.at.desc()).first()
             ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%d/%m %H:%M") if last else "—"

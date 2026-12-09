@@ -15,60 +15,30 @@
     <a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; color: #DCEBF5; font-size: 16px">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14.1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>الإعدادات</a>
   </nav>
-  <main s  <main style="flex-grow: 1; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; background: #F5F9FC; overflow: hidden">
-    <header style="display: flex; align-items: center; justify-content: space-between">
-      <div style="display: flex; flex-direction: column; gap: 2px">
-        <span style="font-size: 13px; color: #4A5D6E">الموردين</span>
-        <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #0B3C5D">المطابقة مع أصنافنا</h1>
-      </div>
-      <span style="font-size: 14px; color: #2E7D32; font-weight: 600">انربط اليوم: ١٢ اسم ✓</span>
+  <main style="flex-grow: 1; padding: 24px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; background: #F5F9FC; overflow: hidden">
+    <style>
+      .ml th{padding:8px;font-size:12px;font-weight:700;color:#0B3C5D;background:#E3F1FA;text-align:center;position:sticky;top:0}
+      .ml td{padding:7px 8px;border-top:1px solid #EEF3F7;font-size:13.5px;text-align:center}
+      .ml-b{height:30px;padding:0 12px;border:0;border-radius:8px;background:#1572A8;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+      .ml-b.no{background:#fff;color:#A61B1B;border:1px solid #E8C4C4}
+      .ml-in{height:34px;border:1px solid #D5E2EC;border-radius:8px;font:inherit;font-size:13px;padding:0 8px;background:#fff}
+    </style>
+    <header style="display: flex; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #4A5D6E">الموردين</span>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #0B3C5D">المطابقة مع أصنافنا</h1></div>
+      <span style="font-size:13px;color:#1F6B3A;font-weight:600">انربط اليوم: {{ linked_today }} ✓ · بحاجة تأكيد: {{ sugg|length }}</span>
     </header>
-    <div style="display: flex; gap: 24px; align-items: center; border-bottom: 1px solid #D5E2EC"><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid #1572A8; color: #0B3C5D; font-weight: 700">بحاجة ربط <span style="font-size: 13px; color: #6B7C8C">(٣٢)</span></a><a href="#" style="padding: 10px 4px; font-size: 15px; border-bottom: 3px solid transparent; color: #4A5D6E">مش من أصنافنا <span style="font-size: 13px; color: #6B7C8C">(٨٤٠)</span></a><span style="flex-grow: 1"></span><input placeholder="ابحث باسم المستودع" style="width: 220px; height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px"></div>
-    <div style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden">
-      <div style="padding: 14px 16px; background: #FBFDFE; display: flex; flex-direction: column; gap: 12px; border-right: 4px solid #1572A8">
-        <div style="display: flex; align-items: center; gap: 14px; font-size: 14px">
-          <span dir="ltr" style="width: 230px; font-weight: 700; font-size: 15px; text-align: right">REPARIL 40 DRG</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">الحوت</span>
-          <span style="flex-grow: 1"></span><span style="color: #6B7C8C">▾</span>
-        </div>
-        <span style="font-size: 13px; font-weight: 600; color: #0B3C5D">اختار الاسم الصح من أصنافنا:</span>
-        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><label style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #1572A8; border-radius: 8px; background: #EEF5FB; font-size: 14px"><input type="radio" name="s1" checked style="width: 18px; height: 18px; accent-color: #1572A8"><span dir="ltr" style="font-weight: 600">Reparil tab</span><span style="color: #6B7C8C; font-size: 12px">رقم ٢٢٦٥٩</span></label><label style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #D5E2EC; border-radius: 8px; background: #FFFFFF; font-size: 14px"><input type="radio" name="s1"  style="width: 18px; height: 18px; accent-color: #1572A8"><span dir="ltr" style="font-weight: 600">Reparil gel 40g</span><span style="color: #6B7C8C; font-size: 12px">رقم ٢٢٦٦٠</span></label><label style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #D5E2EC; border-radius: 8px; background: #FFFFFF; font-size: 14px"><input type="radio" name="s1"  style="width: 18px; height: 18px; accent-color: #1572A8"><span dir="ltr" style="font-weight: 600">Reparil N gel</span><span style="color: #6B7C8C; font-size: 12px">رقم ٣١٠٤٢</span></label></div>
-        <div style="display: flex; gap: 10px; align-items: center">
-          <input placeholder="مش موجود؟ ابحث بكل أصنافنا أو اكتب اسم جديد" style="flex-grow: 1; height: 38px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 14px">
-          <button type="button" style="height: 38px; padding: 0 16px; border: 1px solid #D5E2EC; border-radius: 8px; background: #FFFFFF; color: #4A5D6E; font: inherit; font-size: 14px">تجاهل</button>
-          <button type="button" style="height: 38px; padding: 0 22px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">حفظ</button>
-        </div>
-      </div>
-      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #EEF3F7; font-size: 14px">
-        <span dir="ltr" style="width: 230px; font-weight: 600; text-align: right">AUGMENTIN 1GM 14TAB</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">الساري</span>
-        <span style="flex-grow: 1; color: #4A5D6E">المقترح: <span dir="ltr" style="color: #10263A; font-weight: 600">Augmentin 1g tab</span> <span style="font-size: 12px">رقم ١٠٤٥٥</span></span>
-        <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">حفظ المقترح</button>
-        <span style="color: #6B7C8C">◂</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #EEF3F7; font-size: 14px">
-        <span dir="ltr" style="width: 230px; font-weight: 600; text-align: right">PANADOL XTRA 24</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">ابن خلدون</span>
-        <span style="flex-grow: 1; color: #4A5D6E">المقترح: <span dir="ltr" style="color: #10263A; font-weight: 600">Panadol Extra 24 tab</span> <span style="font-size: 12px">رقم ٨٨١٢</span></span>
-        <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">حفظ المقترح</button>
-        <span style="color: #6B7C8C">◂</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #EEF3F7; font-size: 14px">
-        <span dir="ltr" style="width: 230px; font-weight: 600; text-align: right">VIT D3 DROPS 10 ML</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">وسم</span>
-        <span style="flex-grow: 1; color: #4A5D6E">المقترح: <span dir="ltr" style="color: #10263A; font-weight: 600">Vitamin D3 drops 10ml</span> <span style="font-size: 12px">رقم ٤٥٢١٠</span></span>
-        <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">حفظ المقترح</button>
-        <span style="color: #6B7C8C">◂</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #EEF3F7; font-size: 14px">
-        <span dir="ltr" style="width: 230px; font-weight: 600; text-align: right">VOLTAREN EMULGEL 50 GM</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">الشرايعة</span>
-        <span style="flex-grow: 1; color: #4A5D6E">المقترح: <span dir="ltr" style="color: #10263A; font-weight: 600">Voltaren Emulgel 50g</span> <span style="font-size: 12px">رقم ١٢٠٣٣</span></span>
-        <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">حفظ المقترح</button>
-        <span style="color: #6B7C8C">◂</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-top: 1px solid #EEF3F7; font-size: 14px">
-        <span dir="ltr" style="width: 230px; font-weight: 600; text-align: right">OMEGA 3 1000 MG 60CAP</span><span style="font-size: 12px; background: #E3F1FA; color: #1572A8; border-radius: 6px; padding: 2px 8px">القيمة</span>
-        <span style="flex-grow: 1; color: #4A5D6E">المقترح: <span dir="ltr" style="color: #10263A; font-weight: 600">Omega 3 1000mg cap</span> <span style="font-size: 12px">رقم ٣٩٩٠١</span></span>
-        <button type="button" style="height: 32px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">حفظ المقترح</button>
-        <span style="color: #6B7C8C">◂</span>
-      </div>
+    <div style="display:flex;gap:10px;align-items:center"><input class="ml-in" placeholder="بحث" dir="ltr" style="width:260px"><span style="font-size:12px;color:#6B7C8C">بس النواقص: لكل صنف ناقص ومستودع، أقرب اسم بقائمته. "صح" بيربطه للأبد، "غلط" ما بيرجع يطلع.</span></div>
+    <div style="background:#FFFFFF;border:1px solid #D5E2EC;border-radius:14px;overflow:auto;flex-grow:1;min-height:0">
+      <table class="ml" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right">صنفنا</th><th>المستودع</th><th style="text-align:right">الاسم عند المستودع</th><th>السعر</th><th>الانتهاء</th><th>التشابه</th><th></th></tr></thead>
+        <tbody>{% for s in sugg %}
+        <tr style="{{ 'background:#FFF8E6' if s.review }}"><td style="text-align:right;font-weight:600" dir="ltr">{{ s.item }}</td><td>{{ s.wh }}</td>
+          <td style="text-align:right" dir="ltr">{{ s.row.name }}</td><td>{{ s.row.price }}</td><td>{{ s.row.exp or '' }}</td>
+          <td>{{ (s.score*100)|round|int }}%{% if s.review %} <span style="color:#B26A00;font-size:11px">راجع الحجم</span>{% endif %}</td>
+          <td style="white-space:nowrap"><form method="post" action="{{ url_for('main.match_decide') }}" style="display:inline"><input type="hidden" name="row" value="{{ s.row.id }}"><input type="hidden" name="no" value="{{ s.no }}"><button class="ml-b" name="ok" value="1">صح</button> <button class="ml-b no" name="ok" value="0">غلط</button></form></td></tr>
+        {% else %}<tr><td colspan="7" style="color:#6B7C8C">ما في اشي بحاجة تأكيد{{ ' (ارفع قوائم المستودعات أول)' if not sugg }}</td></tr>{% endfor %}</tbody>
+      </table>
     </div>
-    <p style="margin: 0; font-size: 13px; color: #4A5D6E">الربط بينحفظ للأبد، والمرة الجاية النظام بيتعرف على الاسم لحاله.</p>
   </main>
 </div>

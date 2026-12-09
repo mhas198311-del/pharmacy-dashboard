@@ -45,7 +45,7 @@ GROUPS = [
 
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
-                "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports"}
+                "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
@@ -170,11 +170,24 @@ def screen(name):
         cands, ctx["alone"] = galaxy.cached(galaxy.marketing_candidates)
         ctx["cands"] = [c for c in cands if (c["no"], c["branch"], c["exp"]) not in done]
         ctx["offers"] = Offer.query.filter_by(status="on").order_by(Offer.expiry).all()
+    if name == "PCLists":
+        from . import matching, pricelists
+        ctx["lists"] = matching.lists_summary()
+        ctx["whs"] = pricelists.WAREHOUSES
+    if name == "PCMatching":
+        from . import galaxy, matching
+        offers, sugg = matching.offers_and_suggestions(galaxy.cached(galaxy.shortages))
+        ctx["sugg"] = sugg
+        ctx["linked_today"] = MatchLink.query.filter(
+            MatchLink.at >= __import__("datetime").datetime.utcnow().replace(hour=0, minute=0)).count()
     if name == "PCOrders":
         from datetime import timedelta
         from . import galaxy
-        ctx["short"] = galaxy.shortages()
+        from . import matching
+        ctx["short"] = galaxy.cached(galaxy.shortages)
         ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
+        ctx["offers"], sugg = matching.offers_and_suggestions(ctx["short"])
+        ctx["need_match"] = {s["no"] for s in sugg}
         t = galaxy.target_date()
         ctx["target"] = "%d/%d" % (t.day, t.month)
         last = SyncLog.query.order_by(SyncLog.at.desc()).first()
@@ -491,6 +504,43 @@ def offers_save():
         db.session.commit()
         flash("انحفظ ✓ (%d)" % len(keys))
     return redirect(url_for("main.screen", name="PCMarketing"))
+
+
+@bp.route("/lists/upload", methods=["POST"])
+@login_required
+def lists_upload():
+    if current_user.role != "admin":
+        abort(403)
+    from . import matching
+    done = []
+    for f in request.files.getlist("files"):
+        if not f.filename:
+            continue
+        try:
+            wh, n = matching.save_list(f.read(), f.filename, request.form.get("wh") or None, current_user.name)
+            done.append("%s: %d صنف" % (wh, n))
+        except Exception as e:   # bad/unknown file: tell him, keep the others
+            db.session.rollback()
+            done.append("%s: %s" % (f.filename, e))
+    flash(" · ".join(done) or "ما اخترت ملف")
+    return redirect(url_for("main.screen", name="PCLists"))
+
+
+@bp.route("/match/decide", methods=["POST"])
+@login_required
+def match_decide():
+    """صح = link the warehouse row to our item; غلط = never suggest that row again."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import PriceRow
+    r = db.session.get(PriceRow, int(request.form["row"])) or abort(404)
+    ok = request.form.get("ok") == "1"
+    link = MatchLink.query.filter_by(supplier=r.wh, raw_name=r.name).first() or MatchLink(supplier=r.wh, raw_name=r.name)
+    link.code, link.medicine_no = r.code, request.form.get("no")
+    link.status, link.by = ("linked" if ok else "rejected"), current_user.name
+    db.session.add(link)
+    db.session.commit()
+    return redirect(url_for("main.screen", name="PCMatching"))
 
 
 @bp.route("/api/stock/<no>")

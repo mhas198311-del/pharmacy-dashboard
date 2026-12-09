@@ -1,0 +1,143 @@
+"""Warehouse price lists (PDF) -> rows: code, name, expiry, bonus, discount, price.
+Parser rules come from the old Subagents tools (step2_pricelists.py / القواعد.md)."""
+# flake8: noqa  (ported as-is; kept compact)
+import re, unicodedata, statistics, os
+
+WAREHOUSES = ['الخليل', 'ترقوميا', 'ألوان قوس قزح', 'ابن خلدون', 'الجنوب', 'الحوت', 'الساري',
+              'الشرايعة', 'القيمة', 'وسم']
+PRIORITY = {'الخليل', 'ترقوميا'}
+
+
+def layout_text(data):
+    """pdftotext -layout look-alike from PyMuPDF word boxes (no poppler on Render)."""
+    import pymupdf as fitz
+    out=[]
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        for page in doc:
+            words=page.get_text("words")   # x0,y0,x1,y1,word,block,line,wno
+            if not words: out.append('\f'); continue
+            cws=[(w[2]-w[0])/max(1,len(w[4])) for w in words if len(w[4])>2]
+            cw=statistics.median(cws) if cws else 5
+            hs=[w[3]-w[1] for w in words]; tol=statistics.median(hs)*0.55
+            rows=[]
+            for w in sorted(words,key=lambda w:(w[1]+w[3])/2):
+                c=(w[1]+w[3])/2
+                if rows and abs(c-rows[-1][0])<=tol: rows[-1][1].append(w)
+                else: rows.append([c,[w]])
+            for _c,ws in rows:
+                line=''
+                for w in sorted(ws,key=lambda w:w[0]):
+                    col=int(w[0]/cw)
+                    if len(line)<col: line+=' '*(col-len(line))
+                    elif line and not line.endswith(' '): line+=' '
+                    line+=w[4]
+                out.append(line)
+            out.append('\f')
+    return '\n'.join(out)
+
+NAMES=[('ابن خلدون','ابن خلدون'),('الجنوب','الجنوب'),('ترقوميا','ترقوميا'),('قوس قزح','ألوان قوس قزح'),('الساري','الساري'),
+       ('القيمة','القيمة'),('الشرايعة','الشرايعة'),('الحوت','الحوت'),('وسم','وسم'),('الخليل','الخليل')]
+def whname(fn, text):
+    """Warehouse name from the file name, otherwise from the header text (file names change every month)."""
+    for k,v in NAMES:
+        if k in fn: return v
+    head=text[:3000]; flat=head.replace(' ','')
+    hits=sorted((min([p for p in (head.find(k),flat.find(k.replace(' ',''))) if p>=0] or [99999]),v) for k,v in NAMES)
+    if hits[0][0]<99999: return hits[0][1]
+    if 'Hot Items' in head: return 'الحوت'
+    return fn
+DATE=re.compile(r'(\d{2}/\d{2}/\d{2,4}|\d{2}/\d{4}|\d{2}-\d{2}-\s*\n?\s*\d{4})')
+PRICE=re.compile(r'(?<![\d/])(\d*\.\d{3})(?!\d)')
+BON=re.compile(r'(\d{1,3})\s*[/+]\s*(\d{1,3})(?![\d/])')
+PCT=re.compile(r'(\d{1,3})\s*%')
+def parse_text(raw, fn="", wh=None):
+    """Rows of one warehouse price list from its layout text (ported from the
+    old Subagents step2_pricelists.py; rules in its القواعد.md)."""
+    text=unicodedata.normalize('NFKC',raw)
+    wh=wh or whname(fn,text)
+    lines=text.splitlines()
+    hoot = wh=='الحوت'
+    recs=[];cur=None;hdr=None
+    start=re.compile(r'^\s{0,14}(?:\d{1,4}\s+)?(\d{3,7})\s+(\S.*)$') if wh=='الشرايعة' else re.compile(r'^\s{0,14}(\d{3,7})\s{1,12}(\S.*)$')
+    for ln in lines:
+        if re.search(r'\b(Code|CODE)\b',ln) and re.search(r'Price|PRICE',ln): hdr=ln; continue
+        if hoot:
+            m=re.search(r'^\s*\d{1,2}%\s+(\d*\.\d{3})\s+(\d{2}-\d{2})-\s+(.*?)\s(\d{5,7})\s*$',ln)
+            if m:
+                if cur: recs.append(cur)
+                cur={'code':m.group(4),'body':m.group(3),'price':m.group(1),'exp':m.group(2),'cont':[]}
+                continue
+            if cur and re.search(r'\b(20\d\d)\b',ln) and not cur.get('yr'):
+                cur['yr']=re.search(r'\b(20\d\d)\b',ln).group(1); continue
+            continue
+        m=start.match(ln)
+        if m and not DATE.fullmatch(m.group(1)):
+            if cur: recs.append(cur)
+            cur={'code':m.group(1),'body':m.group(2),'cont':[],'hdr':hdr,'line':ln}
+        elif cur is not None and ln.strip() and len(cur['cont'])<3 and not re.search(r'PAGE|Page No|Code|CODE',ln):
+            cur['cont'].append(ln)
+    if cur: recs.append(cur)
+    out=[]
+    for r in recs:
+        if hoot:
+            body=r['body']
+            m=re.search(r'(\d+)%\s+(\d+)%\s+(\d+)%\s+(.*)$',body)
+            disc=0; name=body
+            if m: disc=min(int(m.group(1)),int(m.group(2)),int(m.group(3))); name=m.group(4)   # lowest = credit; higher tiers are for cash
+            exp=r['exp']+'-'+r.get('yr','')
+            cash='كاش' in name.replace(' ','')
+            name=re.sub(r'\(\s*ك\s*ا\s*ش\s*\)','',name).replace('*','').strip()
+            out.append(dict(wh=wh,code=r['code'],name=name,exp=norm_exp(exp),bonus=[],disc=disc,price=float(r['price']),cash=cash)); continue
+        full=r['body']+' \n '+' \n '.join(r['cont'])
+        dm=DATE.search(full)
+        name=r['body']
+        if dm and dm.start()<len(r['body']): name=r['body'][:dm.start()]
+        name=re.sub(r'\s+\d{1,2}%\s*$','',name)       # tax col before date
+        name=re.sub(r'\s{2,}.*$','',name.strip()) if wh not in ('الشرايعة',) else name.strip()
+        after=full[dm.end():] if dm else full
+        prices=PRICE.findall(after) or PRICE.findall(full)
+        price=float(prices[-1]) if prices else None
+        seg=after if wh=='الجنوب' else (after.split(prices[-1])[0] if prices else after)
+        bon=[(int(a),int(b)) for a,b in BON.findall(seg) if int(a)>0]
+        if wh=='ابن خلدون':
+            seg2=re.split(r'\d{1,3}\s*%|\d*\.\d{3}',after)[0]
+            nums=[int(x) for x in re.findall(r'(?<![\w.])\d{1,3}(?![\w.%])',seg2.replace('+',' '))]
+            bon=[(nums[i],nums[i+1]) for i in range(0,len(nums)-1,2) if nums[i]>0]
+        pct=[int(x) for x in PCT.findall(after)]
+        disc=0
+        if wh=='ابن خلدون':
+            # CR% vs CA%: use column position in the header
+            h=r['hdr'] or ''
+            cr=h.find('CR%'); ca=h.find('CA%')
+            src=[r['line']]+r['cont']
+            for l in src:
+                for m in re.finditer(r'(\d{1,3})%',l):
+                    pos=m.end()
+                    if DATE.search(l) and pos<DATE.search(l).start(): continue  # tax
+                    if cr>0 and ca>0 and abs(pos-cr-2)<=abs(pos-ca-2): disc=max(disc,int(m.group(1)))
+        elif wh=='الساري':
+            disc=max([p for p in pct[:-1]] or [0])  # last % is tax
+        else:
+            disc=max(pct or [0])
+        cash='كاش' in full.replace(' ','') or 'cash' in full.lower()
+        out.append(dict(wh=wh,code=r['code'],name=' '.join(name.split()),exp=norm_exp(dm.group(1) if dm else ''),bonus=bon,disc=disc,price=price,cash=cash))
+    out=[x for x in out if x['price'] and re.search(r'[A-Za-z\u0600-\u06ff]',x['name'])]
+    return wh,out
+def norm_exp(s):
+    s=re.sub(r'\s','',s)
+    m=re.match(r'(\d{2})/(\d{2})/(\d{2,4})$',s)
+    if m: y=m.group(3); y='20'+y if len(y)==2 else y; return f'{y}-{m.group(2)}'
+    m=re.match(r'(\d{2})/(\d{4})$',s)
+    if m: return f'{m.group(2)}-{m.group(1)}'
+    m=re.match(r'(\d{2})-(\d{2})-(\d{4})$',s)
+    if m: return f'{m.group(3)}-{m.group(2)}'
+    return ''
+
+
+def unit_price(r):
+    """Net price per box: discount d% = like 100+d free; bonus a+b = price*a/(a+b) (best tier)."""
+    p = r.get("price") or 0
+    best = p * 100 / (100 + (r.get("disc") or 0))
+    for a, b in r.get("bonus") or []:
+        best = min(best, p * a / (a + b))
+    return round(best, 3)

@@ -33,5 +33,7 @@ def create_app():
         db.create_all()
         models.migrate()
         models.seed_if_empty()
+        from . import matching
+        matching.import_reference()
 
     return app
