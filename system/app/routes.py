@@ -82,7 +82,7 @@ def login():
         phone = (request.form.get("phone") or "").strip()
         pw = request.form.get("password") or ""
         user = User.query.filter_by(phone=phone).first()
-        if user and user.check_password(pw):
+        if user and user.active is not False and user.check_password(pw):
             login_user(user)
             return redirect(url_for("main.home"))
         error = "رقم التلفون أو كلمة السر غير صحيحة"

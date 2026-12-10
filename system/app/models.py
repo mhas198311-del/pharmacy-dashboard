@@ -258,7 +258,8 @@ class Setting(db.Model):
 
 @login_manager.user_loader
 def load_user(user_id):
-    return db.session.get(User, int(user_id))
+    u = db.session.get(User, int(user_id))
+    return u if u and u.active is not False else None     # a stopped account is logged out
 
 
 def migrate():
@@ -297,9 +298,18 @@ def migrate():
             con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
 
 
+DEMO_PHONES = ("0791234567", "0785551203", "0772208841")
+
+
 def seed_if_empty():
-    """Seed demo users so the prototype is usable. Real staff come from Settings later."""
+    """Seed demo users so the prototype is usable. Real staff come from Settings later.
+    Once a real admin exists the demo accounts are stopped (mohamad 10-12: their
+    password had been shown on the login page)."""
     if User.query.first():
+        if User.query.filter(User.role == "admin", User.active.isnot(False), ~User.phone.in_(DEMO_PHONES)).first():
+            for u in User.query.filter(User.phone.in_(DEMO_PHONES), User.active.isnot(False)).all():
+                u.active, u.password_hash, u.invite_token = False, None, None
+            db.session.commit()
         return
     demo = [
         ("محمد", "0791234567", "admin", "H2O", "12345678"),
