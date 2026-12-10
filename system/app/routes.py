@@ -251,7 +251,7 @@ def screen(name):
         ctx["arrivals"] = _ord.sent_orders()
         ctx["late_orders"] = sum(1 for g in ctx["arrivals"] if g["late"])
         ctx["draft_info"] = {d["wh"]: d for d in _ord.drafts()}
-        ctx["agent_bonus"] = {(galaxy._no(d), str(d.get("MEDICINE_NO"))): d for d in galaxy._rows("AGENT_BONUS")} if ctx["po_tab"] == "short" else {}
+        ctx["agent_bonus"] = {(ag, no): d for ag, m in galaxy.cached(_agent_bonus).items() for no, d in m.items()} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
         ctx["transfer"] = galaxy.cached(galaxy.supply)
         ctx["transfer_count"] = len(ctx["transfer"]["send"])
@@ -821,9 +821,20 @@ def _drafts():
 def _agent_bonus():
     """{agent: {item: last AGENT_BONUS row}} (built once per sync)."""
     from . import galaxy
+    # a later invoice from the same agent with at least the deal's count and no
+    # bonus means the deal is over (mohamad 10-12, Hylo-Gel: 1+1 once, then none)
+    later = {}
+    for d in galaxy._rows("PURCHASE_LINES"):
+        if galaxy._num(d.get("BONUS")) == 0:
+            k = (galaxy._no(d), str(d.get("MEDICINE_NO")))
+            later.setdefault(k, []).append((str(d.get("INVOICE_DATE") or "")[:10], galaxy._num(d.get("QTY_IMPORT"))))
     out = {}
     for d in galaxy._rows("AGENT_BONUS"):
-        out.setdefault(galaxy._no(d), {})[str(d.get("MEDICINE_NO"))] = d
+        k = (galaxy._no(d), str(d.get("MEDICINE_NO")))
+        bd, bq = str(d.get("BONUS_DATE") or ""), galaxy._num(d.get("BONUS_QTY"))
+        if any(dt > bd and q >= bq for dt, q in later.get(k, [])):
+            continue
+        out.setdefault(k[0], {})[k[1]] = d
     return out
 
 
