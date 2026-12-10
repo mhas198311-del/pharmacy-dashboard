@@ -18,25 +18,159 @@
   <main style="flex-grow: 1; padding: 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; background: #F5F9FC; overflow: hidden">
     <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #0B3C5D">الإعدادات</h1>
     <div style="display: flex; gap: 16px; flex-grow: 1; min-height: 0">
+      <style>
+        .ps-tab{background:#FFFFFF;border:1px solid #D5E2EC;border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px;text-decoration:none}
+        .ps-tab.on{border-color:#1572A8;box-shadow:0 0 0 2px #E3F1FA}
+        .ps-tab b{font-weight:700;color:#0B3C5D;font-size:14px}.ps-tab i{font-style:normal;font-size:11.5px;color:#4A5D6E}
+        .ps th{padding:7px 6px;font-size:12px;font-weight:600;color:#4A5D6E;background:#F8FBFD;text-align:right;position:sticky;top:0}
+        .ps td{padding:5px 6px;border-top:1px solid #EEF3F7;font-size:13px;text-align:right}
+        .ps select{max-width:100px}
+        .ps input,.ps select{height:28px;border:1px solid #D5E2EC;border-radius:7px;font:inherit;font-size:13px;padding:0 6px;background:#fff}
+        .ps-btn{height:28px;padding:0 10px;border:0;border-radius:7px;background:#1572A8;color:#FFFFFF;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+        .ps-wa{background:#1F8A4C;color:#fff;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
+      </style>
+      {% set sec = request.args.get('sec','emp') %}
       <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px">
-        <a href="#" style="background: #FFFFFF; border: 1px solid #1572A8; box-shadow: 0 0 0 2px #E3F1FA; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">الموظفين</span><span style="font-size: 11.5px; color: #4A5D6E">الفرع، النوع، سعر الساعة، ترتيب البدائل</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">الشفتات والعطل</span><span style="font-size: 11.5px; color: #4A5D6E">أوقات الشفتات، العطل الرسمية</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">التأمين</span><span style="font-size: 11.5px; color: #4A5D6E">نسبة ٦٪، طريقة المطابقة لكل شركة</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">المستودعات</span><span style="font-size: 11.5px; color: #4A5D6E">أيام السداد، قالب الأعمدة</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">الفهرسة</span><span style="font-size: 11.5px; color: #4A5D6E">ملف Excel السنوي (ملف/صفحة)</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">النقاش</span><span style="font-size: 11.5px; color: #4A5D6E">المواضيع الرئيسية وأعضاءها</span></a>
-        <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 700; color: #0B3C5D; font-size: 14px">الشيكات</span><span style="font-size: 11.5px; color: #4A5D6E">ورقة الشيك ومكان الكتابة</span></a>
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المواضيع الرئيسية وأعضاء كل موضوع')] %}
+        <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
+        {% endfor %}
       </aside>
-      <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
-        <div style="display: flex; justify-content: space-between; align-items: center">
-          <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الموظفين</h2>
-          <button type="button" style="height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">+ موظف جديد</button>
-        </div>
-        <table style="width: 100%; border-collapse: collapse">
-          <thead><tr><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الاسم</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">التلفون</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الفرع</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الشاشة</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">النوع</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">سعر الساعة (د.ا)</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">ترتيب البديل</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">فعّال</th><th style="padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الدخول</th></tr></thead>
-          <tbody><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">أحمد</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0791234567</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">H2O</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">أساسي</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٢٥" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">—</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="color: #2E7D32; font-size: 12.5px; font-weight: 600">مسجّل ✓</span></td></tr><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">سارة</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0785551203</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">H2O</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">أساسي</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٢٥" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">—</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="color: #2E7D32; font-size: 12.5px; font-weight: 600">مسجّل ✓</span></td></tr><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">ليث</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0772208841</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">Pharmacity</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">أساسي</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٠٠" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">—</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="color: #2E7D32; font-size: 12.5px; font-weight: 600">مسجّل ✓</span></td></tr><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">رنا</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0790017733</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">Pharmacity</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">أساسي</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٠٠" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">—</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><button type="button" style="height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: #1F8A4C; color: #FFFFFF; font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap">ابعت رابط التسجيل</button></td></tr><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">عمر</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0796642190</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">H2O</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">بديل</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٠٠" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">١ ⇅</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="color: #2E7D32; font-size: 12.5px; font-weight: 600">مسجّل ✓</span></td></tr><tr style=""><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">هبة</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0781120458</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">Pharmacity</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">بديل</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="٢.٠٠" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">٢ ⇅</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #1572A8; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="font-size: 12px; color: #7A4F00; white-space: nowrap">الرابط انبعت · <a href="#" style="color: #1572A8">أعد</a></span></td></tr><tr style="opacity: 0.5"><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px; text-align: right; font-weight: 600">يزن</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span dir="ltr">0775530912</span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">H2O</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">موظف</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">بديل</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><input value="١.٧٥" style="width: 60px; height: 28px; border: 1px solid #D5E2EC; border-radius: 7px; text-align: center; font: inherit; font-size: 13px"></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px">٣ ⇅</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="display: inline-block; width: 36px; height: 20px; border-radius: 10px; background: #C9D6E0; position: relative"><span style="position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF"></span></span></td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-size: 13.5px"><span style="color: #2E7D32; font-size: 12.5px; font-weight: 600">مسجّل ✓</span></td></tr></tbody>
+      <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0">
+      {% if sec == 'emp' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الموظفين</h2>
+        <form method="post" action="{{ url_for('staff.employee_save') }}" class="ps" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#F5F9FC;border-radius:10px;padding:8px">
+          <b style="font-size:13px;color:#0B3C5D">+ موظف جديد:</b>
+          <input name="name" placeholder="الاسم" required style="width:130px">
+          <input name="phone" placeholder="07XXXXXXXX" required dir="ltr" style="width:110px">
+          <select name="branch"><option>H2O</option><option>Pharmacity</option></select>
+          <select name="role"><option value="staff">موظف</option><option value="admin">إدارة</option></select>
+          <select name="kind"><option>أساسي</option><option>بديل</option></select>
+          <input name="rate" placeholder="سعر الساعة" style="width:80px">
+          <button class="ps-btn" type="submit">إضافة</button>
+        </form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse">
+          <thead><tr><th>الاسم</th><th>التلفون</th><th>الفرع</th><th>الشاشة</th><th>النوع</th><th>سعر الساعة</th><th>ترتيب البديل</th><th>فعّال</th><th>الدخول</th></tr></thead>
+          <tbody>
+          {% for u in emps %}
+          <tr style="{{ 'opacity:.55' if not u.active }}">
+            <td><form id="e{{u.id}}" method="post" action="{{ url_for('staff.employee_save') }}"><input type="hidden" name="id" value="{{u.id}}"></form>
+              <input form="e{{u.id}}" onchange="this.form.submit()" name="name" value="{{u.name}}" style="width:90px;font-weight:600"></td>
+            <td><span dir="ltr">{{u.phone}}</span></td>
+            <td><select form="e{{u.id}}" onchange="this.form.submit()" name="branch">{% for b in ['H2O','Pharmacity'] %}<option {{'selected' if u.branch==b}}>{{b}}</option>{% endfor %}</select></td>
+            <td><select form="e{{u.id}}" onchange="this.form.submit()" name="role"><option value="staff">موظف</option><option value="admin" {{'selected' if u.role=='admin'}}>إدارة</option></select></td>
+            <td><select form="e{{u.id}}" onchange="this.form.submit()" name="kind">{% for k in ['أساسي','بديل'] %}<option {{'selected' if u.kind==k}}>{{k}}</option>{% endfor %}</select></td>
+            <td><input form="e{{u.id}}" onchange="this.form.submit()" name="rate" value="{{ '%.2f'|format(u.rate or 0) }}" style="width:60px;text-align:center"></td>
+            <td><input form="e{{u.id}}" onchange="this.form.submit()" name="sub_order" value="{{u.sub_order or ''}}" style="width:44px;text-align:center" {{'disabled' if u.kind!='بديل'}}></td>
+            <td><select form="e{{u.id}}" onchange="this.form.submit()" name="active"><option value="1">نعم</option><option value="0" {{'selected' if not u.active}}>موقوف</option></select></td>
+            <td>{% if u.registered %}<span style="color:#2E7D32;font-size:12.5px;font-weight:600">مسجّل ✓</span>
+              {% elif u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}
+              <a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ ('أهلاً ' ~ u.name ~ '، هاد رابط تسجيلك بنظام H2O: ' ~ link)|urlencode }}">ابعت رابط التسجيل</a>
+              {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">رابط جديد</button>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
         </table>
-        <span style="font-size: 12px; color: #6B7C8C">رابط التسجيل بيفتح واتساب ويب والرسالة جاهزة لرقم الموظف، وإنت بتكبس إرسال · الشاشة: موظف أو إدارة · ⇅ اسحب لتغيير ترتيب البدائل · الموقوف بيضل بالسجل وما بيطلع بالتقويم</span>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">أي تعديل بينحفظ لحاله · رابط التسجيل بيفتح واتساب والرسالة جاهزة لرقم الموظف، وإنت بتكبس إرسال · الموقوف بيضل بالسجل وما بيطلع بالتقويم · ترتيب البديل: ١ أول واحد بيوصله الطلب</span>
+      {% elif sec == 'hol' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">أوقات الشفتات</h2>
+        <form method="post" action="{{ url_for('staff.slot_times_save') }}" class="ps" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#F5F9FC;border-radius:10px;padding:8px;font-size:13px">
+          {% for sl in slots %}{% set tm = slot_times.get(sl, ('08:00','14:00')) %}<span dir="ltr"><b>{{ sl }}</b> <input type="time" name="s{{ loop.index0 }}" value="{{ tm[0] }}"> – <input type="time" name="e{{ loop.index0 }}" value="{{ tm[1] }}"></span>{% endfor %}
+          <button class="ps-btn">حفظ</button>
+        </form>
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">العطل الرسمية</h2>
+        <form method="post" action="{{ url_for('staff.holiday_save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px">
+          <input type="date" name="day" required><input name="name" placeholder="اسم العطلة" style="width:200px">
+          <button class="ps-btn" type="submit">إضافة</button>
+        </form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse">
+          <thead><tr><th>التاريخ</th><th>العطلة</th><th></th></tr></thead>
+          <tbody>{% for h in hols %}<tr><td dir="ltr" style="text-align:right">{{h.day.strftime('%d-%m-%Y')}}</td><td>{{h.name}}</td>
+            <td><form method="post" action="{{ url_for('staff.holiday_save') }}"><input type="hidden" name="day" value="{{h.day}}"><button class="ps-btn" name="delete" value="1" style="background:#A61B1B">حذف</button></form></td></tr>
+          {% else %}<tr><td colspan="3" style="color:#6B7C8C">ما في عطل مدخلة لسا</td></tr>{% endfor %}</tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">يوم العطلة بينشال من الأساسي الأسبوعي (٦ ساعات) وكل ساعاته بتنحسب إضافي · نسخ الأسبوع بالتقويم بيتجاهل أيام العطل</span>
+      {% elif sec == 'tasks' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">مهام الشفت</h2>
+        <form method="post" action="{{ url_for('staff.task_save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px">
+          <select name="slot">{% for s in slots %}<option>{{ s }}</option>{% endfor %}</select><input name="text" placeholder="المهمة (مثلاً: حرارة الثلاجة)" required style="width:300px"><button class="ps-btn">إضافة</button>
+        </form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse"><thead><tr><th>الشفت</th><th>المهمة</th><th></th></tr></thead>
+          <tbody>{% for t in tasks %}<tr><td dir="ltr" style="text-align:right">{{ t.slot }}</td><td>{{ t.text }}</td><td><form method="post" action="{{ url_for('staff.task_save') }}"><input type="hidden" name="act" value="del"><input type="hidden" name="id" value="{{ t.id }}"><button class="ps-btn" style="background:#A61B1B">حذف</button></form></td></tr>
+          {% else %}<tr><td colspan="3" style="color:#6B7C8C">ما في مهام لسا</td></tr>{% endfor %}</tbody></table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">الموظف بيشوف مهام شفته اليوم على تلفونه وبيعلّم عليها</span>
+      {% elif sec == 'fil' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الفهرسة</h2>
+        <p style="margin:0;font-size:14px;color:#4A5D6E">النظام بيرقّم الموردين اللي إلهم فواتير ذمم آخر سنة بالترتيب الأبجدي: الملف ١ صفحة ١، ٢، ... وبعدين الملف ٢. المورد الجديد بياخذ أول صفحة فاضية بالآخر، وما حدا بيتحرك من مكانه.</p>
+        <form method="post" action="{{ url_for('main.filing_save') }}" onsubmit="return confirm('رح ينعاد ترقيم كل الموردين من أول. متأكد؟')" style="display:flex;gap:10px;align-items:center;font-size:14px">
+          <input type="hidden" name="act" value="auto">
+          عدد الملفات <input name="files" type="number" min="1" required value="{{ fl_files or '' }}" style="width:80px;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 8px;font:inherit">
+          صفحات بكل ملف <input name="per" type="number" min="1" required value="{{ fl_per or '' }}" style="width:80px;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 8px;font:inherit">
+          <button style="height:34px;padding:0 16px;border:0;border-radius:8px;background:#1572A8;color:#fff;font:inherit;font-weight:700">رقّم أبجدياً</button>
+        </form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;gap:10px;align-content:flex-start">
+          {% for f, ns in fl_list %}<div style="width:230px;border:1px solid #D5E2EC;border-radius:10px;padding:8px 10px;font-size:12.5px"><b style="color:#0B3C5D">ملف {{ f }}</b> <span style="color:#6B7C8C">· {{ ns|length }}</span>
+            <ol style="margin:4px 0 0;padding-right:18px">{% for n in ns %}<li>{{ n }}</li>{% endfor %}</ol></div>
+          {% else %}<span style="color:#6B7C8C;font-size:13px">لسا ما في ترقيم.</span>{% endfor %}
+        </div>
+      {% elif sec == 'chq' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الشيكات</h2>
+        <p style="margin:0;font-size:14px">رصيد البنك بينحط من <a href="{{ url_for('main.screen', name='PCCheques') }}" style="color:#1572A8;font-weight:700">شاشة الشيكات</a>. طباعة ورقة الشيك بتحتاج معايرة على ورقة حقيقية، بنعملها سوا لما تكون جاهز.</p>
+      {% elif sec == 'chat' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">النقاش: المواضيع وأعضاؤها</h2>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">علّم مين بيشوف كل موضوع. موضوع بدون ولا علامة بيشوفه الكل. الإدارة بتشوف كل المواضيع دايماً.</p>
+        <form method="post" action="{{ url_for('community.save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px"><input type="hidden" name="act" value="topic"><input type="hidden" name="back" value="settings"><input name="name" placeholder="+ موضوع رئيسي جديد" required style="width:240px"><button class="ps-btn">إضافة</button></form>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse"><thead><tr><th style="text-align:right">الموضوع</th><th style="text-align:right">الأعضاء</th><th></th></tr></thead>
+          <tbody>{% for t in topics_all %}{% set mem = (t.members or '').split(',') %}
+          <tr><td style="text-align:right;font-weight:700">{{ t.name }}</td>
+            <td style="text-align:right"><form id="tp{{ t.id }}" method="post" action="{{ url_for('community.save') }}" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin:0"><input type="hidden" name="act" value="members"><input type="hidden" name="topic" value="{{ t.id }}">
+              {% for u in emps if u.role == 'staff' %}<label style="font-size:13px;white-space:nowrap"><input type="checkbox" name="m" value="{{ u.id }}" {{ 'checked' if (u.id|string) in mem }}> {{ u.name }}</label>{% endfor %}</form></td>
+            <td><button form="tp{{ t.id }}" class="ps-btn">حفظ</button></td></tr>
+          {% endfor %}</tbody></table>
+        </div>
+      {% elif sec == 'ins' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">التأمين</h2>
+        <form method="post" action="{{ url_for('main.settings_ins') }}" style="display:flex;gap:8px;align-items:center;font-size:14px">
+          <b>بدل الخدمات</b> <input name="service" type="number" step="0.01" min="0" max="50" value="{{ ins_fee|round(2) }}" onchange="this.form.submit()" style="width:70px;text-align:center"> ٪ من إجمالي الوصفة قبل أي خصم
+        </form>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">الشركات بتيجي من البرنامج تلقائياً. <b>طريقة المطابقة</b> لما ترفع تفاصيل دفعة: <b>برقم النموذج</b> إذا أرقام الشركة نفس أرقام البرنامج، أو <b>برقم المشترك + التاريخ + المبلغ</b> إذا مختلفة (وإذا طلع أكثر من نموذج بتختار بكبسة).</p>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:right">الشركة</th><th>طريقة المطابقة</th></tr></thead>
+          <tbody>{% for c, n, mm in ins_comps %}
+          <tr><td style="text-align:right">{{ n or c }}</td><td><form method="post" action="{{ url_for('main.settings_ins') }}" style="margin:0"><input type="hidden" name="comp" value="{{ c }}"><select name="match" onchange="this.form.submit()"><option value="form" {{ 'selected' if mm == 'form' }}>برقم النموذج</option><option value="member" {{ 'selected' if mm == 'member' }}>برقم المشترك + التاريخ + المبلغ</option></select></form></td></tr>
+          {% else %}<tr><td colspan="2" style="color:#6B7C8C">لسا ما وصلت الشركات من البرنامج</td></tr>{% endfor %}
+          </tbody>
+        </table>
+        </div>
+      {% else %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الموردين</h2>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">السطر الأول هو الافتراضي لكل مورد. لأي مورد مختلف عدّل سطره، والخانة الفاضية بتاخذ الافتراضي. <b>عمر الذمة</b> بالأيام من تاريخ الفاتورة أو من تاريخ الكشف. <b>الكشف</b> من يوم X بالشهر لنفس اليوم بالشهر الجاي. <b>شهر الطلبيات</b> ببلش يوم X، ونواقص المورد بتغطي لحد بداية شهره الجاي + ٧ أيام.</p>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto">
+        <table class="ps" style="width:100%;border-collapse:collapse">
+          <thead><tr><th style="text-align:right">المورد</th><th>عمر الذمة (يوم)</th><th>من</th><th>يوم بداية الكشف</th><th>يوم بداية شهر الطلبيات</th><th>النواقص لحد</th></tr></thead>
+          <tbody>
+          {% for no, name, t, eff, tgt in sup_terms %}
+          <tr style="{{ 'background:#F5F9FC;font-weight:700' if no == '*' }}">
+            <td style="text-align:right"><form id="t{{loop.index}}" method="post" action="{{ url_for('main.supplier_terms') }}"><input type="hidden" name="agent_no" value="{{ no }}"></form>{{ name }}</td>
+            <td><input form="t{{loop.index}}" onchange="this.form.submit()" name="days" type="number" min="0" value="{{ t.days if t and t.days is not none else '' }}" placeholder="{{ eff.days }}" style="width:70px;text-align:center"></td>
+            <td><select form="t{{loop.index}}" onchange="this.form.submit()" name="basis">{% if no != '*' %}<option value="">({{ 'الفاتورة' if eff.basis == 'inv' else 'الكشف' }})</option>{% endif %}<option value="inv" {{ 'selected' if t and t.basis == 'inv' }}>الفاتورة</option><option value="stmt" {{ 'selected' if t and t.basis == 'stmt' }}>الكشف</option></select></td>
+            <td><input form="t{{loop.index}}" onchange="this.form.submit()" name="stmt_day" type="number" min="1" max="28" value="{{ t.stmt_day if t and t.stmt_day else '' }}" placeholder="{{ eff.stmt_day }}" style="width:60px;text-align:center"></td>
+            <td><input form="t{{loop.index}}" onchange="this.form.submit()" name="order_day" type="number" min="1" max="28" value="{{ t.order_day if t and t.order_day else '' }}" placeholder="{{ eff.order_day }}" style="width:60px;text-align:center"></td>
+            <td style="color:#4A5D6E">{{ tgt }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        </div>
+        <span style="font-size: 12px; color: #6B7C8C">أي تعديل بينحفظ لحاله · القائمة = الموردين اللي إلهم فواتير ذمم آخر سنة</span>
+      {% endif %}
       </section>
     </div>
  </main>

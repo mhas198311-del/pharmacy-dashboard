@@ -12,6 +12,10 @@ def create_app():
     app = Flask(__name__)
 
     app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-change-me-in-prod")
+    from datetime import timedelta
+    app.config["REMEMBER_COOKIE_DURATION"] = timedelta(days=365)   # log in once per phone
+    app.config["REMEMBER_COOKIE_SECURE"] = app.config["SESSION_COOKIE_SECURE"] = not app.debug and bool(os.environ.get("RENDER"))
+    app.config["REMEMBER_COOKIE_SAMESITE"] = "Lax"
 
     # Database: Postgres in production (Render sets DATABASE_URL), SQLite locally.
     db_url = os.environ.get("DATABASE_URL", "sqlite:///h2o_system.db")
@@ -25,10 +29,19 @@ def create_app():
 
     from .routes import bp
     app.register_blueprint(bp)
+    from .staff import sbp
+    app.register_blueprint(sbp)
+    from .community import cbp
+    app.register_blueprint(cbp)
 
     with app.app_context():
         from . import models
         db.create_all()
+        models.migrate()
         models.seed_if_empty()
+        from . import matching
+        matching.import_reference()
+        from . import insurance
+        insurance.import_old_paid()
 
     return app

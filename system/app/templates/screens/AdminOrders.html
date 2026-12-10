@@ -1,48 +1,91 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 10px 12px 12px; display: flex; align-items: center; gap: 10px">
-    <a href="/s/Admin" aria-label="رجوع" style="color: #FFFFFF; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-    <div style="display: flex; flex-direction: column"><h1 style="margin: 0; font-size: 20px; font-weight: 700">الطلبيات</h1><span style="font-size: 12px; color: #CFE3F0">الأصناف اللي ثبّتّ طلبها، مجمّعة حسب المستودع</span></div>
+{% set active = 'Admin' %}{% include 'screens/_m_style.html' %}
+<style>
+  .ao-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ao-dots{display:flex;gap:6px}
+  .ao-dot{border:0;border-radius:12px;height:24px;min-width:34px;padding:0 8px;font:inherit;font-size:12px;font-weight:700;color:#fff;cursor:pointer;opacity:.95}
+  .ao-dot.red{background:#D93838}.ao-dot.yellow{background:#E0B000}.ao-dot.orange{background:#EE8A1E}
+  .ao-dot.off{opacity:.3}
+  .ao-sec{font-size:13px;font-weight:700;color:#0B3C5D;margin-top:2px}
+  .ao-card{background:#fff;border:1px solid #D5E2EC;border-radius:14px;overflow:hidden}
+  .ao-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:#F5F9FC;border-bottom:1px solid #E3ECF3}
+  .ao-top.red{background:#FDECEC}.ao-top.yellow{background:#FFF6CC}.ao-top.orange{background:#FFE9D2}
+  .ao-top b{font-size:14px;color:#10263A}
+  .ao-l{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #EEF3F7;font-size:13px}
+  .ao-l:first-of-type{border-top:0}
+  .ao-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ao-q{font-weight:700;color:#0B3C5D;white-space:nowrap}
+  .ao-i{border:0;background:none;font-size:15px;cursor:pointer;padding:2px 4px;line-height:1}
+  .ao-x{border:0;background:none;color:#A61B1B;font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:0}
+  .ao-ed{display:none;gap:6px;padding:0 12px 8px;align-items:center}
+  .ao-ed.on{display:flex}
+  .ao-in{height:34px;border:1px solid #C9D8E4;border-radius:8px;padding:0 8px;font:inherit;font-size:14px;box-sizing:border-box;width:64px;text-align:center}
+  .ao-ok{height:34px;width:40px;border:0;border-radius:8px;background:#1F8A4C;color:#fff;font-size:16px;cursor:pointer}
+  .ao-btns{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #EEF3F7}
+  .ao-btns .m-btn{height:40px;font-size:14px}
+  .ao-done{text-decoration:line-through;color:#9AA9B6}
+  .ao-diff{margin:0 12px 8px;background:#FFF1E2;border-radius:10px;padding:6px 10px;font-size:12px;color:#8A4B00;display:flex;flex-direction:column;gap:4px}
+  .ao-diff form{display:flex;gap:6px;align-items:center;justify-content:space-between}
+  .ao-sm{border:0;border-radius:7px;font:inherit;font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer;background:#1572A8;color:#fff}
+  .ao-sm.no{background:#fff;color:#A61B1B;border:1px solid #F0C8C8}
+  .ao-ph{display:none;gap:6px;padding:0 12px 10px}
+  .ao-ph.on{display:flex}
+</style>
+<div class="m-root" dir="rtl">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  {% set cnt = {'red': 0, 'yellow': 0, 'orange': 0} %}{% for g in arrivals %}{% set _ = cnt.update({g.color: cnt[g.color] + 1}) %}{% endfor %}
+  <header class="m-head">
+    <div class="ao-h"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> الطلبيات</h1>
+      <div class="ao-dots" dir="ltr">{% for c, t in [('red', 'متأخرة'), ('yellow', 'بالطريق'), ('orange', 'فيها خلل')] %}<button type="button" class="ao-dot {{ c }}" data-c="{{ c }}" title="{{ t }}" onclick="aoF(this)">{{ cnt[c] }}</button>{% endfor %}</div></div>
   </header>
-  <main style="flex-grow: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
-      <section style="background: #FFFFFF; border: 1px solid #1572A8; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column">
-        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0B3C5D">الحوت</h2><span style="font-size: 12px; color: #4A5D6E">3 أصناف</span></div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; font-size: 11px; font-weight: 700; color: #4A5D6E; padding: 6px 0 2px"><span>الصنف</span><span style="text-align: center">العدد</span><span style="text-align: center">بونص</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">Reparil Dragees 40 Tab</span><span style="text-align: center">١٢</span><span style="text-align: center; color: #1572A8">+٢</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">[Item name]</span><span style="text-align: center">٦</span><span style="text-align: center; color: #1572A8">+١</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">[Item name]</span><span style="text-align: center">١٠</span><span style="text-align: center; color: #1572A8">+٠</span></div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; padding-top: 8px">
-            <button type="button" style="height: 42px; border: 0; border-radius: 10px; background: #1F8A4C; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/></svg>أكّد وابعت للمندوب</button>
-            <button type="button" style="height: 42px; border: 1px solid #1572A8; border-radius: 10px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">PDF</button>
-          </div>
-      </section>
-      <section style="background: #FFFFFF; border: 1px solid #1572A8; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column">
-        <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="display: flex; align-items: center; gap: 6px"><h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0B3C5D">الساري</h2><button type="button" style="height: 26px; padding: 0 8px; border-radius: 13px; border: 1px solid #C62828; background: #FFFFFF; color: #C62828; font: inherit; font-size: 11px; font-weight: 700">+ رقم المندوب</button></span><span style="font-size: 12px; color: #4A5D6E">2 أصناف</span></div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; font-size: 11px; font-weight: 700; color: #4A5D6E; padding: 6px 0 2px"><span>الصنف</span><span style="text-align: center">العدد</span><span style="text-align: center">بونص</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">[Item name]</span><span style="text-align: center">٤</span><span style="text-align: center; color: #1572A8">+٠</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">[Item name]</span><span style="text-align: center">٢٤</span><span style="text-align: center; color: #1572A8">+٤</span></div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; padding-top: 8px">
-            <button type="button" style="height: 42px; border: 0; border-radius: 10px; background: #1F8A4C; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.4-4A8 8 0 1 1 8 18.6z"/></svg>أكّد وابعت للمندوب</button>
-            <button type="button" style="height: 42px; border: 1px solid #1572A8; border-radius: 10px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 13px; font-weight: 600">PDF</button>
-          </div>
-      </section>
-      <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column">
-        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0B3C5D">[مستودع]</h2><span style="font-size: 12px; color: #4A5D6E">1 أصناف</span></div>
-        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; font-size: 11px; font-weight: 700; color: #4A5D6E; padding: 6px 0 2px"><span>الصنف</span><span style="text-align: center">العدد</span><span style="text-align: center">بونص</span></div>
-          <div style="display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; padding: 7px 0; border-top: 1px solid #EEF3F7; font-size: 14px; align-items: center"><span dir="ltr" style="text-align: left">[Item name]</span><span style="text-align: center">٦</span><span style="text-align: center; color: #1572A8">+١</span></div>
-        <div style="font-size: 13px; color: #1F8A4C; font-weight: 700; padding-top: 6px">✓ أُرسلت للمندوب ٩:٤٠ص</div>
-      </section>
+  <main class="m-main" style="gap:10px">
+    {% if drafts %}<div class="ao-sec">بانتظار التأكيد</div>{% endif %}
+    {% for d in drafts %}{% set rep = reps.get(d.wh) %}
+    <section class="ao-card ao-dr">
+      <div class="ao-top{{ ' red' if d.stale }}"><span><b>{{ d.wh }}</b> <span class="m-muted" style="{{ 'color:#C62828' if d.stale }}">· من {{ d.first.strftime('%d/%m') }}</span></span>
+        <form method="post" action="{{ url_for('main.order_line') }}" style="margin:0" onsubmit="return confirm('إلغاء طلبية {{ d.wh }} كلها؟ الأصناف بترجع للنواقص')"><input type="hidden" name="act" value="cancel_all"><input type="hidden" name="wh" value="{{ d.wh }}"><input type="hidden" name="tab" value="m"><button class="ao-x">إلغاء الطلبية</button></form></div>
+      {% for l in d.lines %}
+      <div class="ao-l" dir="ltr"><span class="ao-nm">{{ l.wh_name or l.name }}</span><span class="ao-q">{{ l.qty }}{% if l.bonus %} <span class="m-muted">بونص {{ l.bonus }}</span>{% endif %}</span>
+        <button type="button" class="ao-i" title="تعديل" onclick="this.parentNode.nextElementSibling.classList.toggle('on')">✎</button>
+        <form method="post" action="{{ url_for('main.order_line') }}" style="margin:0"><input type="hidden" name="act" value="del"><input type="hidden" name="id" value="{{ l.id }}"><input type="hidden" name="tab" value="m"><button class="ao-i" title="حذف">🗑</button></form></div>
+      <form class="ao-ed" dir="ltr" method="post" action="{{ url_for('main.order_line') }}"><input type="hidden" name="act" value="edit"><input type="hidden" name="id" value="{{ l.id }}"><input type="hidden" name="tab" value="m">
+        <input class="ao-in" name="qty" value="{{ l.qty }}" inputmode="numeric" aria-label="العدد"><input class="ao-in" style="width:90px" name="bonus" value="{{ l.bonus or '' }}" placeholder="بونص"><button class="ao-ok" title="حفظ">✓</button></form>
+      {% endfor %}
+      <div class="ao-btns">
+        {% if rep %}
+        <form method="post" action="{{ url_for('main.order_send') }}" target="_blank" onsubmit="setTimeout(function(){location.reload()},800)" style="flex:1;margin:0"><input type="hidden" name="wh" value="{{ d.wh }}"><input type="hidden" name="wa" value="1"><input type="hidden" name="tab" value="m"><button class="m-btn" style="background:#1F8A4C">أكّد وأرسل</button></form>
+        {% else %}
+        <button type="button" data-real class="m-btn" style="background:#1F8A4C;flex:1" onclick="this.closest('section').querySelector('.ao-ph').classList.toggle('on')">أكّد وأرسل</button>
+        {% endif %}
+        <form method="post" action="{{ url_for('main.order_send') }}" style="flex:1;margin:0"><input type="hidden" name="wh" value="{{ d.wh }}"><input type="hidden" name="tab" value="m"><button class="m-btn sec">أكّد</button></form>
+      </div>
+      {% if not rep %}
+      <form class="ao-ph" method="post" action="{{ url_for('main.order_send') }}" target="_blank" onsubmit="setTimeout(function(){location.reload()},800)"><input type="hidden" name="wh" value="{{ d.wh }}"><input type="hidden" name="wa" value="1"><input type="hidden" name="tab" value="m">
+        <input class="m-in" name="phone" required placeholder="رقم المندوب (بينحفظ)" dir="ltr" inputmode="tel" style="height:40px"><button class="m-btn" style="background:#1F8A4C;width:90px;height:40px;font-size:14px">واتساب</button></form>
+      {% endif %}
+    </section>
+    {% endfor %}
+    {% if arrivals %}<div class="ao-sec">بانتظار الوصول</div>{% endif %}
+    {% for g in arrivals %}
+    <section class="ao-card ao-ar" data-c="{{ g.color }}">
+      <div class="ao-top {{ g.color }}"><span><b>{{ g.wh }}</b> <span class="m-muted">· تأكدت {{ g.sent.strftime('%d/%m') }}</span></span>
+        <span style="font-size:12px;font-weight:700;color:{{ {'red':'#C62828','orange':'#B45309','yellow':'#8A6100'}[g.color] }}">{% if g.color == 'orange' %}وصلت وفيها خلل{% elif g.late %}متأخرة {{ g.days }} يوم{% elif g.partial %}وصل جزء{% else %}بالطريق{% endif %}</span></div>
+      {% for x in g.lines %}
+      <div class="ao-l{{ ' ao-done' if x.got and not x.remarks }}" dir="ltr"><span class="ao-nm">{{ x.line.wh_name or x.line.name }}</span><span class="ao-q" style="{{ 'color:inherit' if x.got and not x.remarks }}">{{ x.line.qty }}{% if x.line.bonus %} <span class="m-muted">بونص {{ x.line.bonus }}</span>{% endif %}</span>
+        {% if not x.got %}<form method="post" action="{{ url_for('main.order_line') }}" style="margin:0" onsubmit="return confirm('إلغاء الصنف؟ بيرجع للنواقص')"><input type="hidden" name="act" value="cancel"><input type="hidden" name="id" value="{{ x.line.id }}"><input type="hidden" name="tab" value="m"><button class="ao-i" title="إلغاء (ما وصل)">🗑</button></form>{% endif %}</div>
+      {% if x.remarks %}
+      <div class="ao-diff">
+        <div>{{ x.diff.values()|join(' · ') if x.diff else '' }}</div>
+        {% for r in x.remarks %}<form method="post" action="{{ url_for('main.order_remark') }}"><input type="hidden" name="key" value="{{ r.key }}"><input type="hidden" name="agent" value="{{ g.agent or '' }}"><input type="hidden" name="tab" value="m"><input type="hidden" name="text" value="{{ x.line.name }}: {{ r.text }}"><span>{{ r.text }}</span><span style="display:flex;gap:4px"><button class="ao-sm" name="state" value="saved">حفظ</button><button class="ao-sm no" name="state" value="skipped">تخطي</button></span></form>{% endfor %}
+      </div>
+      {% endif %}
+      {% endfor %}
+    </section>
+    {% endfor %}
+    {% if not drafts and not arrivals %}<div class="m-muted">ما في طلبيات مفتوحة. من صفحة المورد اكبس "طلب" جنب الصنف.</div>{% endif %}
   </main>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px 20px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>الموردين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h6M7 10h10"/></svg>الشيكات</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>التأمين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg>الموظفين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-4 4z"/></svg>النقاش</a>
-  </nav>
+  {% include 'screens/_admin_nav.html' %}
 </div>
+<script>
+function aoF(b){var on=!b.classList.contains('sel');document.querySelectorAll('.ao-dot').forEach(function(x){x.classList.remove('sel','off');if(on&&x!==b)x.classList.add('off')});if(on)b.classList.add('sel');
+document.querySelectorAll('.ao-ar').forEach(function(s){s.style.display=!on||s.dataset.c===b.dataset.c?'':'none'});document.querySelectorAll('.ao-dr').forEach(function(s){s.style.display=on?'none':''});document.querySelectorAll('.ao-sec').forEach(function(s){s.style.display=on&&s.textContent.indexOf('التأكيد')>=0?'none':''})}
+</script>

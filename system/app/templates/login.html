@@ -34,11 +34,10 @@
     <p class="sub">ادخل برقم تلفونك وكلمة السر</p>
     {% if error %}<div class="err">{{ error }}</div>{% endif %}
     <label for="phone">رقم التلفون</label>
-    <input id="phone" name="phone" type="tel" placeholder="07X XXX XXXX" value="0791234567" autocomplete="username" required>
+    <input id="phone" name="phone" type="tel" placeholder="07X XXX XXXX" autocomplete="username" required>
     <label for="password">كلمة السر</label>
-    <input id="password" name="password" type="password" value="12345678" autocomplete="current-password" required>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button type="submit">دخول</button>
-    <div class="hint">نسخة للتجربة · دخول الإدارة: 0791234567 · كلمة السر: 12345678</div>
   </form>
 </body>
 </html>

@@ -38,14 +38,14 @@
     <a class="out" href="{{ url_for('main.logout') }}">خروج</a>
   </header>
   <main>
-    <div class="note">نسخة للتجربة والنقاش. كل الشاشات شغّالة وتقدر تتنقل فيها وتكبس. البيانات تجريبية لحد ما نوصل برنامج المزامنة مع Galaxy.</div>
+    <div class="note">كل الشاشات شغّالة وتقدر تتنقل فيها وتكبس. الأرقام الحقيقية من برنامج الصيدلية بتنضاف شاشة شاشة.</div>
     {% for title, items in groups %}
       <h2>{{ title }}</h2>
       <div class="grid">
         {% for name, lbl in items %}
           <a class="tile" href="{{ url_for('main.screen', name=name) }}">
             <span class="lbl">{{ lbl }}</span>
-            <span class="dim">{{ meta[name].w }}×{{ meta[name].h }}</span>
+            {% if name in live %}<span class="dim" style="color:#2E7D32;font-weight:600">● أرقام حقيقية</span>{% else %}<span class="dim">تجريبي (لسا)</span>{% endif %}
           </a>
         {% endfor %}
       </div>

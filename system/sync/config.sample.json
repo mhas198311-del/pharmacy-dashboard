@@ -1,0 +1,232 @@
+{
+  "cloudBase": "https://h2o-system.onrender.com",
+  "baseDir": "D:\\Pharmacy_Operations\\Galaxy data",
+  "instantClient": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\instantclient_19_33",
+  "tnsAdmin": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\network\\admin",
+  "nlsLang": "AMERICAN_AMERICA.AL32UTF8",
+  "connect": "PMS@GALAXY",
+  "passwordFile": "D:\\Pharmacy_Operations\\Galaxy data\\tools\\pms_password.txt",
+  "outDir": "D:\\Pharmacy_Operations\\Galaxy data\\sync\\out",
+  "batchSize": 500,
+  "jobs": [
+    {
+      "table": "MEDICINE_CARD",
+      "sql": "queries\\medicine_card.sql",
+      "key": "MEDICINE_NO",
+      "columns": [
+        "MEDICINE_NO",
+        "TRADE_NAME",
+        "BAR_CODE",
+        "MED_AGENT_NO",
+        "QTY",
+        "PHARMACY_PRICE",
+        "PUBLIC_PRICE",
+        "PRODUCT_SPEC_CODE",
+        "MEDICINE_CLASS_CODE",
+        "TAPE_NO",
+        "PILLS_NO"
+      ]
+    },
+    {
+      "table": "MEDICINE_AGENT",
+      "sql": "queries\\medicine_agent.sql",
+      "key": "MED_AGENT_NO",
+      "columns": [
+        "MED_AGENT_NO",
+        "MED_AGENT_NAME",
+        "MED_AGENT_NAME_A",
+        "PAYMENT_TERM",
+        "MED_AGENT_TYPE"
+      ]
+    },
+    {
+      "table": "CHAIN_MED_INVENTORY",
+      "sql": "queries\\chain_med_inventory.sql",
+      "key": "RID",
+      "columns": [
+        "MEDICINE_NO",
+        "MEDICINE_PLACE_CODE",
+        "EXPIRE_DATE",
+        "QTY_TYPE",
+        "SER_NO",
+        "QTY",
+        "AVG_COST",
+        "PHARMACY_PRICE",
+        "PUBLIC_PRICE",
+        "PURCHASE_AVG",
+        "COST_CENTER",
+        "RID"
+      ]
+    },
+    {
+      "table": "PURCHASE_INVOICE",
+      "sql": "queries\\purchase_invoice.sql",
+      "key": [
+        "MED_AGENT_NO",
+        "INVOICE_NO",
+        "INVOICE_DATE",
+        "COST_CENTER"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "INVOICE_NO",
+        "INVOICE_DATE",
+        "DUE_DATE",
+        "PAYMENT_TYPE",
+        "TOTAL_INVOICE",
+        "TOTAL_DISCOUNT",
+        "COST_CENTER",
+        "PURCHASE_INVOICE_SER_NO"
+      ]
+    },
+    {
+      "table": "RETURN_DEBIT_VOUCHER_TIT",
+      "sql": "queries\\return_voucher.sql",
+      "key": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO",
+        "TOTAL_VOUCHER",
+        "RETURN_FLAG",
+        "RETURN_VOU_NO",
+        "COST_CENTER"
+      ]
+    },
+    {
+      "table": "RETURN_INVOICE",
+      "sql": "queries\\return_invoice.sql",
+      "key": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO"
+      ],
+      "columns": [
+        "MED_AGENT_NO",
+        "RETURN_DATE",
+        "SERIAL_NO",
+        "INVOICE_DATE",
+        "INVOICE_VALUE",
+        "NOTE",
+        "INVOICE_TYPE",
+        "RETURN_INVOICE_NO",
+        "COST_CENTER"
+      ]
+    },
+    {
+      "table": "MEDICINE_CLASS",
+      "sql": "queries\\medicine_class.sql",
+      "key": "MEDICINE_CLASS_CODE",
+      "columns": [
+        "MEDICINE_CLASS_CODE",
+        "MEDICINE_CLASS_DESC",
+        "MEDICINE_CLASS_DESC_A"
+      ]
+    },
+    {
+      "table": "SCIENTIFIC_NAME_CODE",
+      "sql": "queries\\scientific_name.sql",
+      "key": "NAME_CODE",
+      "columns": [
+        "NAME_CODE",
+        "SCIENTIFIC_NAME"
+      ]
+    },
+    {
+      "table": "MEDICINE_DTL_CARD",
+      "sql": "queries\\medicine_scientific.sql",
+      "key": [
+        "MEDICINE_NO",
+        "NAME_CODE"
+      ],
+      "columns": [
+        "MEDICINE_NO",
+        "NAME_CODE"
+      ]
+    },
+    {
+      "table": "PRODUCT_SPECIFICATION",
+      "sql": "queries\\product_spec.sql",
+      "key": "PRODUCT_SPEC_CODE",
+      "columns": [
+        "PRODUCT_SPEC_CODE",
+        "PRODUCT_SPECIFICATION",
+        "PRODUCT_SPECIFICATION_A"
+      ]
+    },
+    {
+      "table": "SALES_SUMMARY",
+      "sql": "queries\\sales_summary.sql",
+      "key": [
+        "MEDICINE_NO",
+        "COST_CENTER",
+        "SALES_TYPE",
+        "SRC"
+      ],
+      "columns": [
+        "MEDICINE_NO",
+        "COST_CENTER",
+        "SALES_TYPE",
+        "SRC",
+        "Q30",
+        "Q180",
+        "Q365",
+        "LAST_SALE"
+      ]
+    },
+    {
+      "table": "INSURANCE_COMP_DEFINITION",
+      "sql": "queries\\insurance_comp.sql",
+      "key": "INSURANCE_COMP_CODE",
+      "columns": [
+        "INSURANCE_COMP_CODE",
+        "INSURANCE_COMP_NAME",
+        "INSURANCE_COMP_NAME_A",
+        "DISCOUNT_RATIO"
+      ]
+    },
+    {
+      "table": "BENIFICIARY_COMP_DEFINITION",
+      "sql": "queries\\beneficiary_comp.sql",
+      "key": "BENIF_COMP_NO",
+      "columns": [
+        "BENIF_COMP_NO",
+        "BENIF_COMP_NAME",
+        "BENIF_COMP_NAME_A",
+        "INSURANCE_COMP_CODE",
+        "EMPLOYEE_DISCOUNT",
+        "BENIF_DISCOUNT"
+      ]
+    },
+    {
+      "table": "INSURANCE_FORMS",
+      "sql": "queries\\insurance_forms.sql",
+      "key": [
+        "SRC",
+        "SERIAL_NO",
+        "SALES_DATE"
+      ],
+      "columns": [
+        "SRC",
+        "SERIAL_NO",
+        "SALES_DATE",
+        "PATIENT_NAME",
+        "BENIF_COMP_NO",
+        "MEDICINE_FORM_NO",
+        "CARD_NO",
+        "BENIF_TYPE",
+        "TOTAL_INVOICE",
+        "DISCOUNT_VALUE",
+        "AGENT_PAID_VALUE",
+        "TOTAL_DISCOUNT",
+        "REMAIN_VALUE",
+        "INSUR_DISC_VAL",
+        "COST_CENTER"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+{% set active = 'Admin' %}{% include 'screens/_m_style.html' %}
+<style>
+  .sp-root{direction:ltr}
+  .sp-root{overflow:hidden}
+  .sp-top{position:absolute;top:0;left:0;right:0;z-index:4;transition:transform .2s}
+  .sp-root.up .sp-top{transform:translateY(-38px)}
+  .sp-bot{position:absolute;left:0;right:0;bottom:0;z-index:4;transition:transform .2s}
+  .sp-head{background:#0B3C5D;color:#fff;padding:10px 14px 0;flex-shrink:0}
+  .sp-head h1{margin:0;font-size:19px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sp-head h1 a{color:#fff;text-decoration:none;font-size:20px}
+  .sp-tabs{display:flex;justify-content:center;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
+  .sp-tabs a{padding:6px 0;color:#BFD6E6;text-decoration:none}.sp-tabs a.on{color:#fff;font-weight:700;border-bottom:3px solid #5DB3E6}
+  .sp-tabs i{font-style:normal;font-size:11px;background:#1572A8;border-radius:9px;padding:0 5px;margin-inline-start:3px;color:#fff}
+  .sp-main{flex-grow:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;direction:ltr;padding-top:var(--th,110px);padding-bottom:var(--bh,70px);box-sizing:border-box}
+  .sp-cols{position:sticky;top:var(--st,0px);transition:top .2s;z-index:2;display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.1fr;background:#fff;border-bottom:1px solid #D5E2EC;font-size:11px;color:#4A5D6E;text-align:center;padding:6px 10px}
+  .sp-cols b{display:block;color:#0B3C5D}
+  .sp-it{background:#fff;border-bottom:1px solid #E6EDF3;padding:9px 12px;display:flex;flex-direction:column;gap:5px}
+  .sp-it.focus{outline:2px solid #C62828;outline-offset:-2px}
+  .sp-nm{font-size:14px;font-weight:600;text-align:left;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .sp-nums{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.1fr;text-align:center;font-size:14px}
+  .sp-nums .s{color:#6B7C8C}.sp-nums .need{font-weight:700;color:#0B3C5D;background:#E3F1FA;border-radius:8px}
+  .sp-ord{display:flex;gap:6px;align-items:center;margin:0}
+  .sp-in{width:60px;height:36px;border:1px solid #C9D8E4;border-radius:9px;text-align:center;font:inherit;font-size:14px;box-sizing:border-box}
+  .sp-btn{height:36px;min-width:60px;border:0;border-radius:9px;background:#1572A8;color:#fff;font:inherit;font-weight:700;font-size:14px;padding:0 12px;cursor:pointer}
+  .sp-btn.o{background:#fff;color:#1572A8;border:2px solid #1572A8;min-width:0;padding:0 10px}
+  .who{font-size:10.5px;color:#1572A8;border:1px solid #1572A8;border-radius:20px;padding:0 7px;font-weight:600;background:#EAF4FB}
+  .urg{font-size:10.5px;color:#fff;background:#C62828;border-radius:20px;padding:0 7px}
+  .sp-dim{position:absolute;inset:0;background:rgba(11,30,45,.45);display:none;z-index:5}
+  .sp-sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:10px 14px 18px;display:none;flex-direction:column;gap:8px;z-index:6;max-height:75%;overflow-y:auto;direction:ltr}
+  .sp-sheet.on,.sp-dim.on{display:flex}
+  .sp-row{border:1px solid #E1E9F0;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+  .sp-row .h{display:flex;justify-content:space-between;font-size:13px;direction:rtl}
+  .sp-seg{display:flex;background:#E3ECF3;border-radius:10px;padding:3px;gap:3px}
+  .sp-seg a{padding:6px 12px;border-radius:8px;font-size:13px;color:#4A5D6E;text-decoration:none;white-space:nowrap}.sp-seg a.on{background:#fff;color:#0B3C5D;font-weight:700}
+  .sp-list{padding:10px 12px;display:flex;flex-direction:column;gap:8px;direction:rtl}
+</style>
+<div class="m-root sp-root" id="sp-root" style="position:relative">
+  <div class="sp-top" id="sp-top">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  {% if det %}
+  <div class="sp-head">
+    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">←</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
+      {% if tab == 'short' %}<button type="button" data-real class="m-ic" aria-label="بحث بالنواقص" onclick="spS(true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>{% endif %}</h1>
+    {% if tab == 'short' %}<div class="m-srch" id="sp-s" dir="ltr"><input class="m-in" id="sp-q" placeholder="ابحث بنواقص المورد" dir="auto" oninput="spQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="spS(false)">×</button></div>{% endif %}
+    <div class="sp-tabs">
+      {% for k, t in [('short','النواقص'),('stmt','كشف حساب'),('notes','ملاحظات'),('dmg','توالف'),('ret','مرتجع أولي')] %}
+      <a href="?a={{ a }}&tab={{ k }}" class="{{ 'on' if tab == k }}">{{ t }}{% if k != 'stmt' and counts[k] %}<i>{{ counts[k] }}</i>{% endif %}</a>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  </div>
+  {% if det %}
+  <main class="sp-main" id="sp-main">
+    {% if tab == 'short' %}
+    <div class="sp-cols"><span><b>H2O</b>موجود</span><span><b>H2O</b>مباع</span><span><b>Ph</b>موجود</span><span><b>Ph</b>مباع</span><span><b>المقترح</b>&nbsp;</span></div>
+    {% for r in rows %}{% set o = offers.get(r.no) or [] %}{% set b = ab.get(r.no) %}
+    <div class="sp-it{{ ' focus' if r.no == focus }}" id="it{{ r.no }}">
+      <div class="sp-nm"><span>{{ r.name }}</span>{% if r.urgent %}<span class="urg">مستعجل</span>{% endif %}{% for w in r.who %}<span class="who" dir="rtl">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</div>
+      <div class="sp-nums"><span>{{ r.h2o|round|int }}</span><span class="s">{{ r.h2o_30|round|int }}</span><span>{{ r.ph|round|int }}</span><span class="s">{{ r.ph_30|round|int }}</span><span class="need">{{ r.need }}</span></div>
+      <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord">
+        <input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
+        <input class="sp-in" name="qty" value="{{ r.need }}" inputmode="numeric" title="العدد" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص" title="البونص">
+        <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}
+      </form>
+      {% if r.booked %}<span class="m-muted" style="text-align:left">محجوز: {{ r.booked|join('، ') }}</span>{% endif %}
+      <template id="opt{{ r.no }}">
+        <div style="font-weight:700;font-size:15px;text-align:left">{{ r.name }} · المقترح {{ r.need }}</div>
+        <div class="sp-row"><div class="h"><b>الوكيل: {{ agent_name }}</b><span>{% if b and b.BONUS %}آخر بونص {{ b.BONUS_QTY }}+{{ b.BONUS }}{% else %}ما في بونص آخر سنة{% endif %}</span></div>
+          <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
+            <input class="sp-in" name="qty" value="{{ r.need }}" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص"><button class="sp-btn">طلب</button></form></div>
+        {% for x in o %}<div class="sp-row"><div class="h"><b>{{ '★ ' if loop.first }}{{ x.wh }}</b><span>{{ x.bonus or '' }}{% if x.disc %} {{ x.disc }}%{% endif %}{% if x.exp %} · انتهاء {{ x.exp }}{% endif %} · {{ '%.3f'|format(x.unit or 0) }}</span></div>
+          <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="row" value="{{ x.id }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
+            <input class="sp-in" name="qty" value="{{ r.need }}"><input class="sp-in" name="bonus" value="{{ x.bonus or '' }}" placeholder="بونص"><button class="sp-btn">طلب</button></form></div>{% endfor %}
+      </template>
+    </div>
+    {% else %}<div class="sp-list"><span class="m-muted">ما في نواقص من هالمورد هلأ. شوف الملاحظات والمرتجع قبل ما تطلب.</span></div>{% endfor %}
+    {% elif tab == 'stmt' %}
+    <div class="sp-list">
+      <div class="m-card"><div class="m-row"><span>الرصيد</span><b style="font-size:20px;color:#0B3C5D">{{ ('%.2f'|format(det.balance) ~ ' د.ا') if det.balance is not none else 'بدون رصيد بداية' }}</b></div>
+        {% if det.due %}<span class="m-muted">مستحق للسداد: {{ '%.2f'|format(det.due) }}</span>{% endif %}</div>
+      <div style="display:flex;gap:8px">{% for k in ['طباعة شيك', 'مراجعة الحساب'] %}<form method="post" action="{{ url_for('main.home_task') }}" style="flex:1;margin:0"><input type="hidden" name="kind" value="{{ k }}"><input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="back" value="AdminSupplier"><button class="m-btn sec" style="height:40px">{{ k }}</button></form>{% endfor %}</div>
+      <section class="m-card" style="gap:0;padding:4px 12px">
+        {% for m in det.statement|reverse %}
+        <div style="display:grid;grid-template-columns:52px 1fr auto auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid #EEF3F7;font-size:13px">
+          <span class="m-muted">{{ m.date[8:10] }}/{{ m.date[5:7] }}</span><span>{{ m.desc }} <span class="m-muted">{{ m.number }}</span></span>
+          <b style="color:{{ '#A61B1B' if m.debit else '#1F6B3A' }}">{{ '+%.2f'|format(m.debit) if m.debit else ('−%.2f'|format(m.credit) if m.credit else '') }}</b>
+          <span class="m-muted">{{ '%.2f'|format(m.balance) if m.balance is not none else '' }}</span></div>
+        {% else %}<div class="m-muted" style="padding:10px 0">ما في حركات بهالفترة</div>{% endfor %}
+      </section>
+    </div>
+    {% elif tab == 'notes' %}
+    <div class="sp-list">
+      <details class="m-card"><summary>+ ملاحظة</summary>
+        <form method="post" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="back" value="AdminSupplier">
+          <select class="m-in" name="kind">{% for k in ['فرق سعر','بونص','انتهاء','كمية','تأخير','المندوب','غير'] %}<option>{{k}}</option>{% endfor %}</select>
+          <textarea class="m-in" name="text" required style="height:70px;padding:8px"></textarea><button class="m-btn">حفظ</button></form></details>
+      {% for n in notes %}<div class="m-card" style="{{ 'opacity:.55' if n.done }}"><div class="m-row"><b class="m-tag">{{ n.kind }}</b><span class="m-muted">{{ n.by }} · {{ n.at.strftime('%d/%m') if n.at }}</span></div><span>{{ n.text }}</span>
+        {% if not n.done %}<form method="post" action="{{ url_for('main.supplier_note_done') }}" style="display:flex;gap:6px;margin:0"><input type="hidden" name="id" value="{{ n.id }}">
+          <input class="m-in" name="title" placeholder="عنوان جلسة للموظفين" style="height:36px;font-size:13px;flex:1;min-width:0;width:auto"><button class="sp-btn" name="go" value="chat" style="white-space:nowrap;flex-shrink:0;padding:0 10px" onclick="var i=this.form.title;if(!i.value.trim()){i.focus();return false}">افتح جلسة</button>
+          <button class="sp-btn" style="background:#1F8A4C" onclick="this.form.title.value=''">تمت</button></form>{% elif n.session_id %}<a class="m-muted" style="color:#1572A8" href="{{ url_for('main.screen', name='Chat', s=n.session_id) }}">✓ انفتحت جلسة ←</a>{% else %}<span class="m-muted">✓ تمت</span>{% endif %}</div>
+      {% else %}<div class="m-muted">ما في ملاحظات</div>{% endfor %}
+    </div>
+    {% elif tab == 'dmg' %}
+    {% set v = request.args.get('v', 'wh') %}{% set L = wh if v == 'wh' else exp %}
+    {% set ttl = ('توالف Exp - ' if v == 'wh' else 'بتنتهي خلال ٦ شهور - ') ~ det.name %}
+    <div class="sp-list">
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="sp-seg">{% for k, t in [('wh', 'Exp (' ~ wh|length ~ ')'), ('exp', '٦ شهور (' ~ exp|length ~ ')')] %}<a href="?a={{ a }}&tab=dmg&v={{ k }}" class="{{ 'on' if v == k }}">{{ t }}</a>{% endfor %}</div>
+        {% if L %}<button type="button" data-real class="sp-btn" style="margin-inline-start:auto;height:34px" onclick="h2oPrint({table:'#dmg-t',title:{{ ttl|tojson|forceescape }},sub:'العدد بالعلب، والتكلفة = تكلفة الشراء الفعلية للعلبة'})">PDF</button>{% endif %}
+      </div>
+      {% if L %}<div class="m-card" style="padding:8px 12px"><div class="m-row"><span>المجموع بسعر التكلفة</span><b style="color:#0B3C5D">{{ '%.2f'|format(L|sum(attribute='value')) }} د.ا</b></div></div>{% endif %}
+      <section class="m-card" style="gap:0;padding:2px 12px">{% for r in L %}
+        <div dir="ltr" style="padding:7px 0;border-bottom:1px solid #EEF3F7;font-size:13px;text-align:left"><div style="font-weight:600">{{ r.trade }}</div>
+          <div class="m-muted" style="display:flex;justify-content:space-between;gap:6px"><span dir="rtl">انتهاء <b style="{{ 'color:#C62828' if r.expired else 'color:#10263A' }}">{{ r.expiry or '—' }}</b></span>
+            {% if v == 'wh' %}<span dir="rtl">الكمية <b style="color:#C62828">{{ r.qty|round|int }}</b>{% if r.strips %} + {{ r.strips|round|int }} شريط{% endif %} · <b style="color:#10263A">{{ '%.2f'|format(r.value) }}</b></span>
+            {% else %}<span>H2O <b style="color:#10263A">{{ r.h2o|round|int }}</b> · Ph <b style="color:#10263A">{{ r.ph|round|int }}</b> · Exp <b style="color:#C62828">{{ r.wh|round|int }}</b>{% if r.strips %} · +{{ r.strips|round|int }} شريط{% endif %}</span>{% endif %}</div></div>
+        {% else %}<span class="m-muted" style="padding:8px 0">ما في</span>{% endfor %}</section>
+      <table id="dmg-t" style="display:none"><thead><tr><th>الصنف</th><th>الانتهاء</th><th>العدد</th><th>تكلفة العلبة</th><th>المجموع</th></tr></thead><tbody>
+        {% for r in L %}<tr><td style="text-align:right" dir="ltr">{{ r.trade }}</td><td>{{ r.expiry }}</td><td>{{ r.qty|round|int }}{% if r.strips %} + {{ r.strips|round|int }} شريط{% endif %}</td><td>{{ '%.3f'|format(r.value / r.qty) if r.qty and not r.strips else '' }}</td><td>{{ '%.2f'|format(r.value) }}</td></tr>{% endfor %}
+        <tr><td style="text-align:right;font-weight:700">المجموع</td><td></td><td></td><td></td><td style="font-weight:700">{{ '%.2f'|format(L|sum(attribute='value')) }}</td></tr></tbody></table>
+    </div>
+    {% elif tab == 'ret' %}
+    <div class="sp-list">
+      {% if rets %}<div class="m-card"><div class="m-row"><span>مجموع المعلق</span><b>{{ '%.2f'|format(rets|sum(attribute='total')) }}</b></div></div>{% endif %}
+      {% for r in rets %}<div class="m-card" style="{{ 'border-color:#C62828' if r.late }}"><div class="m-row"><b>رقم {{ r.number }}</b><b style="color:#0B3C5D">{{ '%.2f'|format(r.total) }}</b></div>
+        <span class="m-muted">{{ r.date }} · {{ r.branch }} · <span style="{{ 'color:#C62828;font-weight:700' if r.late }}">{{ r.days }} يوم</span></span></div>
+      {% else %}<div class="m-muted">ما في مرتجع أولي معلّق</div>{% endfor %}
+    </div>
+    {% endif %}
+  </main>
+  {% else %}
+  <main class="m-main" style="padding-top:60px"><div class="m-muted">اختار مورد من شاشة الموردين</div></main>
+  {% endif %}
+  <div class="sp-bot" id="sp-bot" dir="rtl">{% include 'screens/_admin_nav.html' %}</div>
+  <div class="sp-dim" id="sp-dim" onclick="spClose()"></div>
+  <div class="sp-sheet" id="sp-sheet"><div style="width:44px;height:5px;border-radius:3px;background:#C9D8E4;margin:0 auto 4px"></div><div id="sp-body" style="display:flex;flex-direction:column;gap:8px"></div></div>
+</div>
+<script>
+function spOpen(no){var t=document.getElementById('opt'+no);var b=document.getElementById('sp-body');b.innerHTML='';b.appendChild(t.content.cloneNode(true));document.getElementById('sp-sheet').classList.add('on');document.getElementById('sp-dim').classList.add('on');}
+/* agent bonus follows the count: deal 12+1 -> 1 free per full 12 ordered */
+function spB(q){var b=q.form.querySelector('[data-bq]');if(!b)return;var n=parseInt(q.value)||0,bq=+b.dataset.bq,bf=+b.dataset.bf;if(bq)b.value=Math.floor(n/bq)*bf||'';}
+function spQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.sp-it').forEach(function(r){r.style.display=r.querySelector('.sp-nm').textContent.toLowerCase().indexOf(v)<0?'none':''})}
+function spS(on){var s=document.getElementById('sp-s');s.classList.toggle('on',on);if(on)s.querySelector('input').focus();else{s.querySelector('input').value='';spQ('');}if(window.spMeasure)spMeasure();}
+function spClose(){document.getElementById('sp-sheet').classList.remove('on');document.getElementById('sp-dim').classList.remove('on');}
+(function(){var m=document.getElementById('sp-main'),root=document.getElementById('sp-root');if(!m)return;var last=0;
+  /* top and bottom bars float over the list and slide away, so the list never changes size (no shaking) */
+  var th,bh;
+  function setv(up){root.style.setProperty('--st',(up?-38:0)+'px');}
+  window.spMeasure=function(){th=document.getElementById('sp-top').offsetHeight;bh=document.getElementById('sp-bot').offsetHeight;
+    root.style.setProperty('--th',th+'px');root.style.setProperty('--bh',bh+'px');};
+  spMeasure();setv(false);
+  /* at the very end the phone bounces back a little: ignore that, and only show the bars after a real pull back (30px) */
+  m.addEventListener('scroll',function(){var y=m.scrollTop,up=root.classList.contains('up'),end=m.scrollHeight-m.clientHeight-40;
+    if(y>end&&y>40){if(!up){root.classList.add('up');setv(true);}last=Math.min(y,end);return;}
+    if(!up&&y>last+10&&y>40){root.classList.add('up');setv(true);last=y;}
+    else if(up&&(y<last-30||y<10)){root.classList.remove('up');setv(false);last=y;}
+    else if(up?y>last:y<last){last=y;}},{passive:true});
+  var f=document.querySelector('.sp-it.focus');if(f)setTimeout(function(){m.scrollTop=f.offsetTop-th-40;},50);})();
+</script>

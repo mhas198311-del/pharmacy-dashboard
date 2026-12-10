@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Near Expiry {{ "Medicines" if kind == "drug" else "Offers" }} · {{ branch }}</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 14mm 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8EEF3; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; color: #10263A; }
+  .page { width: 794px; max-width: 100%; margin: 16px auto; background: #fff; padding: 32px 40px; }
+  .bar { width: 794px; max-width: 100%; margin: 16px auto 0; display: flex; gap: 8px; justify-content: space-between; }
+  .bar a, .bar button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; border: 1px solid #1572A8; background: #fff; color: #1572A8; text-decoration: none; cursor: pointer; }
+  .bar .on { background: #1572A8; color: #fff; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0B3C5D; padding-bottom: 12px; margin-bottom: 10px; }
+  h1 { margin: 0; font-size: 24px; color: #0B3C5D; }
+  .sub { font-size: 13px; color: #4A5D6E; }
+  .sys { background: #1572A8; color: #fff; padding: 6px 12px; border-radius: 8px; font-size: 15px; font-weight: 700; margin-top: 12px; break-after: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { font-size: 11px; font-weight: 400; color: #6B7C8C; text-align: left; padding: 6px 12px 0; }
+  td { padding: 4px 12px; border-bottom: 1px solid #EEF3F7; vertical-align: top; }
+  tbody { break-inside: avoid; }
+  td.sci { width: 30%; font-weight: 700; }
+  td.tr { color: #4A5D6E; }
+  td.ex, th.ex { width: 90px; text-align: center; }
+  td.q, th.q { width: 60px; text-align: center; }
+  .red { color: #C62828; font-weight: 700; }
+  footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 11px; color: #6B7C8C; border-top: 1px solid #D5E2EC; padding-top: 8px; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; padding: 0; width: auto; } }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <span>
+      <a href="?branch=H2O&kind={{ kind }}" class="{{ 'on' if branch == 'H2O' }}">H2O</a>
+      <a href="?branch=Pharmacity&kind={{ kind }}" class="{{ 'on' if branch == 'Pharmacity' }}">Pharmacity</a>
+      &nbsp;
+      <a href="?branch={{ branch }}&kind=drug" class="{{ 'on' if kind == 'drug' }}">Medicines</a>
+      <a href="?branch={{ branch }}&kind=other" class="{{ 'on' if kind == 'other' }}">Other items (offers)</a>
+    </span>
+    <button type="button" onclick="window.print()">Print / PDF</button>
+  </div>
+  <div class="page">
+    <header>
+      <div><h1>Near Expiry {{ "Medicines" if kind == "drug" else "Items · Offers" }}</h1><div class="sub">Expiring within 6 months, no offer · Sell first</div></div>
+      <div style="text-align: right">
+        <img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 46px; display: block; margin-left: auto">
+        <div class="sub">{{ branch }} Pharmacy · {{ today }}</div>
+      </div>
+    </header>
+    {% for g in groups %}
+      <div class="sys">{{ g.group }}</div>
+      <table>
+        {% if loop.first %}<thead><tr><th>Scientific name</th><th>Trade name</th><th class="ex">Expiry</th><th class="q">Qty</th></tr></thead>{% endif %}
+        {% for n in g.names %}
+        <tbody>
+          {% for it in n.rows %}
+          <tr>
+            {% if loop.first %}<td class="sci" rowspan="{{ n.rows|length }}">{{ n.name }}</td>{% endif %}
+            <td class="tr">{{ it.trade }}</td>
+            <td class="ex {{ 'red' if it.red }}">{{ it.expiry }}</td>
+            <td class="q">{{ it.qty }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p class="sub">No shelf items expire within 6 months.</p>
+    {% endfor %}
+    <footer><span>Red = expires within 2 months</span><span>New sheet every month · {{ count }} items</span></footer>
+  </div>
+</body>
+</html>

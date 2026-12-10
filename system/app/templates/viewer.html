@@ -17,14 +17,34 @@
   .stage{display:flex;justify-content:center;padding:18px 10px 40px}
   .scaler{transform-origin:top center}
   .board{box-shadow:0 8px 30px rgba(11,60,93,.15);border-radius:4px;overflow:hidden}
+  html.dark .board{filter:invert(1) hue-rotate(180deg)}
+  html.dark .board img,html.dark .board nav,html.dark .board .m-head{filter:invert(1) hue-rotate(180deg)}
+  html.dark .board nav img,html.dark .board .m-head img{filter:none}
+  html.dark body{background:#11161B}
+  /* phone screens on a phone: fill the screen, no scaling; only the list inside scrolls,
+     so the bottom tabs stay at the bottom and the top bar stays put (mohamad 10-12) */
+  @media (max-width:560px){
+    html.ph,html.ph body{height:100%;overflow:hidden}
+    html.ph body{display:flex;flex-direction:column}
+    html.ph .bar{display:none}   /* phone: tabs at the bottom + gear menu replace it (mohamad 10-12) */
+    html.ph .stage{padding:0;flex:1;min-height:0;display:block}
+    html.ph .scaler,html.ph .board{width:100%!important;height:100%!important;transform:none!important}
+    html.ph .board{border-radius:0;box-shadow:none}
+    html.ph .board>.m-root,html.ph .board>div>.m-root,html.ph .m-root{width:100%!important;height:100%!important}
+  }
+  .dm{background:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;color:#fff;padding:5px 9px;cursor:pointer;font-size:14px}
 </style>
+<script>if (localStorage.getItem('h2o-dark') === '1') document.documentElement.classList.add('dark');
+function h2oDark() { var on = document.documentElement.classList.toggle('dark'); localStorage.setItem('h2o-dark', on ? '1' : '0'); }</script>
 </head>
 <body>
   <div class="bar">
-    <a href="{{ url_for('main.launcher') }}">‹ القائمة</a>
-    <span class="title">{{ meta.title }}</span>
+    <a href="{{ url_for('main.home') }}">‹ الرئيسية</a>
+    <span class="title">{{ meta.title.split(': ')[-1] }}</span>
+    <button type="button" class="dm" onclick="h2oDark()" title="الوضع الليلي">☾</button>
     <a href="{{ url_for('main.logout') }}">خروج</a>
   </div>
+  {% with msgs = get_flashed_messages() %}{% if msgs %}<div style="background:#FFF8E1;color:#7A4B00;text-align:center;padding:8px;font-size:14px">{{ msgs|join(' · ') }}</div>{% endif %}{% endwith %}
   <div class="stage">
     <div class="scaler" id="scaler">
       <div class="board" id="board" style="width:{{ meta.w }}px;height:{{ meta.h }}px">
@@ -36,7 +56,9 @@
     (function(){
       var W={{ meta.w }}, H={{ meta.h }};
       var scaler=document.getElementById('scaler');
+      if (W === 390) document.documentElement.classList.add('ph');
       function fit(){
+        if (W === 390 && window.innerWidth <= 560) { scaler.style.transform=''; scaler.style.height=''; scaler.style.width=''; return; }
         var avail=Math.min(window.innerWidth-20, W);
         var s=avail/W;
         scaler.style.transform='scale('+s+')';
@@ -47,6 +69,6 @@
     })();
   </script>
   <script>window.SCREEN = {{ name|tojson }};</script>
-  <script src="{{ url_for('static', filename='interact.js') }}"></script>
+  <script src="{{ url_for('static', filename='interact.js') }}"></script><script src="{{ url_for('static', filename='print.js') }}"></script>
 </body>
 </html>

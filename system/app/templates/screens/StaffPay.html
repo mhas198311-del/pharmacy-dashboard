@@ -1,33 +1,38 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px">
-    <div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 21px; font-weight: 700">راتبي</h1><select aria-label="الشهر" style="height: 34px; border: 0; border-radius: 8px; font: inherit; font-size: 13px; padding: 0 8px; color: #0B3C5D"><option>كانون الأول</option><option>تشرين الثاني</option></select></div>
-    <div style="display: flex; flex-direction: column"><span style="font-size: 13px; color: #CFE3F0">الصافي لحد اليوم</span><span style="font-size: 32px; font-weight: 700">[المبلغ] د.ا</span></div>
-    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center">
-      <div style="background: #154B70; border-radius: 10px; padding: 6px"><div style="font-size: 11px; color: #CFE3F0">ساعات عادية</div><div style="font-size: 17px; font-weight: 700">٦</div></div>
-      <div style="background: #154B70; border-radius: 10px; padding: 6px"><div style="font-size: 11px; color: #CFE3F0">إضافي ×١.٥</div><div style="font-size: 17px; font-weight: 700">٠</div></div>
-      <div style="background: #154B70; border-radius: 10px; padding: 6px"><div style="font-size: 11px; color: #CFE3F0">سحوبات</div><div style="font-size: 17px; font-weight: 700">−[..]</div></div>
+{% set active = 'StaffPay' %}{% include 'screens/_m_style.html' %}
+{% set p = my_pay %}
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}
+    <div class="m-row"><h1>راتبي</h1><span class="m-sub">شهر {{ today.month }}/{{ today.year }}</span></div>
+    <div style="display:flex;flex-direction:column"><span class="m-sub">الصافي لحد اليوم</span><span style="font-size:30px;font-weight:700">{{ '%.2f'|format(p.net) }} د.ا</span></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+      <div><div class="m-sub">ساعات عادية</div><b>{{ p.normal }}</b></div>
+      <div><div class="m-sub">إضافي ×١.٥</div><b>{{ p.over }}</b></div>
+      <div><div class="m-sub">سحوبات</div><b>−{{ '%.2f'|format(p.withdraw) }}</b></div>
     </div>
   </header>
-  <main style="flex-grow: 1; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
-    <button type="button" style="height: 42px; flex-shrink: 0; border: 1px solid #1572A8; border-radius: 12px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 15px; font-weight: 700">+ سحب من الراتب</button>
-    <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden; flex-shrink: 0">
-      <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #F5F9FC"><span style="font-size: 13px; font-weight: 700; color: #0B3C5D">هالأسبوع ١/١٢ – ٤/١٢</span><span style="font-size: 12px">عادي <b>٦</b> من ١٨ · إضافي <b style="color: #1572A8">٠</b></span></div>
-      <div style="display: flex; justify-content: space-between; padding: 6px 12px; border-top: 1px solid #EEF3F7; font-size: 14px"><span>١/١٢ الثلاثاء</span><span>إجازة</span></div>
-      <div style="display: flex; justify-content: space-between; padding: 6px 12px; border-top: 1px solid #EEF3F7; font-size: 14px"><span>٢/١٢ الأربعاء</span><span>٦ س</span></div>
+  <main class="m-main">
+    <details class="m-card"><summary>+ سحب من الراتب</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffPay"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="withdraw">
+        <input class="m-in" name="amount" type="number" step="0.01" min="0.01" placeholder="المبلغ (د.ا)" required>
+        <input class="m-in" name="text" placeholder="ملاحظة (اختياري)">
+        <button class="m-btn">سجّل السحب</button>
+      </form>
+    </details>
+    <section class="m-card" style="gap:0;padding:4px 14px">
+      {% for d in p.days|reverse %}
+      <div class="m-row" style="padding:8px 0;border-bottom:1px solid #EEF3F7"><span>{{ d.day.strftime('%d/%m') }} {{ DAYS[d.day.weekday()] }}</span>
+        <span>{{ '%.2f'|format(d.hours) }} س{% if d.over %} <span class="m-tag">(إضافي {{ '%.2f'|format(d.over) }})</span>{% endif %}</span></div>
+      {% else %}<div class="m-muted" style="padding:10px 0">ما في ساعات معتمدة هالشهر لسا</div>{% endfor %}
     </section>
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; text-align: center; flex-shrink: 0"><div style="background: #0B3C5D; color: #FFFFFF; border-radius: 10px; padding: 6px"><div style="font-size: 11px; color: #CFE3F0">مجموع الساعات</div><div style="font-size: 17px; font-weight: 700">٦</div></div><div style="background: #0B3C5D; color: #FFFFFF; border-radius: 10px; padding: 6px"><div style="font-size: 11px; color: #CFE3F0">المبلغ</div><div style="font-size: 17px; font-weight: 700">[..] د.ا</div></div></div>
+    <section class="m-card">
+      <div class="m-row"><span>بدل إجازة</span><b>{{ p.leave }} س</b></div>
+      <div class="m-row"><span>الإجمالي</span><b>{{ '%.2f'|format(p.gross) }}</b></div>
+      {% for a in p.adjusts %}<div class="m-row"><span>{{ a.note or 'مكافأة/خصم' }}</span><b>{{ '%.2f'|format(a.amount) }}</b></div>{% endfor %}
+      {% for w in p.withdraws %}<div class="m-row"><span>سحب {{ w.day.strftime('%d/%m') }}</span><b>−{{ '%.2f'|format(w.amount or 0) }}</b></div>{% endfor %}
+      <div class="m-row" style="border-top:1px solid #EEF3F7;padding-top:6px"><b>الصافي</b><b style="color:#0B3C5D">{{ '%.2f'|format(p.net) }} د.ا</b></div>
+    </section>
   </main>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px 22px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"></rect><path d="M9 7V5h6v2"></path></svg>الشغل</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>دوامي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>النقاش</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle></svg>راتبي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center; position: relative">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M9 12h7M9 16h5"></path></svg>الملاحظات</a>
-  </nav>
+  {% include 'screens/_staff_nav.html' %}
 </div>
