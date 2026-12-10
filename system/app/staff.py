@@ -398,7 +398,7 @@ def join(token):
             u.set_password(pw)
             u.invite_token = None
             db.session.commit()
-            login_user(u)
+            login_user(u, remember=True)
             return redirect(url_for("main.home"))
     return render_template("join.html", user=u, error=error)
 

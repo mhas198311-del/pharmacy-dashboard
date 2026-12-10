@@ -83,7 +83,7 @@ def login():
         pw = request.form.get("password") or ""
         user = User.query.filter_by(phone=phone).first()
         if user and user.active is not False and user.check_password(pw):
-            login_user(user)
+            login_user(user, remember=True)   # stays signed in on this phone (mohamad 10-12)
             return redirect(url_for("main.home"))
         error = "رقم التلفون أو كلمة السر غير صحيحة"
     return render_template("login.html", error=error)
