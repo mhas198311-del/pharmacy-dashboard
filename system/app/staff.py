@@ -399,7 +399,7 @@ def join(token):
             u.invite_token = None
             db.session.commit()
             login_user(u)
-            return redirect(url_for("main.launcher"))
+            return redirect(url_for("main.home"))
     return render_template("join.html", user=u, error=error)
 
 
