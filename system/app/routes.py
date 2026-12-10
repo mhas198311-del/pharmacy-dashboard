@@ -57,14 +57,26 @@ for _title, _items in GROUPS:
 @bp.route("/")
 def index():
     if current_user.is_authenticated:
-        return redirect(url_for("main.launcher"))
+        return redirect(url_for("main.home"))
     return redirect(url_for("main.login"))
+
+
+@bp.route("/home")
+@login_required
+def home():
+    """Each user opens straight on their own interface (mohamad 10-12):
+    staff -> staff app; admin -> phone screens on a phone, PC home otherwise.
+    The page with all screens stays at /app."""
+    if current_user.role != "admin":
+        return redirect(url_for("main.screen", name="Staff"))
+    phone = "Mobi" in (request.headers.get("User-Agent") or "")
+    return redirect(url_for("main.screen", name="Admin" if phone else "Main"))
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
-        return redirect(url_for("main.launcher"))
+        return redirect(url_for("main.home"))
     error = None
     if request.method == "POST":
         phone = (request.form.get("phone") or "").strip()
@@ -72,7 +84,7 @@ def login():
         user = User.query.filter_by(phone=phone).first()
         if user and user.check_password(pw):
             login_user(user)
-            return redirect(url_for("main.launcher"))
+            return redirect(url_for("main.home"))
         error = "رقم التلفون أو كلمة السر غير صحيحة"
     return render_template("login.html", error=error)
 

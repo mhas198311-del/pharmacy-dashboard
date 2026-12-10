@@ -28,7 +28,7 @@ function h2oDark() { var on = document.documentElement.classList.toggle('dark');
 </head>
 <body>
   <div class="bar">
-    <a href="{{ url_for('main.launcher') }}">‹ القائمة</a>
+    <a href="{{ url_for('main.home') }}">‹ الرئيسية</a>
     <span class="title">{{ meta.title }}</span>
     <button type="button" class="dm" onclick="h2oDark()" title="الوضع الليلي">☾</button>
     <a href="{{ url_for('main.logout') }}">خروج</a>
