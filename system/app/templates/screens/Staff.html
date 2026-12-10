@@ -2,7 +2,7 @@
 {% set ST = {'pending':'بانتظار الاعتماد','approved':'معتمد ✓','rejected':'مرفوض'} %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head">
+  <header class="m-head">{% include 'screens/_m_gear.html' %}
     <h1>أهلاً، {{ current_user.name }}</h1>
     <div style="display:flex;gap:8px;align-items:center">
       <span class="m-pill">{% if today_shift %}{{ today_shift.slot }} · <span dir="ltr">{{ today_shift.start }}–{{ today_shift.end }}</span>{% else %}{{ current_user.branch }} · ما عندك شفت اليوم{% endif %}</span>

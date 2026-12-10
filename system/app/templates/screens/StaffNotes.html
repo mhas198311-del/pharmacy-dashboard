@@ -1,7 +1,7 @@
 {% set active = 'StaffNotes' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1>الملاحظات</h1><span class="m-sub">{% if today_shift %}{{ today_shift.slot }}{% else %}{{ current_user.branch }}{% endif %}{% if today_entry and today_entry.time_in %} · دخلت <span dir="ltr">{{ today_entry.time_in }}</span>{% endif %}</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>الملاحظات</h1><span class="m-sub">{% if today_shift %}{{ today_shift.slot }}{% else %}{{ current_user.branch }}{% endif %}{% if today_entry and today_entry.time_in %} · دخلت <span dir="ltr">{{ today_entry.time_in }}</span>{% endif %}</span></header>
   <main class="m-main">
     <details class="m-card"><summary>+ ملاحظة جديدة</summary>
       <form method="post" action="{{ url_for('staff.note') }}">

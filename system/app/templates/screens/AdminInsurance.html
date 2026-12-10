@@ -1,7 +1,7 @@
 {% set active = 'AdminInsurance' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1>التأمين</h1><span class="m-sub">المتبقي على كل شركة · الأحمر متأخر أكثر من شهرين</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>التأمين</h1><span class="m-sub">المتبقي على كل شركة · الأحمر متأخر أكثر من شهرين</span></header>
   <main class="m-main" style="gap:8px">
     {% for code, n, sm in all %}
     <details class="m-card">

@@ -2,7 +2,7 @@
 {% set ST = {'pending':'عند الإدارة','approved':'موافق ✓','rejected':'مرفوض','offer':'بانتظار رد','nosub':'ما في بديل'} %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1>دوامي</h1><span class="m-sub">هالأسبوع والأسبوع الجاي</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>دوامي</h1><span class="m-sub">هالأسبوع والأسبوع الجاي</span></header>
   <main class="m-main">
     {% include 'screens/_offers.html' %}
     <section class="m-card" style="gap:0;padding:4px 14px">

@@ -6,7 +6,7 @@
   .sp-root.up .sp-top{transform:translateY(-38px)}
   .sp-bot{position:absolute;left:0;right:0;bottom:0;z-index:4;transition:transform .2s}
   .sp-head{background:#0B3C5D;color:#fff;padding:10px 14px 0;flex-shrink:0}
-  .sp-head h1{margin:0;font-size:19px;font-weight:700;text-align:right;direction:rtl;display:flex;justify-content:space-between;align-items:center}
+  .sp-head h1{margin:0;font-size:19px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .sp-head h1 a{color:#fff;text-decoration:none;font-size:20px}
   .sp-tabs{display:flex;justify-content:center;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
   .sp-tabs a{padding:6px 0;color:#BFD6E6;text-decoration:none}.sp-tabs a.on{color:#fff;font-weight:700;border-bottom:3px solid #5DB3E6}
@@ -39,7 +39,9 @@
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   {% if det %}
   <div class="sp-head">
-    <h1><span>{{ det.name }}</span><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">→</a></h1>
+    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">←</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
+      {% if tab == 'short' %}<button type="button" data-real class="m-ic" aria-label="بحث بالنواقص" onclick="spS(true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>{% endif %}</h1>
+    {% if tab == 'short' %}<div class="m-srch" id="sp-s" dir="ltr"><input class="m-in" id="sp-q" placeholder="ابحث بنواقص المورد" dir="auto" oninput="spQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="spS(false)">×</button></div>{% endif %}
     <div class="sp-tabs">
       {% for k, t in [('short','النواقص'),('stmt','كشف حساب'),('notes','ملاحظات'),('dmg','توالف'),('ret','مرتجع أولي')] %}
       <a href="?a={{ a }}&tab={{ k }}" class="{{ 'on' if tab == k }}">{{ t }}{% if k != 'stmt' and counts[k] %}<i>{{ counts[k] }}</i>{% endif %}</a>{% endfor %}
@@ -137,12 +139,16 @@
 function spOpen(no){var t=document.getElementById('opt'+no);var b=document.getElementById('sp-body');b.innerHTML='';b.appendChild(t.content.cloneNode(true));document.getElementById('sp-sheet').classList.add('on');document.getElementById('sp-dim').classList.add('on');}
 /* agent bonus follows the count: deal 12+1 -> 1 free per full 12 ordered */
 function spB(q){var b=q.form.querySelector('[data-bq]');if(!b)return;var n=parseInt(q.value)||0,bq=+b.dataset.bq,bf=+b.dataset.bf;if(bq)b.value=Math.floor(n/bq)*bf||'';}
+function spQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.sp-it').forEach(function(r){r.style.display=r.querySelector('.sp-nm').textContent.toLowerCase().indexOf(v)<0?'none':''})}
+function spS(on){var s=document.getElementById('sp-s');s.classList.toggle('on',on);if(on)s.querySelector('input').focus();else{s.querySelector('input').value='';spQ('');}if(window.spMeasure)spMeasure();}
 function spClose(){document.getElementById('sp-sheet').classList.remove('on');document.getElementById('sp-dim').classList.remove('on');}
 (function(){var m=document.getElementById('sp-main'),root=document.getElementById('sp-root');if(!m)return;var last=0;
   /* top and bottom bars float over the list and slide away, so the list never changes size (no shaking) */
-  var th=document.getElementById('sp-top').offsetHeight,bh=document.getElementById('sp-bot').offsetHeight;
+  var th,bh;
   function setv(up){root.style.setProperty('--st',(up?-38:0)+'px');}
-  root.style.setProperty('--th',th+'px');root.style.setProperty('--bh',bh+'px');setv(false);
+  window.spMeasure=function(){th=document.getElementById('sp-top').offsetHeight;bh=document.getElementById('sp-bot').offsetHeight;
+    root.style.setProperty('--th',th+'px');root.style.setProperty('--bh',bh+'px');};
+  spMeasure();setv(false);
   /* at the very end the phone bounces back a little: ignore that, and only show the bars after a real pull back (30px) */
   m.addEventListener('scroll',function(){var y=m.scrollTop,up=root.classList.contains('up'),end=m.scrollHeight-m.clientHeight-40;
     if(y>end&&y>40){if(!up){root.classList.add('up');setv(true);}last=Math.min(y,end);return;}

@@ -24,4 +24,16 @@
   .m-st.approved{background:#E8F5EC;color:#1F6B3A}.m-st.rejected{background:#FDECEC;color:#A61B1B}.m-st.pending{background:#FFF4D6;color:#8A6100}
   details.m-card summary{cursor:pointer;font-weight:700;color:#0B3C5D;list-style:none}
   details.m-card form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .m-head{position:relative}
+  .m-ic{background:none;border:0;color:#fff;cursor:pointer;padding:4px;display:inline-flex;align-items:center;justify-content:center}
+  .m-gear{position:absolute;top:14px;inset-inline-start:14px;z-index:20}
+  .m-gear.in{position:relative;top:auto;inset-inline-start:auto}
+  .m-head:has(> .m-gear) > h1,.m-head:has(> .m-gear) > .m-row{padding-inline-start:34px}
+  .m-menu{display:none;position:absolute;top:34px;inset-inline-start:0;background:#fff;border:1px solid #D5E2EC;border-radius:12px;box-shadow:0 8px 24px rgba(11,60,93,.2);min-width:150px;overflow:hidden}
+  .m-menu.on{display:block}
+  .m-menu a,.m-menu button{display:block;width:100%;text-align:start;padding:11px 14px;font:inherit;font-size:14px;color:#10263A;background:#fff;border:0;border-bottom:1px solid #EEF3F7;text-decoration:none;cursor:pointer}
+  .m-srch{display:none;position:relative;margin-top:2px}.m-srch.on{display:block}
+  .m-srch .m-in{height:38px;padding-inline-end:30px}
+  .m-srch .x{position:absolute;top:4px;inset-inline-end:6px;border:0;background:none;font-size:16px;color:#6B7C8C;cursor:pointer;padding:2px 6px}
 </style>
+<script>document.addEventListener('click',function(){document.querySelectorAll('.m-menu.on').forEach(function(m){m.classList.remove('on')})});</script>

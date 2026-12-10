@@ -1,7 +1,7 @@
 {% set active = 'AdminStaff' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1>الموظفين</h1><span class="m-sub">مين على الدوام هلأ · بتستناك {{ pending_n }}</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>الموظفين</h1><span class="m-sub">مين على الدوام هلأ · بتستناك {{ pending_n }}</span></header>
   <main class="m-main">
     <div class="m-grid">
       {% for b in ['H2O','Pharmacity'] %}<div class="m-card"><b dir="ltr">{{ b }}</b>

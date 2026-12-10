@@ -2,7 +2,7 @@
 {% set p = my_pay %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head">
+  <header class="m-head">{% include 'screens/_m_gear.html' %}
     <div class="m-row"><h1>راتبي</h1><span class="m-sub">شهر {{ today.month }}/{{ today.year }}</span></div>
     <div style="display:flex;flex-direction:column"><span class="m-sub">الصافي لحد اليوم</span><span style="font-size:30px;font-weight:700">{{ '%.2f'|format(p.net) }} د.ا</span></div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">

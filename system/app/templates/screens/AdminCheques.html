@@ -1,7 +1,7 @@
 {% set active = 'AdminCheques' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1>الشيكات</h1>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>الشيكات</h1>
     <span class="m-sub">رصيد البنك: <b style="color:#fff">{{ '%.2f'|format(bank) }}</b>{% if short_from %} · <span style="color:#FFB4B4">الرصيد ما بيغطي من {{ short_from[0].strftime('%d/%m') }}</span>{% endif %}</span></header>
   <main class="m-main" style="gap:10px">
     {% for d in days %}

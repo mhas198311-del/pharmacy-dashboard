@@ -2,7 +2,7 @@
 {% set tab = request.args.get('t','send') %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> قائمة التزويد</h1>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> قائمة التزويد</h1>
     <span class="m-sub">من H2O لـ Pharmacity · الحاجة لحد {{ supply.target.strftime('%d/%m') }} · آخر تحديث {{ last_sync }}</span></header>
   <main class="m-main">
     <div style="display:flex;gap:8px">
