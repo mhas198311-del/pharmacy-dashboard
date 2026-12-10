@@ -5,7 +5,6 @@
   .sp-top{position:absolute;top:0;left:0;right:0;z-index:4;transition:transform .2s}
   .sp-root.up .sp-top{transform:translateY(-38px)}
   .sp-bot{position:absolute;left:0;right:0;bottom:0;z-index:4;transition:transform .2s}
-  .sp-root.up .sp-bot{transform:translateY(100%)}
   .sp-head{background:#0B3C5D;color:#fff;padding:10px 14px 0;flex-shrink:0}
   .sp-head h1{margin:0;font-size:19px;font-weight:700;text-align:right;direction:rtl;display:flex;justify-content:space-between;align-items:center}
   .sp-head h1 a{color:#fff;text-decoration:none;font-size:20px}
@@ -130,7 +129,7 @@
   {% else %}
   <main class="m-main" style="padding-top:60px"><div class="m-muted">اختار مورد من شاشة الموردين</div></main>
   {% endif %}
-  <div class="sp-bot" id="sp-bot">{% include 'screens/_admin_nav.html' %}</div>
+  <div class="sp-bot" id="sp-bot" dir="rtl">{% include 'screens/_admin_nav.html' %}</div>
   <div class="sp-dim" id="sp-dim" onclick="spClose()"></div>
   <div class="sp-sheet" id="sp-sheet"><div style="width:44px;height:5px;border-radius:3px;background:#C9D8E4;margin:0 auto 4px"></div><div id="sp-body" style="display:flex;flex-direction:column;gap:8px"></div></div>
 </div>
