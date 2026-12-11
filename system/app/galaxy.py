@@ -689,6 +689,25 @@ def closed_returns(agent_no=None, since="", until=""):
     return out
 
 
+def other_counts():
+    """Per agent: damaged warehouse lots (place 2) + preliminary returns still open,
+    the same things the supplier page counts on its tabs, in one pass."""
+    agent = {str(d.get("MEDICINE_NO")): _no(d) for d in _rows("MEDICINE_CARD")}
+    lots = set()
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        if str(d.get("MEDICINE_PLACE_CODE")) == "2" and _num(d.get("QTY")) > 0:
+            no = str(d.get("MEDICINE_NO"))
+            e = str(d.get("EXPIRE_DATE") or "")
+            lots.add((agent.get(no), no, "" if e[:4] == "1999" else e))
+    out = {}
+    for a, _no_, _e in lots:
+        out[a] = out.get(a, 0) + 1
+    for d in _rows("RETURN_DEBIT_VOUCHER_TIT"):
+        if str(d.get("RETURN_FLAG")) == "0":
+            out[_no(d)] = out.get(_no(d), 0) + 1
+    return out
+
+
 def pending_returns(agent_no, today=None):
     """Preliminary returns still waiting for the official one; red after 60 days."""
     today = today or date.today()

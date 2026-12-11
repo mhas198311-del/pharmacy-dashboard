@@ -4,6 +4,11 @@
   .as-s{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border:1px solid #D5E2EC;border-radius:12px;padding:11px 12px;text-decoration:none;color:#10263A}
   .as-n{min-width:22px;height:22px;border-radius:11px;background:#C62828;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 6px;box-sizing:border-box}
   .as-n.z{background:#EEF3F7;color:#9AA9B6}
+  .as-n.o{background:#E08A00}
+  .as-f{display:flex;gap:6px;justify-content:center;margin-top:8px}
+  .as-f button{border:1px solid rgba(255,255,255,.35);background:none;color:#fff;font:inherit;font-size:12px;border-radius:14px;padding:3px 10px;display:inline-flex;align-items:center;gap:5px}
+  .as-f button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .as-f button.on{background:#fff;color:#0B3C5D;font-weight:700}
   .as-u{background:#FFF6F6;border:1px solid #F3C9C9;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
   .as-ag{font-size:12px;font-weight:700;color:#fff;background:#0B3C5D;border-radius:8px;padding:5px 9px;text-decoration:none;white-space:nowrap;max-width:130px;overflow:hidden;text-overflow:ellipsis}
 </style>
@@ -16,6 +21,7 @@
       <h1 style="text-align:center">الموردين</h1>
       <div style="display:flex;justify-content:flex-end"><a href="{{ url_for('main.screen', name='AdminOrders') }}" class="m-pill">الطلبيات {{ drafts_count }}{% if order_rem %} <span style="background:#C62828;border-radius:9px;padding:0 6px">{{ order_rem|length }}</span>{% endif %}</a></div>
     </div>
+    <div class="as-f"><button type="button" data-real data-f="short" onclick="asF(this)"><i style="background:#C62828"></i>نواقص</button><button type="button" data-real data-f="other" onclick="asF(this)"><i style="background:#E08A00"></i>توالف ومرتجعات وملاحظات</button></div>
     <div class="m-srch" id="as-s"><input class="m-in" id="as-q" placeholder="ابحث عن مورد أو صنف مستعجل" oninput="asQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="var i=document.getElementById('as-q');i.value='';asQ('');this.parentNode.classList.remove('on')">×</button></div>
   </header>
   <main class="m-main" style="gap:8px">
@@ -38,10 +44,11 @@
     </section>
     {% endif %}
     {% for s in sups %}
-    <a class="as-s" data-n="{{ s.name }}" href="{{ url_for('main.screen', name='AdminSupplier', a=s.no) }}">
+    <a class="as-s" data-n="{{ s.name }}" data-short="{{ s.short }}" data-other="{{ s.other }}" href="{{ url_for('main.screen', name='AdminSupplier', a=s.no) }}">
       <span style="font-size:14px;font-weight:600">{{ s.name }}</span>
       <span style="display:flex;align-items:center;gap:8px;white-space:nowrap">
         <span style="font-size:13px;color:#0B3C5D">{{ ('%.2f'|format(s.balance) ~ ' د.ا') if s.balance is not none else '' }}</span>
+        {% if s.other %}<span class="as-n o">{{ s.other }}</span>{% endif %}
         <span class="as-n{{ ' z' if not s.short }}">{{ s.short }}</span>
       </span>
     </a>
@@ -49,4 +56,5 @@
   </main>
   {% include 'screens/_admin_nav.html' %}
 </div>
-<script>function asQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.as-s,.as-ui').forEach(function(r){r.style.display=(r.dataset.n||r.textContent).toLowerCase().indexOf(v)<0?'none':''})}</script>
+<script>var asK='';function asF(b){asK=asK===b.dataset.f?'':b.dataset.f;document.querySelectorAll('.as-f button').forEach(function(x){x.classList.toggle('on',x.dataset.f===asK)});document.querySelectorAll('.as-s').forEach(function(r){r.style.display=asK&&r.dataset[asK]==='0'?'none':''})}
+function asQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.as-s,.as-ui').forEach(function(r){r.style.display=(r.dataset.n||r.textContent).toLowerCase().indexOf(v)<0?'none':''})}</script>

@@ -867,7 +867,14 @@ def _admin_ctx(name):
         sups = galaxy.suppliers()
         for x in sups:
             x["short"] = n.get(x["no"], 0)
-        ctx["sups"] = sorted(sups, key=lambda x: (-x["short"], x["name"]))
+        from .models import SupplierNote
+        oth = dict(galaxy.cached(galaxy.other_counts))
+        for (ag, k) in db.session.query(SupplierNote.agent_no, db.func.count()).filter(
+                db.or_(SupplierNote.done.is_(None), SupplierNote.done.is_(False))).group_by(SupplierNote.agent_no):
+            oth[ag] = oth.get(ag, 0) + k
+        for x in sups:
+            x["other"] = oth.get(x["no"], 0)
+        ctx["sups"] = sorted(sups, key=lambda x: (-x["short"], -x["other"], x["name"]))
         ctx["urgent"] = [dict(x, agent=g["agent"], agent_name=g["name"]) for g in short for x in g["rows"] if x["urgent"]]
         ctx["drafts_count"] = _drafts()[1]
         from . import orders as _o
