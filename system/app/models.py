@@ -249,6 +249,20 @@ class ItemRequest(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class ExcludedItem(db.Model):
+    """Staff exception list (agreement: "قائمة استثناء"): the item stays out of
+    the shortages and the supply list for that branch unless someone requests
+    it. Active at once; only the admin removes it."""
+    __tablename__ = "excluded_items"
+    id = db.Column(db.Integer, primary_key=True)
+    medicine_no = db.Column(db.String(32), nullable=False, index=True)
+    name = db.Column(db.String(160))
+    branch = db.Column(db.String(20), nullable=False)       # H2O | Pharmacity
+    reason = db.Column(db.String(160))
+    user_id = db.Column(db.Integer)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 class Setting(db.Model):
     """Small key/value settings (e.g. current bank balance)."""
     __tablename__ = "settings"
@@ -296,6 +310,8 @@ def migrate():
                 con.execute(text("ALTER TABLE cheques ADD COLUMN %s DATE" % col))
         if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:
             con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
+        if "ended_at" not in {c["name"] for c in inspect(db.engine).get_columns("offers")}:
+            con.execute(text("ALTER TABLE offers ADD COLUMN ended_at DATE"))
 
 
 DEMO_PHONES = ("0791234567", "0785551203", "0772208841")
@@ -336,6 +352,7 @@ class Offer(db.Model):
     pct = db.Column(db.Integer, default=25)
     status = db.Column(db.String(10), default="on")         # on | ended | skip
     at = db.Column(db.DateTime, server_default=db.func.now())
+    ended_at = db.Column(db.Date)                           # sales rate ignores the clearance for 2 months after
 
 
 class Warehouse(db.Model):

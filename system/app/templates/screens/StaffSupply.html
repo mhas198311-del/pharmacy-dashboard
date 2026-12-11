@@ -1,5 +1,5 @@
 {% set active = 'Staff' %}{% include 'screens/_m_style.html' %}
-{% set tab = request.args.get('t','send') %}
+{% set tab = request.args.get('t', 'back' if current_user.branch == 'Pharmacity' else 'send') %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> قائمة التزويد</h1>
@@ -19,7 +19,7 @@
       <label class="m-row sp-r" style="padding:8px 0;border-bottom:1px solid #EEF3F7" data-k="{{ tab }}-{{ r.no }}">
         <input type="checkbox" style="width:20px;height:20px;accent-color:#1572A8;flex-shrink:0">
         <span style="flex-grow:1;display:flex;flex-direction:column"><span dir="ltr" style="font-size:13.5px;font-weight:600;text-align:right">{{ r.name }}</span>
-          <span class="m-muted">{% if tab=='send' %}بـPharmacity {{ r.ph }} · بـH2O {{ r.h2o }}{{ ' · H2O ما بيكفي' if r.short }}{% else %}ما انباع آخر ٦ شهور · H2O فيه {{ r.h2o }}{% endif %}</span></span>
+          <span class="m-muted">{% if tab=='send' %}بـPharmacity {{ r.ph }} · بـH2O {{ r.h2o }}{{ ' · H2O ما بيكفي' if r.short }}{% else %}بـPharmacity {{ r.ph }} · H2O فيه {{ r.h2o }}{% endif %}{% if r.why %}<br>{{ r.why }}{% endif %}</span></span>
         <b style="font-size:16px;min-width:28px;text-align:center">{{ r.qty }}</b>
       </label>
       {% else %}<div class="m-muted" style="padding:10px 0">ما في اشي</div>{% endfor %}

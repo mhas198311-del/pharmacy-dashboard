@@ -51,7 +51,28 @@ def match_method(comp):
 
 
 def forms(comp=None, benif=None):
-    """All insurance forms (newest sync), with required / paid / remaining."""
+    """All insurance forms (newest sync), with required / paid / remaining.
+    The full list is built once per request: the phone insurance screen asks
+    for a dozen companies, and scanning ~25k forms for each one ran past the
+    server's 30-second limit (9-12)."""
+    from flask import g, has_request_context
+    if has_request_context():
+        allf = g.get("_ins_forms")
+        if allf is None:
+            allf = g._ins_forms = _all_forms()
+    else:
+        allf = _all_forms()
+    return [f for f in allf if (not comp or f["comp"] == comp) and (not benif or f["benif"] == benif)]
+
+
+def forget_forms():
+    """Drop the per-request list after paid amounts or states change."""
+    from flask import g, has_request_context
+    if has_request_context():
+        g.pop("_ins_forms", None)
+
+
+def _all_forms():
     bens = beneficiaries()
     fee = service()
     paid = dict(db.session.query(InsAlloc.form, db.func.sum(InsAlloc.amount)).group_by(InsAlloc.form).all())
@@ -63,8 +84,6 @@ def forms(comp=None, benif=None):
             continue
         b = str(d.get("BENIF_COMP_NO"))
         c = bens.get(b, {}).get("comp", "")
-        if (comp and c != comp) or (benif and b != benif):
-            continue
         total = _num(d.get("TOTAL_INVOICE"))
         part = _num(d.get(PART_COL))
         req = round(total * (1 - fee) - part, 3)
@@ -123,6 +142,7 @@ def add_payment(comp, amount, day, note, by):
         db.session.add(InsAlloc(payment_id=p.id, form=f["key"], amount=a, day=day))
         left -= a
     db.session.commit()
+    forget_forms()
     return round(left, 3)
 
 
@@ -130,6 +150,7 @@ def delete_payment(pid):
     InsAlloc.query.filter_by(payment_id=pid).delete()
     InsPayment.query.filter_by(id=pid).delete()
     db.session.commit()
+    forget_forms()
 
 
 def set_state(form, state, by):
@@ -142,6 +163,7 @@ def set_state(form, state, by):
         s.state, s.by = state, by
         db.session.add(s)
     db.session.commit()
+    forget_forms()
 
 
 def import_old_paid():
