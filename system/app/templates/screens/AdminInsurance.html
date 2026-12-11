@@ -16,7 +16,9 @@
       {% if cbens.get(code) %}<select style="width:100%;margin:4px 0;padding:7px;border:1px solid #D5E0E8;border-radius:8px;font:inherit" onchange="location.href='?c={{ code }}'+(this.value?'&b='+encodeURIComponent(this.value):'')">
         <option value="">كل المستفيدين</option>{% for bk, bn in cbens[code] %}<option value="{{ bk }}"{% if code == c and bk == b %} selected{% endif %}>{{ bn }}</option>{% endfor %}
       </select>{% endif %}
-      {% for m in sm.months if m.remaining > 1 %}<div class="m-row" style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:5px"><span>{{ m.month[5:7] }}/{{ m.month[:4] }}{% if m.late %} <span class="m-st rejected">متأخرة</span>{% endif %}</span><span><span class="m-muted">باقي</span> {{ '{:,.2f}'.format(m.remaining) }} <span class="m-muted">من {{ '{:,.2f}'.format(m.required) }}</span></span></div>{% else %}<div class="m-muted" style="font-size:13px">ما في مبالغ باقية</div>{% endfor %}
+      {% set g = 'display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;align-items:center;font-size:13px;padding:5px 0' %}
+      <div style="{{ g }};color:#7A8A99;font-size:12px;border-top:1px solid #EEF3F7"><span>الشهر</span><span style="text-align:left">المطلوب</span><span style="text-align:left">الباقي</span></div>
+      {% for m in sm.months if m.remaining > 1 %}<div style="{{ g }};border-top:1px solid #EEF3F7"><span>{{ m.month[5:7] }}/{{ m.month[:4] }}{% if m.late %} <span class="m-st rejected">متأخرة</span>{% endif %}</span><span class="m-muted" style="text-align:left;direction:ltr">{{ '{:,.2f}'.format(m.required) }}</span><b style="text-align:left;direction:ltr;color:{{ '#C62828' if m.late else '#0B3C5D' }}">{{ '{:,.2f}'.format(m.remaining) }}</b></div>{% else %}<div class="m-muted" style="font-size:13px">ما في مبالغ باقية</div>{% endfor %}
     </details>
     {% else %}<div class="m-muted">لسا ما وصلت وصفات التأمين من برنامج الصيدلية</div>{% endfor %}
   </main>
