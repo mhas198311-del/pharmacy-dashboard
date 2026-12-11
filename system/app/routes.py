@@ -762,8 +762,22 @@ def ins_save():
         if f.get("back") == "AdminInsurance":
             return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
+    if f.get("act") == "editpay":      # only a payment not matched yet (nothing put against forms)
+        from .models import InsPayment, InsAlloc
+        p = db.session.get(InsPayment, int(f["id"]))
+        if p and not InsAlloc.query.filter_by(payment_id=p.id).count():
+            try:
+                p.amount, p.day = float(f["amount"].replace(",", "")), date.fromisoformat(f["day"])
+                db.session.commit()
+                flash("انعدلت ✓")
+            except (ValueError, KeyError):
+                flash("تأكد من القيمة والتاريخ")
+        return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
     if f.get("act") == "delpay":
         ins.delete_payment(int(f["id"]))
+        if f.get("back") == "AdminInsurance":
+            flash("انحذفت ✓")
+            return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
     ins.set_state(f["form"], f.get("state", ""), current_user.name)
     return redirect(url_for("main.screen", name="PCInsurance", c=c, m=f.get("m", "")))
