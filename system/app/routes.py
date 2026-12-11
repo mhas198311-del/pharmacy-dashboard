@@ -774,9 +774,12 @@ def ins_save():
                 flash("تأكد من القيمة والتاريخ")
         return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
     if f.get("act") == "delpay":
-        ins.delete_payment(int(f["id"]))
+        from .models import InsAlloc
+        if InsAlloc.query.filter_by(payment_id=int(f["id"])).count():   # matched: locked (mohamad 12-12)
+            flash("الدفعة انطابقت، ما بتنحذف")
+        else:
+            ins.delete_payment(int(f["id"]))
         if f.get("back") == "AdminInsurance":
-            flash("انحذفت ✓")
             return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
     ins.set_state(f["form"], f.get("state", ""), current_user.name)
@@ -1372,7 +1375,7 @@ def home_task():
         db.session.add(HomeTask(kind=f["kind"], agent_no=f.get("a") or None, text=(f.get("pre", "") + (f.get("text") or ""))[:300],
                                 by=current_user.name))
         db.session.commit()
-        flash("انبعتت للشاشة الرئيسية بالكمبيوتر ✓")
+        flash("تمت الإضافة للمهام ✓")
     if f.get("back") == "AdminSupplier":
         return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a"), tab="stmt"))
     return redirect(url_for("main.screen", name=f.get("back") or "Admin"))

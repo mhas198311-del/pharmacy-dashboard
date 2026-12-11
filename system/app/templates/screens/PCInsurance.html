@@ -74,7 +74,7 @@
       <table class="in" style="width:100%;border-collapse:collapse">
         <thead><tr><th>التاريخ</th><th>القيمة</th><th>انوزع</th><th>غير موزع</th><th>ملاحظة</th><th></th></tr></thead>
         <tbody>{% for p in s.payments %}<tr><td>{{ p.day.strftime('%d/%m/%Y') }}</td><td>{{ '{:,.2f}'.format(p.amount) }}</td><td>{{ '{:,.2f}'.format(s.used.get(p.id) or 0) }}</td><td>{{ '{:,.2f}'.format(p.amount - (s.used.get(p.id) or 0)) }}</td><td>{{ p.note or '' }}</td>
-          <td><form method="post" action="{{ url_for('main.ins_save') }}"><input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="delpay"><input type="hidden" name="id" value="{{ p.id }}"><button class="in-b g">حذف</button></form></td></tr>
+          <td>{% if s.used.get(p.id) %}<span style="color:#2E7D32">✓</span>{% else %}<form method="post" action="{{ url_for('main.ins_save') }}"><input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="delpay"><input type="hidden" name="id" value="{{ p.id }}"><button class="in-b g">حذف</button></form>{% endif %}</td></tr>
         {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في حوالات مدخلة</td></tr>{% endfor %}</tbody>
       </table>
     {% else %}
