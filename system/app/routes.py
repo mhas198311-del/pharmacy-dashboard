@@ -4,6 +4,7 @@ import os
 from flask import (Blueprint, render_template, request, redirect, url_for,
                    abort, flash)
 from flask_login import login_user, logout_user, login_required, current_user
+from sqlalchemy.exc import DataError as DBError
 from . import db
 from .models import User, GalaxyRow, SyncLog, MatchLink
 
@@ -253,7 +254,7 @@ def screen(name):
         ctx["draft_info"] = {d["wh"]: d for d in _ord.drafts()}
         ctx["agent_bonus"] = {(ag, no): d for ag, m in galaxy.cached(_agent_bonus).items() for no, d in m.items()} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
-        ctx["transfer"] = galaxy.cached(galaxy.supply)
+        ctx["transfer"] = galaxy.without_excluded(galaxy.cached(galaxy.supply), requested=_requested())
         ctx["transfer_count"] = len(ctx["transfer"]["send"])
         ctx["new_items"] = ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").all()
         ctx["staff_names"] = {u.id: u.name for u in U.query.all()}
@@ -277,11 +278,8 @@ def screen(name):
         c, b = request.args.get("c", ""), request.args.get("b", "")
         bens = ins.beneficiaries()
         counts = {}
-        for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "INSURANCE_FORMS"):
-            if not ins.is_claim(d):
-                continue
-            k = bens.get(str(d.get("BENIF_COMP_NO")), {}).get("comp", "")
-            counts[k] = counts.get(k, 0) + 1
+        for f in ins.forms():       # one pass, reused by every summary below
+            counts[f["comp"]] = counts.get(f["comp"], 0) + 1
         comps = ins.companies()
         ctx["counts"] = counts
         ctx["comps"] = sorted(((k, v) for k, v in comps.items() if counts.get(k)), key=lambda x: -counts[x[0]])
@@ -555,6 +553,8 @@ def filing_save():
             FiledDoc.query.filter_by(kind=f["kind"], key=f["key"]).delete()
         elif act == "page":
             if f.get("page", "").strip():
+                if len(f["page"].strip()) > 20:
+                    raise ValueError
                 db.session.merge(SupplierPage(agent_no=f["agent_no"], page=f["page"].strip()))
         elif act == "auto":
             n, left = filing.auto_number(int(f["files"]), int(f["per"]))
@@ -588,7 +588,7 @@ def filing_save():
                                    amount=float(amount), method=method, cheque_id=cid,
                                    by=current_user.name))
         db.session.commit()
-    except (ValueError, KeyError):
+    except (ValueError, KeyError, DBError):   # a too-long value used to crash the page (9-12)
         db.session.rollback()
         flash("في خانة ناقصة أو غلط")
     return back
@@ -609,6 +609,7 @@ def offers_save():
     """Approve ticked near-expiry candidates as offers, skip one, or end an offer."""
     if current_user.role != "admin":
         abort(403)
+    from datetime import date
     from .models import Offer
     from . import galaxy
     f = request.form
@@ -616,6 +617,7 @@ def offers_save():
         o = db.session.get(Offer, int(f["end"]))
         if o:
             o.status = "ended"
+            o.ended_at = date.today()
         db.session.commit()
         return redirect(url_for("main.screen", name="PCMarketing", tab="on"))
     keys = [f["skip"]] if f.get("skip") else (f.getlist("pick") if f.get("approve") else [])
@@ -1222,6 +1224,12 @@ def sync_status():
                            tz=timedelta(hours=3))  # Amman time
 
 
+def _requested():
+    from .models import ItemRequest
+    return {str(n) for (n,) in db.session.query(ItemRequest.medicine_no).filter(
+        ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open")}
+
+
 def _with_requests(short):
     """Shortages + staff requests + what is already ordered (mohamad 10-12):
     - regular request: the need comes from the sales only (shown even if small);
@@ -1243,6 +1251,21 @@ def _with_requests(short):
             q["add"] += r.qty or 1
         q["urgent"] = q["urgent"] or bool(r.urgent)
     booked = orders.booked()
+    excl = galaxy.excluded()
+    if excl:     # staff exception list: that branch's need leaves the list unless requested
+        trimmed = []
+        for g in short:
+            rows = []
+            for x in g["rows"]:
+                if x["no"] not in req and any((x["no"], br) in excl for br in ("h2o", "ph")):
+                    n = sum(x.get("n_" + br, 0) for br in ("h2o", "ph") if (x["no"], br) not in excl)
+                    left = n - x.get("h2o", 0) - x.get("ph", 0)
+                    if left < 0.5:
+                        continue
+                    x = dict(x, need=int(left + 0.5))
+                rows.append(x)
+            trimmed.append(dict(g, rows=rows))
+        short = trimmed
 
     def dress(x, need):
         q = req.get(x["no"], {})

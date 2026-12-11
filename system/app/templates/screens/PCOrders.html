@@ -57,7 +57,7 @@
           {% set picks = [] %}{% for x in g.rows %}{% set o = offers.get(x.no) %}{% if o %}{% set _ = picks.append(o[0].id ~ '|' ~ x.no ~ '|' ~ x.need ~ '|' ~ x.name) %}{% endif %}{% endfor %}
           {% if picks %}<form method="post" action="{{ url_for('main.order_add_many') }}" style="display:inline;float:left" onsubmit="return confirm('بيطلب {{ picks|length }} صنف كل واحد من أفضل مستودع إله. أكيد؟')">{% for v in picks %}<input type="hidden" name="pick" value="{{ v }}">{% endfor %}<button class="po-b" style="background:#0B3C5D">اعتمد المقترح للكل ({{ picks|length }})</button></form>{% endif %}</td></tr>
         {% for r in g.rows %}{% set o = offers.get(r.no) %}
-        <tr class="pi{{ ' urg' if r.urgent }}" style="display:none"><td class="nm" onclick="poOpt(this)"><span dir="ltr">{{ r.name }}</span>{% if r.urgent %} <span class="bdg" style="background:#C62828;color:#fff">مستعجل</span>{% endif %}{% for w in r.who %} <span class="who" title="{{ 'مخصص +' ~ w.add if w.add else 'اعتيادي' }}">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</td>
+        <tr class="pi{{ ' urg' if r.urgent }}" style="display:none"><td class="nm" onclick="poOpt(this)"><span dir="ltr">{{ r.name }}</span>{% if r.urgent %} <span class="bdg" style="background:#C62828;color:#fff">مستعجل</span>{% endif %}{% if r.spike %} <span class="bdg" style="background:#FFF4E0;color:#A15C00" title="مبيع آخر ٣٠ يوم أكثر من ضعف المعدل الشهري بـ{{ r.spike|join(' و') }}. الحساب ماشي على الأعلى، عدّل الكمية إذا الزيادة تصريف">⚠️ زيادة بالمبيع؟</span>{% endif %}{% for w in r.who %} <span class="who" title="{{ 'مخصص +' ~ w.add if w.add else 'اعتيادي' }}">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</td>
           <td>{{ r.h2o|round|int }}</td><td style="color:#6B7C8C">{{ r.h2o_30|round|int }}</td><td>{{ r.ph|round|int }}</td><td style="color:#6B7C8C">{{ r.ph_30|round|int }}</td><td style="font-weight:700;color:#0B3C5D">{{ r.need }}</td>
           <td style="font-size:13px;color:#1572A8;cursor:pointer" onclick="poOpt(this)">{% if o %}★ <b>{{ o[0].wh }}</b> {{ '%.3f'|format(o[0].unit or 0) }}{% if o[0].bonus %} · {{ o[0].bonus }}{% elif o[0].disc %} · {{ o[0].disc }}%{% endif %}{% if o|length > 1 %} <span style="color:#6B7C8C">(+{{ o|length - 1 }})</span>{% endif %}{% else %}<span style="color:#9A6B00">{{ why.get(r.no, '') }}</span>{% endif %}
             {% if r.booked %}<div style="color:#1F6B3A;font-size:12px">محجوز: {{ r.booked|join('، ') }}</div>{% endif %}</td></tr>
@@ -157,11 +157,20 @@
       </script>
       {% elif po_tab == 'transfer' %}
       <table class="po" style="width:100%;border-collapse:collapse">
-        <thead><tr><th style="text-align:right">الصنف</th><th>بـPharmacity</th><th>بـH2O</th><th>ينبعت لـPharmacity</th></tr></thead>
-        <tbody>{% for r in transfer.send %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.ph }}</td><td>{{ r.h2o }}</td><td><b>{{ r.qty }}</b></td></tr>{% endfor %}
-        {% if transfer.back %}<tr><td colspan="4" style="text-align:right;font-weight:700;color:#0B3C5D;background:#F5F9FC">إرجاع لـH2O (ما انباع بـPharmacity ٦ شهور)</td></tr>
-        {% for r in transfer.back %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.qty }}</td><td>{{ r.h2o }}</td><td>إرجاع {{ r.qty }}</td></tr>{% endfor %}{% endif %}</tbody>
+        <thead><tr><th style="text-align:right">الصنف</th><th>بـPharmacity</th><th>بـH2O</th><th>الكمية</th><th style="text-align:right">ليش</th></tr></thead>
+        <tbody>{% if transfer.send %}<tr><td colspan="5" style="text-align:right;font-weight:700;color:#0B3C5D;background:#F5F9FC">من H2O لـPharmacity (لموظف H2O)</td></tr>{% endif %}
+        {% for r in transfer.send %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.ph }}</td><td>{{ r.h2o }}</td><td><b>{{ r.qty }}</b></td><td style="text-align:right;font-size:12px;color:#6B7C8C">{{ r.why or ('H2O ما بيكفي، انقسم حسب المبيع' if r.short else 'حاجة Pharmacity') }}</td></tr>{% endfor %}
+        {% if transfer.back %}<tr><td colspan="5" style="text-align:right;font-weight:700;color:#0B3C5D;background:#F5F9FC">إرجاع لـH2O (لموظف Pharmacity)</td></tr>
+        {% for r in transfer.back %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.ph }}</td><td>{{ r.h2o }}</td><td><b>{{ r.qty }}</b></td><td style="text-align:right;font-size:12px;color:#6B7C8C">{{ r.why }}</td></tr>{% endfor %}{% endif %}</tbody>
       </table>
+      {% if transfer.new_ph %}
+      <h3 style="margin:18px 0 6px;color:#C62828;font-size:15px">أصناف جديدة بـH2O عمرها ما دخلت Pharmacity ({{ transfer.new_ph|length }})</h3>
+      <table class="po" style="width:100%;border-collapse:collapse">
+        <thead><tr><th style="text-align:right">الصنف</th><th>بـH2O</th><th>مبيع H2O آخر ٣٠ يوم</th></tr></thead>
+        <tbody>{% for r in transfer.new_ph %}<tr><td style="text-align:right" dir="ltr">{{ r.name }}</td><td>{{ r.h2o }}</td><td>{{ r.h2o_30 }}</td></tr>{% endfor %}</tbody>
+      </table>
+      <div style="font-size:12px;color:#6B7C8C;margin-top:4px">انشرت من آخر فواتير شراء H2O، وما انباعت قبل ٦ شهور، ولا إلها مبيع أو رصيد بـPharmacity.</div>
+      {% endif %}
       {% else %}
       <table class="po" style="width:100%;border-collapse:collapse">
         <thead><tr><th style="text-align:right">الصنف (اسم من الموظف)</th><th>الكمية</th><th>الفرع</th><th>مستعجل</th><th>طلبه</th><th>التاريخ</th></tr></thead>

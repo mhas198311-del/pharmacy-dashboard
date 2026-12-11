@@ -260,6 +260,8 @@ def screen_ctx(name):
         ctx["ym"] = (y, m)
         ctx["pays"] = [pay(u, y, m) for u in users() if u.role == "staff"]
         ctx["item_reqs"] = ItemRequest.query.order_by(ItemRequest.at.desc()).limit(200).all()
+        from .models import ExcludedItem
+        ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).all()
         ctx["notes"] = StaffNote.query.order_by(StaffNote.at.desc()).limit(200).all()
     elif name in ("Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffRequest", "StaffSupply"):
         advance_offers()
@@ -279,6 +281,9 @@ def screen_ctx(name):
         ctx["my_reqs"] = StaffRequest.query.filter_by(user_id=me.id).order_by(StaffRequest.at.desc()).limit(20).all()
         ctx["alt"] = {r.id: alt_days(me.id, today) for r in ctx["my_reqs"] if r.status == "nosub"}
         ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
+        if name == "StaffRequest":
+            from .models import ExcludedItem
+            ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).limit(100).all()
         ctx["names"] = {u.id: u.name for u in User.query.all()}
         ctx["kinds"], ctx["DAYS"], ctx["slots"] = KINDS, DAYS, SLOTS
         ctx["today"] = today
@@ -295,7 +300,8 @@ def screen_ctx(name):
         if name == "StaffSupply":
             from . import galaxy
             from .models import SyncLog
-            ctx["supply"] = galaxy.cached(galaxy.supply)
+            from .routes import _requested
+            ctx["supply"] = galaxy.without_excluded(galaxy.cached(galaxy.supply), requested=_requested())
             ctx["urgent"] = ItemRequest.query.filter_by(branch="Pharmacity", urgent=True, status="open").all()
             last = SyncLog.query.order_by(SyncLog.at.desc()).first()
             ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%d/%m %H:%M") if last else "—"
@@ -496,8 +502,20 @@ def item_status():
     _admin()
     r = db.session.get(ItemRequest, int(request.form["id"])) or abort(404)
     if request.form.get("status") in ("open", "ordered", "arrived", "closed"):
+        if request.form["status"] == "arrived" and r.status != "arrived" and r.user_id:
+            _note("user", r.user_id, "الصنف اللي طلبته وصل ✓ %s" % (r.name_text or ""))   # agreement §3
         r.status = request.form["status"]
         db.session.commit()
+    return _back("PCStaff", tab="items")
+
+
+@sbp.route("/staff/exclude/remove", methods=["POST"])
+@login_required
+def exclusion_remove():
+    _admin()
+    from .models import ExcludedItem
+    ExcludedItem.query.filter_by(id=int(request.form["id"])).delete()
+    db.session.commit()
     return _back("PCStaff", tab="items")
 
 
@@ -601,6 +619,16 @@ def me_action():
                     route_leave(r)
         elif act == "offdays":
             current_user.off_days = ",".join(sorted(set(f.getlist("off")) & {str(i) for i in range(7)}))
+        elif act == "exclude":
+            from .models import ExcludedItem
+            no = (f.get("medicine_no") or "").strip()
+            br = f.get("branch") if f.get("branch") in ("H2O", "Pharmacity") else current_user.branch
+            if not no:
+                raise ValueError
+            if not ExcludedItem.query.filter_by(medicine_no=no, branch=br).first():
+                reason = " · ".join(x for x in (f.get("reason", "").strip(), f.get("note", "").strip()[:100]) if x)
+                db.session.add(ExcludedItem(medicine_no=no, name=f.get("name", "").strip()[:160], branch=br,
+                                            reason=reason or None, user_id=current_user.id))
         elif act == "item":
             name = f.get("name", "").strip()
             if not name:
