@@ -298,7 +298,13 @@ def screen(name):
                                  "المبلغ المستحق، وتسديد الفروقات الظاهرة في الجدول، أو تزويدنا بأسباب الخصم.",
                        "after": "وتفضلوا بقبول فائق الاحترام والتقدير،", "sign": "صيدلية H2O - الإدارة"}
         if name == "AdminInsurance":
-            ctx["all"] = [(k, comps[k], ins.summary(k)) for k, _n in ctx["comps"][:12]]
+            ctx["all"] = [(k, comps[k], ins.summary(k, b or None) if k == c else ins.summary(k)) for k, _n in ctx["comps"][:12]]
+            ctx["cbens"] = {}
+            for k, v in bens.items():
+                ctx["cbens"].setdefault(v["comp"], []).append((k, v["name"]))
+            for v in ctx["cbens"].values():
+                v.sort(key=lambda x: x[1])
+            ctx["today"] = __import__("datetime").date.today().isoformat()
     if name.startswith("Admin"):
         ctx.update(_admin_ctx(name))
     if name == "PCFiling":
@@ -744,6 +750,8 @@ def ins_save():
             flash("انحفظت ✓" + (" · ضل غير موزع %.2f" % left if left > 0.005 else ""))
         except (ValueError, KeyError):
             flash("تأكد من القيمة والتاريخ")
+        if f.get("back") == "AdminInsurance":
+            return redirect(url_for("main.screen", name="AdminInsurance", c=c))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
     if f.get("act") == "delpay":
         ins.delete_payment(int(f["id"]))
