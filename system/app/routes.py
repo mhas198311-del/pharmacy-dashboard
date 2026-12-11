@@ -297,12 +297,18 @@ def screen(name):
                        "after": "وتفضلوا بقبول فائق الاحترام والتقدير،", "sign": "صيدلية H2O - الإدارة"}
         if name == "AdminInsurance":
             ctx["all"] = [(k, comps[k], ins.summary(k, b or None) if k == c else ins.summary(k)) for k, _n in ctx["comps"][:12]]
-            ctx["cbens"] = {}
-            for k, v in bens.items():
-                ctx["cbens"].setdefault(v["comp"], []).append((k, v["name"]))
-            for v in ctx["cbens"].values():
-                v.sort(key=lambda x: x[1])
+            from .models import InsPayment, InsAlloc
+            ctx["cbens"] = {}    # only beneficiaries with open forms on the screen
+            for k, _n in ctx["comps"][:12]:
+                seen = {f["benif"]: f["benif_name"] for f in ins.forms(k)
+                        if f["remaining"] > 0.005 and f["state"] != "skip"}
+                ctx["cbens"][k] = sorted(seen.items(), key=lambda x: x[1])
+            ctx["pays"] = {k: InsPayment.query.filter_by(comp=k).order_by(InsPayment.day.desc()).limit(30).all()
+                           for k, _n in ctx["comps"][:12]}
+            ctx["used"] = dict(db.session.query(InsAlloc.payment_id, db.func.sum(InsAlloc.amount))
+                               .group_by(InsAlloc.payment_id).all())
             ctx["today"] = __import__("datetime").date.today().isoformat()
+            ctx["ptab"] = request.args.get("t", "claims")
     if name.startswith("Admin"):
         ctx.update(_admin_ctx(name))
     if name == "PCFiling":
@@ -748,12 +754,13 @@ def ins_save():
     if f.get("act") == "pay":
         try:
             left = ins.add_payment(c, float(f["amount"].replace(",", "")), date.fromisoformat(f["day"]),
-                                   f.get("note", ""), current_user.name)
-            flash("انحفظت ✓" + (" · ضل غير موزع %.2f" % left if left > 0.005 else ""))
+                                   f.get("note", ""), current_user.name, allocate=f.get("back") != "AdminInsurance")
+            flash("انحفظت ✓ · بتستنى تفاصيلها على الكمبيوتر" if f.get("back") == "AdminInsurance"
+                  else "انحفظت ✓" + (" · ضل غير موزع %.2f" % left if left > 0.005 else ""))
         except (ValueError, KeyError):
             flash("تأكد من القيمة والتاريخ")
         if f.get("back") == "AdminInsurance":
-            return redirect(url_for("main.screen", name="AdminInsurance", c=c))
+            return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
     if f.get("act") == "delpay":
         ins.delete_payment(int(f["id"]))

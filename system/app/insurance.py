@@ -127,11 +127,16 @@ def _days(a, b):
         return 0
 
 
-def add_payment(comp, amount, day, note, by):
-    """Save a transfer and put it against the company's open forms, oldest first."""
+def add_payment(comp, amount, day, note, by, allocate=True):
+    """Save a transfer and put it against the company's open forms, oldest first.
+    From the phone (allocate=False) it waits for its details on the PC: nothing
+    counts as paid until the visits are matched (mohamad 12-12)."""
     p = InsPayment(comp=comp, amount=amount, day=day, note=note, by=by)
     db.session.add(p)
     db.session.flush()
+    if not allocate:
+        db.session.commit()
+        return amount
     left = amount
     for f in forms(comp):
         if left <= 0.0005:

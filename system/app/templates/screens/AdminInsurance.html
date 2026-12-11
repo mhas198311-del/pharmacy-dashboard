@@ -1,5 +1,11 @@
 {% set active = 'AdminInsurance' %}{% include 'screens/_m_style.html' %}
-<style>.ins-pay[hidden]{display:none!important}</style>
+<style>.ins-pay[hidden],.ins-p[hidden]{display:none!important}
+.ins-bar{display:flex;gap:6px;align-items:center;padding:6px 0 2px}
+.ins-bar select{flex:1;min-width:0;height:28px;padding:0 6px;border:1px solid #D5E0E8;border-radius:14px;font:inherit;font-size:12px;background:#F5F9FC;color:#0B3C5D}
+.ins-seg{display:inline-flex;background:#EEF3F7;border-radius:14px;padding:2px;margin-inline-start:auto}
+.ins-seg button{border:0;background:none;font:inherit;font-size:12px;padding:4px 10px;border-radius:12px;color:#5B6B7A}
+.ins-seg button.on{background:#fff;color:#0B3C5D;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}</style>
+<script>function insT(b,t){var d=b.closest('details');d.querySelectorAll('.ins-seg button').forEach(function(x){x.classList.toggle('on',x===b)});d.querySelectorAll('.ins-p').forEach(function(p){p.hidden=p.dataset.t!==t})}</script>
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>التأمين</h1><span class="m-sub">المتبقي على كل شركة · الأحمر متأخر أكثر من شهرين</span></header>
@@ -7,18 +13,29 @@
     {% for code, n, sm in all %}
     <details class="m-card"{% if code == c %} open{% endif %}>
       <summary class="m-row"><span style="font-size:14px">{{ n }}</span><span style="display:flex;align-items:center;gap:8px"><b style="color:{{ '#C62828' if sm.late else '#0B3C5D' }}">{{ '{:,.2f}'.format(sm.remaining) }}</b><button type="button" data-real class="m-tag" style="font-size:16px;padding:0 9px" onclick="event.preventDefault();var d=this.closest('details');d.open=true;d.querySelector('.ins-pay').hidden=false;d.querySelector('.ins-pay input[name=amount]').focus()">+</button></span></summary>
-      <form class="ins-pay" method="post" action="{{ url_for('main.ins_save') }}" hidden style="display:flex;gap:6px;flex-wrap:wrap;padding:6px 0;border-top:1px solid #EEF3F7">
+      <form class="ins-pay" method="post" action="{{ url_for('main.ins_save') }}" hidden style="position:relative;display:flex;gap:6px;flex-wrap:wrap;padding:24px 0 6px;border-top:1px solid #EEF3F7">
         <input type="hidden" name="act" value="pay"><input type="hidden" name="c" value="{{ code }}"><input type="hidden" name="back" value="AdminInsurance">
-        <input name="amount" inputmode="decimal" placeholder="القيمة" required style="flex:1;min-width:90px;padding:7px;border:1px solid #D5E0E8;border-radius:8px">
+        <button type="button" data-real onclick="this.form.reset();this.form.hidden=true" style="position:absolute;top:2px;left:0;border:0;background:none;color:#7A8A99;font-size:18px;line-height:1;padding:0 4px">×</button>
+        <input name="amount" inputmode="decimal" placeholder="قيمة الدفعة" required style="flex:1;min-width:90px;padding:7px;border:1px solid #D5E0E8;border-radius:8px">
         <input name="day" type="date" value="{{ today }}" required style="flex:1;min-width:120px;padding:7px;border:1px solid #D5E0E8;border-radius:8px">
         <button type="submit" class="m-tag" style="background:#0B3C5D;color:#fff">حفظ الدفعة</button>
       </form>
-      {% if cbens.get(code) %}<select style="width:100%;margin:4px 0;padding:7px;border:1px solid #D5E0E8;border-radius:8px;font:inherit" onchange="location.href='?c={{ code }}'+(this.value?'&b='+encodeURIComponent(this.value):'')">
-        <option value="">كل المستفيدين</option>{% for bk, bn in cbens[code] %}<option value="{{ bk }}"{% if code == c and bk == b %} selected{% endif %}>{{ bn }}</option>{% endfor %}
-      </select>{% endif %}
+      {% set pt = ptab if code == c else 'claims' %}
+      <div class="ins-bar">
+        {% if cbens.get(code) %}<select onchange="location.href='?c={{ code }}'+(this.value?'&b='+encodeURIComponent(this.value):'')">
+          <option value="">كل المستفيدين ({{ cbens[code]|length }})</option>{% for bk, bn in cbens[code] %}<option value="{{ bk }}"{% if code == c and bk == b %} selected{% endif %}>{{ bn }}</option>{% endfor %}
+        </select>{% endif %}
+        <span class="ins-seg"><button type="button" data-real class="{{ 'on' if pt == 'claims' }}" onclick="insT(this,'claims')">مطالبات</button><button type="button" data-real class="{{ 'on' if pt == 'pays' }}" onclick="insT(this,'pays')">دفعات</button></span>
+      </div>
       {% set g = 'display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;align-items:center;font-size:13px;padding:5px 0' %}
+      <div class="ins-p" data-t="claims"{% if pt != 'claims' %} hidden{% endif %}>
       <div style="{{ g }};color:#7A8A99;font-size:12px;border-top:1px solid #EEF3F7"><span>الشهر</span><span style="text-align:left">المطلوب</span><span style="text-align:left">الباقي</span></div>
       {% for m in sm.months if m.remaining > 1 %}<div style="{{ g }};border-top:1px solid #EEF3F7"><span>{{ m.month[5:7] }}/{{ m.month[:4] }}{% if m.late %} <span class="m-st rejected">متأخرة</span>{% endif %}</span><span class="m-muted" style="text-align:left;direction:ltr">{{ '{:,.2f}'.format(m.required) }}</span><b style="text-align:left;direction:ltr;color:{{ '#C62828' if m.late else '#0B3C5D' }}">{{ '{:,.2f}'.format(m.remaining) }}</b></div>{% else %}<div class="m-muted" style="font-size:13px">ما في مبالغ باقية</div>{% endfor %}
+      </div>
+      <div class="ins-p" data-t="pays"{% if pt != 'pays' %} hidden{% endif %}>
+      <div style="{{ g }};color:#7A8A99;font-size:12px;border-top:1px solid #EEF3F7"><span>التاريخ</span><span style="text-align:left">القيمة</span><span style="text-align:left">المطابقة</span></div>
+      {% for p in pays.get(code, []) %}{% set ok = (used.get(p.id) or 0) >= p.amount - 0.005 %}<div style="{{ g }};border-top:1px solid #EEF3F7"><span>{{ p.day.strftime('%d/%m/%Y') }}</span><b style="text-align:left;direction:ltr;color:#0B3C5D">{{ '{:,.2f}'.format(p.amount) }}</b><span style="text-align:left">{% if ok %}<b style="color:#2E7D32">✓</b>{% else %}<span class="m-st rejected" style="background:#FFF4E0;color:#B26A00">بانتظار التفاصيل</span>{% endif %}</span></div>{% else %}<div class="m-muted" style="font-size:13px;padding-top:5px">ما في دفعات</div>{% endfor %}
+      </div>
     </details>
     {% else %}<div class="m-muted">لسا ما وصلت وصفات التأمين من برنامج الصيدلية</div>{% endfor %}
   </main>
