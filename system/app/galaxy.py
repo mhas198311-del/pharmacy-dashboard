@@ -314,6 +314,26 @@ def _boxes(item, qty_type, q):
     return q / per if per else 0
 
 
+def _custom_sold(today=None):
+    """Quantities staff ordered on top of the sales for one customer ("مخصص")
+    that already arrived: that one-off sale must not raise the sales rate
+    (agreement §3 and mohamad 09-12). {(no, br): {"q30", "q180", "q365"}}."""
+    from datetime import datetime, timedelta
+    from .models import ItemRequest
+    now = datetime.utcnow()
+    out = {}
+    for r in ItemRequest.query.filter(ItemRequest.mode == "custom", ItemRequest.medicine_no.isnot(None),
+                                      ItemRequest.status.in_(("arrived", "closed")),
+                                      ItemRequest.at >= now - timedelta(days=365)):
+        k = (str(r.medicine_no), "ph" if r.branch == "Pharmacity" else "h2o")
+        q = out.setdefault(k, {"q30": 0.0, "q180": 0.0, "q365": 0.0})
+        age = (now - r.at).days if r.at else 0
+        for col, days in (("q30", 30), ("q180", 180), ("q365", 365)):
+            if age <= days:
+                q[col] += r.qty or 0
+    return out
+
+
 def _sales_stock():
     """items, sales {(no, br): {q30,q180,q365}} in boxes, sellable stock
     {(no, br): boxes} (places 1 + 3). br = "h2o" | "ph"."""
@@ -328,6 +348,11 @@ def _sales_stock():
         s = sales.setdefault((no, br), {"q30": 0.0, "q180": 0.0, "q365": 0.0})
         for k, col in (("q30", "Q30"), ("q180", "Q180"), ("q365", "Q365")):
             s[k] += _boxes(it, d.get("SALES_TYPE"), _num(d.get(col)))
+    for k, q in _custom_sold().items():
+        s = sales.get(k)
+        if s:
+            for col in ("q30", "q180", "q365"):
+                s[col] = max(0.0, s[col] - q[col])
     stock = {}
     for d in _rows("CHAIN_MED_INVENTORY"):
         if str(d.get("MEDICINE_PLACE_CODE")) not in ("1", "3"):
@@ -341,12 +366,63 @@ def _sales_stock():
     return items, sales, stock
 
 
-def _need(s, days):
-    """Boxes needed until the target date from the sales rate only. No minimum
-    box: an item with no real movement is not ordered (mohamad 09-12)."""
+def _lots(items):
+    """Sellable lots per item and branch, nearest expiry first:
+    {(no, br): [(expiry date or None, boxes)]}."""
+    out = {}
+    for d in _rows("CHAIN_MED_INVENTORY"):
+        if str(d.get("MEDICINE_PLACE_CODE")) not in ("1", "3"):
+            continue
+        no = str(d.get("MEDICINE_NO"))
+        it = items.get(no)
+        if it is None:
+            continue
+        q = _boxes(it, d.get("QTY_TYPE"), _num(d.get("QTY")))
+        if q <= 0:
+            continue
+        try:
+            exp = date.fromisoformat(str(d.get("EXPIRE_DATE") or "")[:10])
+        except ValueError:
+            exp = None
+        br = "ph" if str(d.get("COST_CENTER") or "") == "1" else "h2o"
+        out.setdefault((no, br), []).append((exp, q))
+    for v in out.values():
+        v.sort(key=lambda x: x[0] or date.max)
+    return out
+
+
+def _on_offer(today=None):
+    """(no, br) put on a near-expiry offer by us, now or in the last 2 months:
+    the clearance raised last month's sales, so the yearly average is used
+    (agreement "قفزة المبيع" rule 1)."""
+    from datetime import timedelta
+    from .models import Offer
+    today = today or date.today()
+    out = set()
+    for o in Offer.query.filter(Offer.status.in_(("on", "ended"))):
+        if o.status == "ended" and (not o.ended_at or o.ended_at < today - timedelta(days=60)):
+            continue
+        out.add((str(o.medicine_no), "ph" if o.branch == "Pharmacity" else "h2o"))
+    return out
+
+
+def _rate(s, flat=False):
+    """Monthly sales rate: the higher of the yearly average and the last 30 days,
+    or the yearly average alone while a clearance offer distorts last month."""
     if not s or s["q365"] <= 0:
         return 0.0
-    return max(s["q365"] / 12, s["q30"]) * days / 30
+    return s["q365"] / 12 if flat else max(s["q365"] / 12, s["q30"])
+
+
+def _spike(s):
+    """Last 30 days more than double the monthly average (agreement: flag it)."""
+    return bool(s) and s["q365"] > 0 and s["q30"] > 2 * s["q365"] / 12 and s["q30"] >= 2
+
+
+def _need(s, days, flat=False):
+    """Boxes needed until the target date from the sales rate only. No minimum
+    box: an item with no real movement is not ordered (mohamad 09-12)."""
+    return _rate(s, flat) * days / 30
 
 
 def shortages(today=None):
@@ -354,11 +430,14 @@ def shortages(today=None):
     branches hold on sale. Monthly rate = max(year / 12, last 30 days); any
     item is ordered only from its sales rate (no minimum box). Branch
     surplus covers the other branch first (transfer), the rest is ordered.
+    Each row keeps each branch's own need (n_h2o / n_ph) so the staff
+    exception list can drop one branch without a new sync.
     Returns [{"agent", "name", "items": [...]}] grouped by the item's agent."""
     today = today or date.today()
     tm = terms()
     tdays = {}
     items, sales, stock = _sales_stock()
+    offer = _on_offer(today)
     agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
 
     groups = {}
@@ -368,15 +447,19 @@ def shortages(today=None):
         if agent not in tdays:
             tdays[agent] = (order_target(agent, tm, today) - today).days
         days = tdays[agent]
-        row = {"no": no, "name": (items[no].get("TRADE_NAME") or no).strip()}
+        row = {"no": no, "name": (items[no].get("TRADE_NAME") or no).strip(), "spike": []}
         for br in ("h2o", "ph"):
             s = sales.get((no, br), {"q30": 0.0, "q365": 0.0})
             have = stock.get((no, br), 0.0)
-            n = _need(sales.get((no, br)), days)
+            flat = (no, br) in offer
+            n = _need(sales.get((no, br)), days, flat)
+            if not flat and _spike(sales.get((no, br))):
+                row["spike"].append("H2O" if br == "h2o" else "Pharmacity")
             need += n
             avail += have
             row[br] = round(have, 1)
             row[br + "_30"] = round(s["q30"], 1)
+            row["n_" + br] = n
         order = need - avail
         if order < 0.5:
             continue
@@ -392,38 +475,124 @@ def shortages(today=None):
     return out
 
 
+NEAR_DAYS = 180     # "قريب الانتهاء" = within 6 months, as everywhere else
+
+
 def supply(today=None):
-    """Pharmacity supply list from H2O and the stagnant return list.
-    send = Pharmacity need until the target date - its stock when H2O's surplus
-    covers it; otherwise both stocks are split by each branch's sales rate. back = in Pharmacity, not sold there for 6 months,
-    and H2O needs it or has none."""
+    """Lists between the branches (agreement "مراجعة قواعد الحساب"):
+    send (H2O -> Pharmacity): Pharmacity's need until the target date minus its
+      stock when H2O's surplus covers it, otherwise both stocks split by sales
+      rate. An item Pharmacity has not sold for 6 months is not sent again
+      (it was pulled back, and goes back only after a sale there).
+    back (Pharmacity -> H2O):
+      1 stagnant: not sold in Pharmacity for 6 months and H2O needs it or has none;
+      2 surplus before expiry: more than Pharmacity sells before the lot
+        expires, and H2O sells it faster;
+      3 expiry swap: same, and H2O holds a later lot -> Pharmacity sends the
+        near lot, H2O sends the same quantity with the new date (send list);
+      4 near-expiry item finished in one branch -> the other sends what it has
+        of the near lots.
+    new_ph: new in H2O (bought in the last weeks, no sale before 6 months)
+      that never reached Pharmacity -> an alert for mohamad."""
     today = today or date.today()
     days = (target_date(today) - today).days
     items, sales, stock = _sales_stock()
-    send, back = [], []
+    lots = _lots(items)
+    offer = _on_offer(today)
+    fresh = {str(d.get("MEDICINE_NO")) for d in _rows("PURCHASE_LINES")
+             if str(d.get("COST_CENTER") or "0") in ("0", "")}
+    send, back, new_ph = [], [], []
+
+    def dleft(exp):
+        return (exp - today).days if exp else 9999
+
     for no, it in items.items():
         ph_s, h_s = sales.get((no, "ph")), sales.get((no, "h2o"))
         ph, h2o = stock.get((no, "ph"), 0.0), stock.get((no, "h2o"), 0.0)
+        if ph < 0.5 and h2o < 0.5:
+            continue
         name = (it.get("TRADE_NAME") or no).strip()
-        if ph_s:
-            n_ph, n_h = _need(ph_s, days), _need(h_s, days)
+        r_ph, r_h = _rate(ph_s, (no, "ph") in offer), _rate(h_s, (no, "h2o") in offer)
+        stagnant = ph_s is None or ph_s["q180"] <= 0
+        base = {"no": no, "name": name, "ph": round(ph, 1), "h2o": round(h2o, 1)}
+        sent = 0
+        if ph_s and not stagnant:
+            n_ph, n_h = _need(ph_s, days, (no, "ph") in offer), _need(h_s, days, (no, "h2o") in offer)
             want = n_ph - ph
             surplus = h2o - n_h
             if surplus < want:   # H2O can't cover it all: split both stocks by sales rate
-                r_ph = max(ph_s["q365"] / 12, ph_s["q30"])
-                r_h = max(h_s["q365"] / 12, h_s["q30"]) if h_s else 0.0
                 share = (ph + h2o) * r_ph / (r_ph + r_h) if r_ph + r_h else 0.0
                 want = min(want, share - ph)
             q = int(min(want, h2o) + 0.5)
             if q >= 1:
-                send.append({"no": no, "name": name, "qty": q, "ph": round(ph, 1),
-                             "h2o": round(h2o, 1), "short": surplus < n_ph - ph})
-        if ph >= 1 and (not ph_s or ph_s["q180"] <= 0):
+                sent = q
+                send.append(dict(base, qty=q, short=surplus < n_ph - ph, why=""))
+        if ph >= 1 and stagnant:
             if h2o <= 0 or _need(h_s, days) > h2o:
-                back.append({"no": no, "name": name, "qty": int(ph), "h2o": round(h2o, 1)})
-    send.sort(key=lambda r: r["name"].lower())
-    back.sort(key=lambda r: r["name"].lower())
-    return {"send": send, "back": back, "target": target_date(today)}
+                back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
+            continue
+        ph_lots, h_lots = lots.get((no, "ph"), []), lots.get((no, "h2o"), [])
+        near_ph = sum(q for e, q in ph_lots if dleft(e) <= NEAR_DAYS)
+        near_h = sum(q for e, q in h_lots if dleft(e) <= NEAR_DAYS)
+        # 4: near-expiry item finished in one branch
+        if h2o < 0.5 and r_h > 0 and near_ph >= 1:
+            back.append(dict(base, qty=int(near_ph + 0.5), why="خلص من H2O وبينتهي قريب: ابعت الباقي"))
+            continue
+        if ph < 0.5 and r_ph > 0 and near_h >= 1 and not sent:
+            send.append(dict(base, qty=int(near_h + 0.5), short=False, why="خلص من Pharmacity وبينتهي قريب: ابعت الباقي"))
+            continue
+        # 2 / 3: Pharmacity won't sell a lot before it expires, H2O sells faster
+        if ph < 1 or r_h <= r_ph:
+            continue
+        cum = over = 0.0
+        near_exp = None
+        for e, q in ph_lots:
+            cum += q
+            extra = cum - r_ph * max(dleft(e), 0) / 30
+            if extra > over:
+                over, near_exp = extra, e
+        over = min(over, ph)
+        if over < 1:
+            continue
+        later_h = sum(q for e, q in h_lots if near_exp and (e is None or e > near_exp))
+        if later_h >= 1:
+            q = int(over + 0.5)
+            back.append(dict(base, qty=q, why="تبديل صلاحية: ابعت تشغيلة %s لـH2O" % near_exp.strftime("%m/%Y")))
+            need_ph = _need(ph_s, days, (no, "ph") in offer) - (ph - over)
+            q2 = int(min(over, later_h, max(need_ph, 0)) + 0.5) - sent
+            if q2 >= 1:
+                send.append(dict(base, qty=q2, short=False, why="بدل تشغيلة %s اللي رجعت (تاريخ أحدث)" % near_exp.strftime("%m/%Y")))
+        else:
+            back.append(dict(base, qty=int(over + 0.5),
+                             why="فائض بينتهي %s قبل ما ينباع بـPharmacity" % (near_exp.strftime("%m/%Y") if near_exp else "")))
+    for no in fresh:
+        h_s, it = sales.get((no, "h2o")), items.get(no)
+        if not it or (no, "ph") in sales or stock.get((no, "ph"), 0) >= 0.5 or stock.get((no, "h2o"), 0) < 1:
+            continue
+        if h_s and h_s["q365"] - h_s["q180"] > 0.01:
+            continue      # sold in H2O before the last 6 months: not new
+        new_ph.append({"no": no, "name": (it.get("TRADE_NAME") or no).strip(),
+                       "h2o": round(stock.get((no, "h2o"), 0), 1), "h2o_30": round(h_s["q30"], 1) if h_s else 0})
+    for lst in (send, back, new_ph):
+        lst.sort(key=lambda r: r["name"].lower())
+    return {"send": send, "back": back, "new_ph": new_ph, "target": target_date(today)}
+
+
+def excluded():
+    """Staff exception list: {(medicine_no, "h2o" | "ph")}."""
+    from .models import ExcludedItem
+    return {(e.medicine_no, "ph" if e.branch == "Pharmacity" else "h2o") for e in ExcludedItem.query.all()}
+
+
+def without_excluded(sup, excl=None, requested=()):
+    """The supply lists minus excluded items (the receiving branch's
+    exception blocks a send, the sending branch's blocks a return),
+    unless someone requested the item."""
+    excl = excluded() if excl is None else excl
+    keep = lambda r, br: r["no"] in requested or (r["no"], br) not in excl
+    return dict(sup, send=[r for r in sup["send"] if keep(r, "ph")],
+                back=[r for r in sup["back"] if keep(r, "h2o")],
+                new_ph=[r for r in sup.get("new_ph", []) if keep(r, "ph")])
 
 
 def item_stock(no):

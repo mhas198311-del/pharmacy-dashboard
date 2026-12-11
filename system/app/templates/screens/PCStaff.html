@@ -109,6 +109,15 @@
           </tbody>
         </table>
         </div>
+        <div class="card" style="margin-top:14px">
+        <h3 style="margin:10px 14px;font-size:15px;color:#0B3C5D">قائمة الاستثناء ({{ excluded|length }})</h3>
+        <div style="margin:0 14px 8px;font-size:12px;color:#6B7C8C">الصنف المستثنى ما بينزل بالنواقص ولا بالتزويد لهداك الفرع، إلا إذا حدا طلبه.</div>
+        <table class="st" style="width:100%"><thead><tr><th>التاريخ</th><th style="text-align:right">الصنف</th><th>الفرع</th><th>السبب</th><th>أضافه</th><th></th></tr></thead><tbody>
+          {% for e in excluded %}<tr><td>{{ e.at.strftime('%d/%m') if e.at }}</td><td style="text-align:right" dir="ltr">{{ e.name or e.medicine_no }}</td><td>{{ e.branch }}</td><td>{{ e.reason or '' }}</td><td>{{ nm.get(e.user_id, '') }}</td>
+            <td><form method="post" action="{{ url_for('staff.exclusion_remove') }}" class="st"><input type="hidden" name="id" value="{{ e.id }}"><button>شيل</button></form></td></tr>
+          {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في أصناف مستثناة</td></tr>{% endfor %}
+        </tbody></table>
+        </div>
       {% else %}
         <form method="post" action="{{ url_for('staff.note') }}" class="st" style="display:flex;gap:6px;padding:10px 14px;align-items:center">
           <input type="hidden" name="back" value="PCStaff"><input type="hidden" name="tab" value="notes">

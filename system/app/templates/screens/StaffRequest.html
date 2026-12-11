@@ -23,6 +23,23 @@
       <button class="m-btn">إرسال الطلب</button>
       <span class="m-muted">إذا الصنف مش بالقائمة اكتب اسمه كامل وابعت، بينسجل كصنف جديد</span>
     </form>
+    <details class="m-card"><summary style="font-weight:600">استثناء صنف من النواقص والتزويد</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}" style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+        <input type="hidden" name="back" value="StaffRequest"><input type="hidden" name="act" value="exclude">
+        <input type="hidden" name="medicine_no" id="ex-no" required>
+        <input class="m-in" id="ex-q" name="name" dir="ltr" autocomplete="off" required placeholder="اكتب أول حرفين من الاسم">
+        <div id="ex-list" style="display:flex;flex-direction:column;gap:4px"></div>
+        <div style="display:flex;gap:8px">
+          <label style="flex:1;font-size:14px">الفرع<select class="m-in" name="branch">{% for b in ('H2O','Pharmacity') %}<option {{ 'selected' if current_user.branch == b }}>{{ b }}</option>{% endfor %}</select></label>
+          <label style="flex:1;font-size:14px">السبب<select class="m-in" name="reason"><option>توصاية</option><option>تصريف</option><option>ما بيمشي</option><option value="">غير</option></select></label>
+        </div>
+        <input class="m-in" name="note" placeholder="ملاحظة (اختياري)">
+        <button class="m-btn">استثني الصنف</button>
+        <span class="m-muted" style="font-size:12px">ما بينزل بالنواقص ولا بالتزويد لهالفرع إلا إذا حدا طلبه. الإدارة بتشوف القائمة وبتشيل منها.</span>
+      </form>
+      {% if excluded %}<div style="display:flex;flex-direction:column;gap:4px;margin-top:10px">{% for e in excluded %}
+        <div class="m-row" style="font-size:13px"><span dir="ltr">{{ e.name or e.medicine_no }}</span><span class="m-muted">{{ e.branch }}{{ ' · ' ~ e.reason if e.reason }}</span></div>{% endfor %}</div>{% endif %}
+    </details>
     <h2>طلباتي</h2>
     {% for r in my_items %}
     <div class="m-card"><div class="m-row"><span dir="ltr" style="font-weight:600">{{ r.name_text }}</span><span class="m-st">{{ ST.get(r.status, r.status) }}</span></div>
@@ -32,6 +49,25 @@
   {% include 'screens/_staff_nav.html' %}
 </div>
 <script>
+(function(){
+  var q=document.getElementById('ex-q'),list=document.getElementById('ex-list'),no=document.getElementById('ex-no'),t;
+  q.addEventListener('input',function(){
+    no.value='';clearTimeout(t);
+    t=setTimeout(function(){
+      if(q.value.trim().length<2){list.innerHTML='';return;}
+      fetch('{{ url_for("main.api_items") }}?q='+encodeURIComponent(q.value)).then(function(r){return r.json()}).then(function(d){
+        list.innerHTML='';
+        d.items.forEach(function(it){
+          var b=document.createElement('button');b.type='button';b.dir='ltr';
+          b.style.cssText='text-align:left;background:#F5F9FC;border:1px solid #D5E2EC;border-radius:8px;padding:8px;font:inherit;font-size:13px;cursor:pointer';
+          b.textContent=it.name;b.onclick=function(){q.value=it.name;no.value=it.no;list.innerHTML='';};
+          list.appendChild(b);
+        });
+      });
+    },300);
+  });
+  q.form.addEventListener('submit',function(e){if(!no.value){e.preventDefault();q.focus();q.placeholder='اختار الصنف من القائمة';}});
+})();
 (function(){
   var q=document.getElementById('ir-q'),list=document.getElementById('ir-list'),no=document.getElementById('ir-no'),have=document.getElementById('ir-have'),t;
   q.addEventListener('input',function(){

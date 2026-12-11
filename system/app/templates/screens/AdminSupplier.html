@@ -55,7 +55,7 @@
     <div class="sp-cols"><span><b>H2O</b>موجود</span><span><b>H2O</b>مباع</span><span><b>Ph</b>موجود</span><span><b>Ph</b>مباع</span><span><b>المقترح</b>&nbsp;</span></div>
     {% for r in rows %}{% set o = offers.get(r.no) or [] %}{% set b = ab.get(r.no) %}
     <div class="sp-it{{ ' focus' if r.no == focus }}" id="it{{ r.no }}">
-      <div class="sp-nm"><span>{{ r.name }}</span>{% if r.urgent %}<span class="urg">مستعجل</span>{% endif %}{% for w in r.who %}<span class="who" dir="rtl">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</div>
+      <div class="sp-nm"><span>{{ r.name }}</span>{% if r.urgent %}<span class="urg">مستعجل</span>{% endif %}{% if r.spike %}<span class="urg" style="background:#FFF4E0;color:#A15C00">⚠️ زيادة بالمبيع؟</span>{% endif %}{% for w in r.who %}<span class="who" dir="rtl">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</div>
       <div class="sp-nums"><span>{{ r.h2o|round|int }}</span><span class="s">{{ r.h2o_30|round|int }}</span><span>{{ r.ph|round|int }}</span><span class="s">{{ r.ph_30|round|int }}</span><span class="need">{{ r.need }}</span></div>
       <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord">
         <input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
