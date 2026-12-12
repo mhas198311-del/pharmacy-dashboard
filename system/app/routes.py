@@ -592,9 +592,13 @@ def cheque_import():
             flash("ما قدرت أقرأ الملف")
         else:
             agents = galaxy.agents_list()
-            d["names"] = sorted({c["name"] for c in d["cheques"] if c["status"] != "مصروف"} |
-                                {c["name"] for c in d["cheques"]})
-            d["suggest"] = {nm: chq.suggest_agent(nm, agents) for nm in d["names"]}
+            d["names"] = sorted({c["name"] for c in d["cheques"]})
+            used = {}
+            for r in galaxy._rows("PURCHASE_INVOICE"):
+                if str(r.get("INVOICE_DATE") or "") >= "2025-06":
+                    used[galaxy._no(r)] = used.get(galaxy._no(r), 0) + 1
+            d["suggest"] = {nm: chq.suggest_agent(nm, agents, used) for nm in d["names"]}
+            d["names"].sort(key=lambda nm: (bool(d["suggest"][nm]), nm))     # the unsure ones first
             db.session.merge(Draft(key="cheques", data=json.dumps(d, ensure_ascii=False)))
             db.session.commit()
             return redirect(url_for("main.screen", name="PCCheques", v="import"))

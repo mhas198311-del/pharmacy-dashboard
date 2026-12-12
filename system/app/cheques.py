@@ -81,13 +81,16 @@ def _norm(s):
     return re.sub(r"[^\w]+", "", s)
 
 
-def suggest_agent(name, agents):
-    """Best supplier for a short name from the Excel ('' when unsure)."""
-    n = _norm(name)
+def suggest_agent(name, agents, used=None):
+    """Best supplier for a short name from the Excel ('' when unsure).
+    used: agent -> recent invoices, so the account we really buy from wins."""
+    n, used = _norm(name), used or {}
     if len(n) < 2:
         return ""
     hits = [(no, nm) for no, nm in agents if n in _norm(nm)]
-    hits.sort(key=lambda a: (not _norm(a[1]).startswith(n), len(a[1])))
+    hits.sort(key=lambda a: (-used.get(a[0], 0), len(a[1])))
+    if len(hits) > 1 and not used.get(hits[0][0]):     # several names fit and we buy from none: ask
+        return ""
     return "%s · %s" % (hits[0][1], hits[0][0]) if hits else ""
 
 
