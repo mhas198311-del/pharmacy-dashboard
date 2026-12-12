@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>طباعة شيك{{ ' ' ~ v.number if v.number }}</title>
+<style>
+  @page { size: {{ '210mm 297mm' if test else '%smm %smm' % paper }}; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E8EEF3; font-family: Tahoma, Arial, sans-serif; color: #10263A; }
+  .bar { max-width: 900px; margin: 16px auto; background: #fff; border-radius: 10px; padding: 14px 16px;
+         display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 12px; font-size: 13px; }
+  .bar label { display: flex; flex-direction: column; gap: 4px; color: #4A5D6E; }
+  .bar input, .bar textarea { font: inherit; font-size: 14px; color: #10263A; border: 1px solid #D5E2EC; border-radius: 6px; padding: 6px 8px; }
+  .bar .wide { grid-column: span 4; }
+  .bar .row { grid-column: span 4; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar button, .bar a { font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 8px; border: 1px solid #1572A8; background: #fff; color: #1572A8; cursor: pointer; text-decoration: none; }
+  .bar .go { background: #1572A8; color: #fff; font-weight: 700; }
+  .bar small { color: #6B7C8C; }
+  .sheet { position: relative; width: {{ paper[0] }}mm; height: {{ paper[1] }}mm; margin: 0 auto 30px; background: #fff; }
+  .chq { position: absolute; left: {{ off[0] }}mm; top: {{ off[1] }}mm; width: {{ paper[0] }}mm; height: {{ paper[1] }}mm; direction: ltr; }
+  .guide { position: absolute; inset: 0; border: 0.3mm dashed #9DB4C6; }
+  .guide i { position: absolute; border-bottom: 0.2mm dotted #9DB4C6; height: 0; }
+  .guide b { position: absolute; border: 0.3mm solid #9DB4C6; }
+  .f { position: absolute; height: 7mm; display: flex; align-items: flex-end; padding-bottom: 0.6mm; white-space: nowrap; overflow: hidden; font-size: 12pt; font-weight: 700; color: #000; }
+  .rtl { direction: rtl; justify-content: flex-start; }
+  .mid { justify-content: center; }
+  {% if test %}.sheet { width: 210mm; height: 297mm; } .chq { left: calc(10mm + {{ off[0] }}mm); top: calc(10mm + {{ off[1] }}mm); }{% endif %}
+  @media print {
+    body { background: #fff; } .bar { display: none; } .sheet { margin: 0; }
+    {% if not test %}.guide { display: none; }{% endif %}
+  }
+</style>
+</head>
+<body>
+<form class="bar" method="get" id="f">
+  {% if c %}<input type="hidden" name="id" value="{{ c.id }}">{% endif %}
+  {% if agent %}<input type="hidden" name="agent" value="{{ agent }}">{% endif %}
+  {% if test %}<input type="hidden" name="test" value="1">{% endif %}
+  <label class="wide">لأمر<input name="payee" value="{{ v.payee }}" oninput="put('payee', this.value)"></label>
+  <label>المبلغ (دينار)<input name="amount" value="{{ v.amount }}" inputmode="decimal" onchange="this.form.submit()"></label>
+  <label>التاريخ<input type="date" name="date" value="{{ v.date }}" oninput="put('date', dmy(this.value))"></label>
+  <label>رقم الشيك<input name="number" value="{{ v.number }}" {{ 'readonly' if c }}></label>
+  <label>&nbsp;<small>{{ 'شيك مسجّل' if c else 'إذا كتبت الرقم بينحفظ بالشيكات لما تطبع' }}</small></label>
+  <label class="wide">المبلغ بالحروف (بتقدر تعدّله)<textarea id="w" rows="2" oninput="fitWords()">{{ words }}</textarea></label>
+  <div class="row">
+    <button type="button" class="go" onclick="go()">اطبع</button>
+    <a href="?{{ request.query_string.decode()|replace('&test=1','')|replace('test=1','') }}{{ '' if test else '&test=1' }}">{{ 'رجوع لورقة الشيك' if test else 'تجربة على ورقة A4' }}</a>
+    <small>إزاحة الطباعة (ملم):</small>
+    يمين/يسار <input id="ox" value="{{ off[0] }}" style="width:60px"> فوق/تحت <input id="oy" value="{{ off[1] }}" style="width:60px">
+    <button type="button" onclick="saveOff()">احفظ الإزاحة</button>
+  </div>
+  <small class="wide">{{ 'التجربة بتطبع على A4 مع حدود الشيك: حط الورقة فوق شيك فاضي قدام الضو وشوف إذا الكتابة على الخطوط.' if test else 'بالطباعة اختار حجم الورقة المخصص ' ~ paper[0] ~ '×' ~ paper[1] ~ ' ملم والهوامش "بدون"، وحط الشيك من التغذية اليدوية.' }}</small>
+</form>
+
+<div class="sheet"><div class="chq">
+  <div class="guide">
+    {% for k, (l, y, w) in F.items() if k not in ('jd', 'fils') %}<i style="left:{{ l }}mm;top:{{ y }}mm;width:{{ w }}mm"></i>{% endfor %}
+    <b style="left:{{ F.jd[0] }}mm;top:{{ F.jd[1] - 10 }}mm;width:{{ F.jd[2] + F.fils[2] + 0.5 }}mm;height:10mm"></b>
+  </div>
+  {% for k, (l, y, w) in F.items() %}
+  <div class="f{{ ' rtl' if k in ('payee', 'words1', 'words2') else '' }}{{ ' mid' if k in ('jd', 'fils', 'date') else '' }}" id="{{ k }}"
+       style="left:{{ l }}mm;top:{{ y - 7 }}mm;width:{{ w }}mm">{% if k == 'payee' %}{{ v.payee }}{% elif k == 'jd' and amt %}#{{ '{:,}'.format(jd) }}#{% elif k == 'fils' and amt %}{{ '%03d' % fils if fils else '—' }}{% endif %}</div>
+  {% endfor %}
+</div></div>
+
+<script>
+function dmy(s) { var p = (s || '').split('-'); return p.length == 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+function put(id, t) { document.getElementById(id).textContent = t; }
+function fitWords() {
+  var all = document.getElementById('w').value.trim().split(/\s+/), a = document.getElementById('words1'), b = document.getElementById('words2'), n = all.length;
+  a.textContent = all.join(' ');
+  while (n > 1 && a.scrollWidth > a.clientWidth) { n--; a.textContent = all.slice(0, n).join(' '); }
+  b.textContent = all.slice(n).join(' ');
+}
+put('date', dmy(document.querySelector('[name=date]').value)); fitWords();
+function saveOff() {
+  var d = new FormData(); d.append('x', document.getElementById('ox').value); d.append('y', document.getElementById('oy').value);
+  fetch('{{ url_for("main.cheque_print") }}', {method: 'POST', body: d}).then(function () { location.reload(); });
+}
+var saved = false;
+function go() {
+  var f = document.getElementById('f'), num = f.number.value.trim(), d = new FormData();
+  {% if c %}
+  if ({{ c.amount }} != {{ amt }}) {      // amount changed here: save it on the cheque first
+    d.append('id', '{{ c.id }}'); d.append('amount', '{{ amt }}');
+    return fetch('{{ url_for("main.cheque_save") }}', {method: 'POST', body: d}).then(function () { window.print(); });
+  }
+  {% else %}
+  if (num && !saved && '{{ agent }}') {
+    d.append('number', num); d.append('agent_no', '{{ agent }}'); d.append('amount', f.amount.value);
+    d.append('due', f.date.value); d.append('kind', 'مطبوع');
+    return fetch('{{ url_for("main.cheque_save") }}', {method: 'POST', body: d}).then(function () { saved = true; window.print(); });
+  }
+  {% endif %}
+  window.print();
+}
+</script>
+</body>
+</html>

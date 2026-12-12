@@ -185,3 +185,52 @@ def apply_import(d, names, take_ob, take_df, take_paid, by):
             db.session.add(Obligation(name=o["name"], amount=o["amount"], deferred=True, note=o["note"]))
     db.session.commit()
     return n
+
+
+# ---- Printing on the bank's cheque paper (Arab Bank, measured from mohamad's scan 12-12) ----
+# mm from the cheque's top-left corner: (left, line_y, width). Text sits on the printed line.
+PAPER = (163, 80)
+FIELDS = {"date": (8, 19, 29), "payee": (12, 30.5, 140), "words1": (17, 38.5, 82),
+          "words2": (4, 45.6, 90), "jd": (114.5, 46, 31), "fils": (145.5, 46, 13)}
+
+_ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
+         "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر",
+         "ثمانية عشر", "تسعة عشر"]
+_TENS = ["", "", "عشرون", "ثلاثون", "أربعون", "خمسون", "ستون", "سبعون", "ثمانون", "تسعون"]
+_HUND = ["", "مائة", "مئتان", "ثلاثمائة", "أربعمائة", "خمسمائة", "ستمائة", "سبعمائة", "ثمانمائة", "تسعمائة"]
+
+
+def _u1000(n):
+    h, r = divmod(n, 100)
+    parts = [_HUND[h]] if h else []
+    if r:
+        parts.append(_ONES[r] if r < 20 else (_ONES[r % 10] + " و" if r % 10 else "") + _TENS[r // 10])
+    return " و".join(parts)
+
+
+def _group(n, one, two, few, many):
+    if n == 1: return one
+    if n == 2: return two
+    return _u1000(n) + " " + (few if 3 <= n <= 10 else many)
+
+
+def words(amount):
+    """Amount in Arabic words for the cheque: 598 -> خمسمائة وثمانية وتسعون دينار فقط لا غير."""
+    jd, fils = divmod(int(round(float(amount) * 1000)), 1000)
+    m, rest = divmod(jd, 1_000_000)
+    k, u = divmod(rest, 1000)
+    parts = ([_group(m, "مليون", "مليونان", "ملايين", "مليون")] if m else []) + \
+            ([_group(k, "ألف", "ألفان", "آلاف", "ألف")] if k else []) + ([_u1000(u)] if u else [])
+    txt = (" و".join(parts) or "صفر") + " دينار"
+    if fils:
+        txt += " و" + _u1000(fils) + " فلس"
+    return txt.replace("مئتان ألف", "مئتا ألف") + " فقط لا غير"
+
+
+def print_offset():
+    s = db.session.get(Setting, "chq_offset")
+    try:
+        x, y = (float(v) for v in s.value.split(","))
+        return x, y
+    except (AttributeError, ValueError):
+        return 0.0, 0.0

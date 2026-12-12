@@ -513,6 +513,44 @@ def print_near_expiry():
                            count=count, today=date.today().strftime("%d/%m/%Y"))
 
 
+@bp.route("/cheques/print", methods=["GET", "POST"])
+@login_required
+def cheque_print():
+    """Print one cheque on the bank's paper. From the cheques list (id) or a
+    supplier page (agent: amount = due to pay). Everything editable first."""
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from . import cheques, galaxy
+    from .models import Cheque, Setting
+    if request.method == "POST":                      # save the printer shift (mm)
+        st = db.session.get(Setting, "chq_offset") or Setting(key="chq_offset")
+        st.value = "%s,%s" % (float(request.form.get("x") or 0), float(request.form.get("y") or 0))
+        db.session.add(st)
+        db.session.commit()
+        return ("", 204)
+    a = request.args
+    c = db.session.get(Cheque, int(a["id"])) if a.get("id", "").isdigit() else None
+    agent = c.agent_no if c else a.get("agent", "")
+    names = dict(galaxy.agents_list())
+    v = {"payee": a.get("payee") or (c.payee if c and c.payee else names.get(agent, "")),
+         "amount": a.get("amount") or (("%.3f" % c.amount).rstrip("0").rstrip(".") if c else ""),
+         "date": a.get("date") or (c.due_date.isoformat() if c else date.today().isoformat()),
+         "number": a.get("number") or (c.number if c else "")}
+    if not c and not a.get("amount") and agent:
+        sup = galaxy.supplier_detail(agent)
+        if sup and sup.get("due"):
+            v["amount"] = "%.2f" % sup["due"]
+    try:
+        amt = float(v["amount"].replace(",", ""))
+    except ValueError:
+        amt = 0
+    jd, fils = divmod(int(round(amt * 1000)), 1000)
+    return render_template("print_cheque.html", c=c, agent=agent, v=v, amt=amt, jd=jd, fils=fils,
+                           words=cheques.words(amt) if amt else "", F=cheques.FIELDS, paper=cheques.PAPER,
+                           off=cheques.print_offset(), test=a.get("test") == "1")
+
+
 @bp.route("/cheques/save", methods=["POST"])
 @login_required
 def cheque_save():

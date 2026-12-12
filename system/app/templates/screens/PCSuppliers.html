@@ -37,7 +37,7 @@
           </div>
           <div style="display: flex; gap: 8px">
             <button type="button" onclick="h2oPrint({table: this.closest('section').querySelector('table'), title: {{ ({'statement':'كشف حساب','expiring':'التوالف','stock':'بضاعة المورد بالمستودع','notes':'ملاحظات المندوب','returns':'المرتجع الأولي المعلّق','short':'النواقص'}.get(tab, 'كشف حساب') ~ ' - ' ~ sup.name)|tojson|forceescape }}, sub: 'المورد رقم {{ sup.no }}'})" style="height: 36px; padding: 0 14px; border: 1px solid #1572A8; border-radius: 8px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 14px; font-weight: 600">تصدير PDF</button>
-            <button type="button" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">طباعة شيك</button>
+            <a href="{{ url_for('main.cheque_print', agent=sup.no) }}" target="_blank" data-real style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 8px; background: #1572A8; color: #FFFFFF; font-size: 14px; font-weight: 700; text-decoration: none">طباعة شيك</a>
           </div>
         </div>
         <form method="post" action="{{ url_for('main.supplier_opening', agent_no=sup.no) }}" style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4A5D6E; background: {{ '#FFF8E1' if not sup.opening else '#F5F9FC' }}; border-radius: 10px; padding: 8px 12px">
