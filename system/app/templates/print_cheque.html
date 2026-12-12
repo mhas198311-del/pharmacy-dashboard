@@ -24,6 +24,7 @@
   .f { position: absolute; height: 7mm; display: flex; align-items: flex-end; padding-bottom: 0.6mm; white-space: nowrap; overflow: hidden; font-size: 12pt; font-weight: 700; color: #000; }
   .rtl { direction: rtl; justify-content: flex-start; }
   .mid { justify-content: center; }
+  #cross { white-space: normal; text-align: center; align-items: safe center; justify-content: center; line-height: 1.15; font-size: 11pt; }
   {% if test %}.sheet { width: 210mm; height: 297mm; } .chq { left: calc(10mm + {{ off[0] }}mm); top: calc(10mm + {{ off[1] }}mm); }{% endif %}
   @media print {
     body { background: #fff; } .bar { display: none; } .sheet { margin: 0; }
@@ -44,7 +45,7 @@
   <label class="wide">المبلغ بالحروف (بتقدر تعدّله)<textarea id="w" rows="2" oninput="fitWords()">{{ words }}</textarea></label>
   <div class="row">
     <button type="button" class="go" onclick="go()">اطبع</button>
-    <label style="flex-direction:row;align-items:center"><input type="checkbox" checked onchange="document.getElementById('cross').style.visibility = this.checked ? '' : 'hidden'"> بالحساب وبتاريخه</label>
+    <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" checked onchange="document.getElementById('cross').style.visibility = this.checked ? '' : 'hidden'"> التسطير <input value="بالحساب وبتاريخه" oninput="put('cross', this.value); fitCross()" style="width:200px"></label>
     <a href="?{{ request.query_string.decode()|replace('&test=1','')|replace('test=1','') }}{{ '' if test else '&test=1' }}">{{ 'رجوع لورقة الشيك' if test else 'تجربة على ورقة A4' }}</a>
     <small>إزاحة الطباعة (ملم):</small>
     يمين/يسار <input id="ox" value="{{ off[0] }}" style="width:60px"> فوق/تحت <input id="oy" value="{{ off[1] }}" style="width:60px">
@@ -61,7 +62,7 @@
   </div>
   {% for k, (l, y, w) in F.items() %}
   <div class="f{{ ' rtl' if k in ('payee', 'words1', 'words2') else '' }}{{ ' mid' if k in ('jd', 'fils', 'date', 'cross') else '' }}" id="{{ k }}"
-       style="left:{{ l }}mm;top:{{ y - 7 }}mm;width:{{ w }}mm">{% if k == 'payee' %}{{ v.payee }}{% elif k == 'jd' and amt %}#{{ '{:,}'.format(jd) }}#{% elif k == 'cross' %}بالحساب وبتاريخه{% elif k == 'fils' and amt %}{{ '%03d' % fils if fils else '—' }}{% endif %}</div>
+       style="left:{{ l }}mm;top:{{ y - (8.6 if k == 'cross' else 7) }}mm;width:{{ w }}mm{{ ';height:8.6mm;direction:rtl' if k == 'cross' }}">{% if k == 'payee' %}{{ v.payee }}{% elif k == 'jd' and amt %}#{{ '{:,}'.format(jd) }}#{% elif k == 'cross' %}بالحساب وبتاريخه{% elif k == 'fils' and amt %}{{ '%03d' % fils if fils else '—' }}{% endif %}</div>
   {% endfor %}
 </div></div>
 
@@ -74,7 +75,12 @@ function fitWords() {
   while (n > 1 && a.scrollWidth > a.clientWidth) { n--; a.textContent = all.slice(0, n).join(' '); }
   b.textContent = all.slice(n).join(' ');
 }
-put('date', dmy(document.querySelector('[name=date]').value)); fitWords();
+function fitCross() {      // long text goes to a 2nd line, then gets smaller to stay inside the box
+  var e = document.getElementById('cross'), pt = 11;
+  e.style.fontSize = pt + 'pt';
+  while (pt > 6 && e.scrollHeight > e.clientHeight + 1) { pt -= 0.5; e.style.fontSize = pt + 'pt'; }
+}
+put('date', dmy(document.querySelector('[name=date]').value)); fitWords(); fitCross();
 function saveOff() {
   var d = new FormData(); d.append('x', document.getElementById('ox').value); d.append('y', document.getElementById('oy').value);
   fetch('{{ url_for("main.cheque_print") }}', {method: 'POST', body: d}).then(function () { location.reload(); });
