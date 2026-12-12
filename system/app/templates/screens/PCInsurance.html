@@ -68,14 +68,24 @@
     {% elif itab == 'pay' %}
       <form method="post" action="{{ url_for('main.ins_save') }}" style="display:flex;gap:8px;align-items:center;padding:12px 14px;background:#F5F9FC">
         <input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="pay">
-        <b style="color:#0B3C5D">+ حوالة:</b><input name="amount" placeholder="القيمة" class="in-sel" style="width:110px" required><input type="date" name="day" class="in-sel" required><input name="note" placeholder="ملاحظة" class="in-sel"><button class="in-b" style="height:34px;padding:0 14px">حفظ وتوزيع</button>
-        <span style="font-size:12px;color:#6B7C8C">بتتوزع على الوصفات المفتوحة من الأقدم</span>
+        <b style="color:#0B3C5D">+ دفعة:</b><input name="amount" placeholder="القيمة" class="in-sel" style="width:110px" required><input type="date" name="day" class="in-sel" required><input name="note" placeholder="ملاحظة" class="in-sel"><button class="in-b" style="height:34px;padding:0 14px">حفظ</button>
+        <span style="font-size:12px;color:#6B7C8C">المدفوع بينزل بس بعد رفع ملف التفاصيل ومطابقته</span>
       </form>
       <table class="in" style="width:100%;border-collapse:collapse">
-        <thead><tr><th>التاريخ</th><th>القيمة</th><th>انوزع</th><th>غير موزع</th><th>ملاحظة</th><th></th></tr></thead>
-        <tbody>{% for p in s.payments %}<tr><td>{{ p.day.strftime('%d/%m/%Y') }}</td><td>{{ '{:,.2f}'.format(p.amount) }}</td><td>{{ '{:,.2f}'.format(s.used.get(p.id) or 0) }}</td><td>{{ '{:,.2f}'.format(p.amount - (s.used.get(p.id) or 0)) }}</td><td>{{ p.note or '' }}</td>
-          <td>{% if s.used.get(p.id) %}<span style="color:#2E7D32">✓</span>{% else %}<form method="post" action="{{ url_for('main.ins_save') }}"><input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="delpay"><input type="hidden" name="id" value="{{ p.id }}"><button class="in-b g">حذف</button></form>{% endif %}</td></tr>
-        {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في حوالات مدخلة</td></tr>{% endfor %}</tbody>
+        <thead><tr><th>التاريخ</th><th>القيمة</th><th>انطابق</th><th>ملاحظة</th><th>التفاصيل</th><th></th></tr></thead>
+        <tbody>{% for p in s.payments %}{% set u = s.used.get(p.id) or 0 %}{% set ok = u >= p.amount - 1 %}{% set dt = (p.detail|fromjson) if p.detail else None %}
+        <tr><td>{{ p.day.strftime('%d/%m/%Y') }}</td><td>{{ '{:,.3f}'.format(p.amount) }}</td><td>{{ '{:,.3f}'.format(u) }}</td><td>{{ p.note or '' }}</td>
+          <td>{% if ok %}<b style="color:#2E7D32">✓ انطابقت</b>{% else %}<form method="post" enctype="multipart/form-data" action="{{ url_for('main.ins_save') }}" style="display:flex;gap:6px;align-items:center"><input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="detail"><input type="hidden" name="id" value="{{ p.id }}"><input type="file" name="file" accept=".xls,.xlsx,.pdf" required style="font-size:12px;max-width:190px"><button class="in-b" style="height:30px;padding:0 10px">رفع ومطابقة</button></form>{% endif %}
+            {% if dt %}<a href="#" data-real onclick="var r=document.getElementById('dt{{ p.id }}');r.hidden=!r.hidden;return false" style="font-size:12px;color:#1572A8">{{ dt.file }} · {{ dt.matched }} نموذج{% if dt.missing %} · <span style="color:#C62828">{{ dt.missing|length }} سطر بدون نموذج</span>{% endif %}{% if dt.short %} · <span style="color:#B26A00">{{ dt.short|length }} ناقص</span>{% endif %}</a>{% endif %}</td>
+          <td>{% if not ok %}<form method="post" action="{{ url_for('main.ins_save') }}"><input type="hidden" name="c" value="{{ c }}"><input type="hidden" name="act" value="delpay"><input type="hidden" name="id" value="{{ p.id }}"><button class="in-b g">حذف</button></form>{% endif %}</td></tr>
+        {% if dt %}<tr id="dt{{ p.id }}"{% if dopen != p.id|string %} hidden{% endif %}><td colspan="6" style="background:#F8FBFD;text-align:right">
+          {% if dt.missing %}<b style="color:#C62828">أسطر بالملف ما لقيتلها نموذج ({{ dt.missing|length }}):</b>
+          <div style="max-height:150px;overflow:auto;font-size:12px">{% for l in dt.missing %}<div>{{ l.date }} · {{ l.form or l.card }} {{ l.name }} · مطالب {{ '%.3f'|format(l.claimed) }} · مدفوع {{ '%.3f'|format(l.net) }}</div>{% endfor %}</div>{% endif %}
+          {% if dt.short %}<b style="color:#B26A00">نماذج انخصم منها ({{ dt.short|length }}):</b>
+          <div style="max-height:150px;overflow:auto;font-size:12px">{% for m in dt.short %}<div>{{ m.date }} · {{ m.form }} {{ m.patient }} · مدفوع {{ '%.3f'|format(m.net) }} · ناقص {{ '%.3f'|format(m.short) }}</div>{% endfor %}</div>{% endif %}
+          {% if not dt.missing and not dt.short %}<span style="color:#2E7D32">كل الأسطر انطابقت بدون خصم</span>{% endif %}
+        </td></tr>{% endif %}
+        {% else %}<tr><td colspan="6" style="color:#6B7C8C">ما في دفعات مدخلة</td></tr>{% endfor %}</tbody>
       </table>
     {% else %}
       <table id="objt" class="in" style="width:100%;border-collapse:collapse">

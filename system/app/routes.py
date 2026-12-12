@@ -285,6 +285,7 @@ def screen(name):
         ctx["comps"] = sorted(((k, v) for k, v in comps.items() if counts.get(k)), key=lambda x: -counts[x[0]])
         ctx["bens"] = sorted(((k, v["name"]) for k, v in bens.items() if v["comp"] == c), key=lambda x: x[1]) if c else []
         ctx["c"], ctx["b"], ctx["itab"] = c, b, request.args.get("tab", "comp")
+        ctx["dopen"] = request.args.get("d", "")
         ctx["s"] = ins.summary(c, b or None) if c else None
         objs = [f for m in (ctx["s"] or {}).get("months", []) for f in m["rows"] if f["state"] == "objection"]
         ctx["objn"], ctx["objsum"] = len(objs), sum(f["remaining"] for f in objs)
@@ -754,18 +755,34 @@ def ins_save():
     if f.get("act") == "pay":
         try:
             left = ins.add_payment(c, float(f["amount"].replace(",", "")), date.fromisoformat(f["day"]),
-                                   f.get("note", ""), current_user.name, allocate=f.get("back") != "AdminInsurance")
+                                   f.get("note", ""), current_user.name, allocate=False)
             flash("انحفظت ✓ · بتستنى تفاصيلها على الكمبيوتر" if f.get("back") == "AdminInsurance"
-                  else "انحفظت ✓" + (" · ضل غير موزع %.2f" % left if left > 0.005 else ""))
+                  else "انحفظت ✓ · ارفع ملف تفاصيلها")
         except (ValueError, KeyError):
             flash("تأكد من القيمة والتاريخ")
         if f.get("back") == "AdminInsurance":
             return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
+    if f.get("act") == "detail":       # the company's detail file for one payment
+        up = request.files.get("file")
+        if not up or not up.filename:
+            flash("اختار ملف التفاصيل")
+        elif ins.paid_full(int(f["id"])):
+            flash("الدفعة انطابقت، ما بتنعدل")
+        else:
+            try:
+                r = ins.apply_detail(int(f["id"]), up.filename, up.read())
+            except Exception:                  # an unknown layout must not break the screen
+                db.session.rollback()
+                r = None
+            flash("ما قدرت أقرأ الملف" if not r else
+                  "انطابق %d نموذج بـ %.3f" % (r["matched"], r["matched_net"]) +
+                  (" · %d سطر ما لقيتله نموذج" % len(r["missing"]) if r["missing"] else " ✓"))
+        return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c, d=f.get("id")))
     if f.get("act") == "editpay":      # only a payment not matched yet (nothing put against forms)
         from .models import InsPayment, InsAlloc
         p = db.session.get(InsPayment, int(f["id"]))
-        if p and not InsAlloc.query.filter_by(payment_id=p.id).count():
+        if p and not ins.paid_full(p.id):
             try:
                 p.amount, p.day = float(f["amount"].replace(",", "")), date.fromisoformat(f["day"])
                 db.session.commit()
@@ -775,7 +792,7 @@ def ins_save():
         return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
     if f.get("act") == "delpay":
         from .models import InsAlloc
-        if InsAlloc.query.filter_by(payment_id=int(f["id"])).count():   # matched: locked (mohamad 12-12)
+        if ins.paid_full(int(f["id"])):   # matched: locked (mohamad 12-12)
             flash("الدفعة انطابقت، ما بتنحذف")
         else:
             ins.delete_payment(int(f["id"]))

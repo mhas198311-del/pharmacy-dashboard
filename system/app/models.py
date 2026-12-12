@@ -308,6 +308,8 @@ def migrate():
         for col in ("ask_date", "old_due"):
             if col not in ch:
                 con.execute(text("ALTER TABLE cheques ADD COLUMN %s DATE" % col))
+        if "detail" not in {c["name"] for c in inspect(db.engine).get_columns("ins_payments")}:
+            con.execute(text("ALTER TABLE ins_payments ADD COLUMN detail TEXT"))
         if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:
             con.execute(text("ALTER TABLE match_links ADD COLUMN code VARCHAR(20)"))
         if "ended_at" not in {c["name"] for c in inspect(db.engine).get_columns("offers")}:
@@ -421,6 +423,7 @@ class InsPayment(db.Model):
     note = db.Column(db.String(200))
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+    detail = db.Column(db.Text)            # JSON: last uploaded detail file (name, matched, unmatched lines)
 
 
 class InsAlloc(db.Model):

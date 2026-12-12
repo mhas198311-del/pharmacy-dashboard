@@ -151,6 +151,13 @@ def add_payment(comp, amount, day, note, by, allocate=True):
     return round(left, 3)
 
 
+def paid_full(pid):
+    """A payment whose details were uploaded and all of it matched (✓): locked."""
+    p = db.session.get(InsPayment, pid)
+    used = db.session.query(db.func.sum(InsAlloc.amount)).filter(InsAlloc.payment_id == pid).scalar() or 0
+    return bool(p) and used >= p.amount - 1
+
+
 def delete_payment(pid):
     InsAlloc.query.filter_by(payment_id=pid).delete()
     InsPayment.query.filter_by(id=pid).delete()
@@ -207,3 +214,139 @@ def late_count():
             k = (f["comp"], f["month"])
             left[k] = left.get(k, 0) + f["remaining"]
     return sum(1 for (c, m), v in left.items() if v > 1 and _days(m + "-28", today) > LATE_DAYS)
+
+
+# ---- payment details from the company (Excel or MEDEXA PDF) -> matched forms ----
+
+def _d(v):
+    """dd/mm/yyyy (or an Excel date) -> yyyy-mm-dd."""
+    v = str(v or "").strip()
+    try:
+        d, m, y = v[:10].split("/")
+        return "%04d-%02d-%02d" % (int(y), int(m), int(d))
+    except ValueError:
+        return v[:10]
+
+
+def _digits(v):
+    v = str(v or "").strip()
+    return v[:-2] if v.endswith(".0") else v
+
+
+def _read_excel(name, data):
+    if name.lower().endswith(".xls"):
+        import xlrd
+        sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
+        rows = [sh.row_values(i) for i in range(sh.nrows)]
+    else:
+        import io, openpyxl
+        rows = [list(r) for r in openpyxl.load_workbook(io.BytesIO(data), data_only=True).active.iter_rows(values_only=True)]
+    hi = next((i for i, r in enumerate(rows) if any("card" in str(c).lower() for c in r)), None)
+    if hi is None:
+        return []
+    h = [str(c or "").strip().lower() for c in rows[hi]]
+
+    def col(*keys):
+        return next((i for i, c in enumerate(h) if any(k in c for k in keys)), None)
+    cc, cd, cl, cn, cf = col("card"), col("visit", "date of"), col("claimed"), col("net"), col("claim number", "claim no")
+    out = []
+    for r in rows[hi + 1:]:
+        if cc is None or not str(r[cc] or "").strip():
+            continue
+        out.append({"card": _digits(r[cc]), "date": _d(r[cd]) if cd is not None else "",
+                    "claimed": _num(r[cl]) if cl is not None else 0, "net": _num(r[cn]) if cn is not None else 0,
+                    "form": "", "ref": _digits(r[cf]) if cf is not None else "", "name": str(r[col("member", "insured") or 0] or "")})
+    return [{"total": round(sum(x["net"] for x in out), 3), "lines": out}]
+
+
+def _read_pdf(data):
+    """MEDEXA 'Payments Issues': one block per issue, a claim row starts with its date;
+    the claim number's digits sit under its prefix on the next line."""
+    import re, fitz
+    issues, cur, cols = [], None, None
+    for page in fitz.open(stream=data, filetype="pdf"):
+        ws = page.get_text("words")
+        heads = [w for w in ws if w[4] in ("Claimed", "Batch", "Payable")]
+        nets = [w for w in ws if w[4] == "Net"]
+        txt = page.get_text()
+        if "Subscriber" in txt and heads:
+            cur = {"lines": [], "total": 0.0}
+            issues.append(cur)
+            x = {w[4]: (w[0] + w[2]) / 2 for w in heads}
+            cols = {"batch": x.get("Batch"), "claimed": x.get("Claimed"), "net": max((w[0] + w[2]) / 2 for w in nets)}
+        if cur is None or not cols:
+            continue
+        dates = sorted((w for w in ws if re.fullmatch(r"\d\d/\d\d/\d{4}", w[4]) and w[0] < 80), key=lambda w: w[1])
+        for i, dw in enumerate(dates):
+            top, bot = dw[1] - 6, (dates[i + 1][1] - 6) if i + 1 < len(dates) else dw[3] + 16
+            band = [w for w in ws if top <= w[1] < bot]
+            if any(w[4] in ("Total", "Payment") for w in band):
+                bot = min(w[1] for w in band if w[4] in ("Total", "Payment")) - 1
+                band = [w for w in band if w[1] < bot]
+            nums = [w for w in band if re.fullmatch(r"[\d,]+\.\d+", w[4])]
+
+            def near(cx):
+                c = [w for w in nums if abs((w[0] + w[2]) / 2 - cx) < 45] if cx else []
+                return _num(min(c, key=lambda w: abs((w[0] + w[2]) / 2 - cx))[4]) if c else 0
+            bx = cols["batch"] or 0
+            form = [w[4] for w in band if re.fullmatch(r"\d{5,9}", w[4]) and abs((w[0] + w[2]) / 2 - bx) > 25]
+            ln = {"date": _d(dw[4]), "form": form[0] if form else "", "card": "",
+                  "claimed": near(cols["claimed"]), "net": near(cols["net"]), "name": ""}
+            if ln["form"] and ln["claimed"] > 0:          # skips the issue header / footer dates
+                cur["lines"].append(ln)
+    for it in issues:
+        it["total"] = round(sum(x["net"] for x in it["lines"]), 3)
+    return issues
+
+
+def read_detail(name, data):
+    return _read_pdf(data) if name.lower().endswith(".pdf") else _read_excel(name, data)
+
+
+def apply_detail(pid, name, data):
+    """Match the company's detail lines to our forms and put each line's net
+    against its form. The payment is done (✓) once all of it is matched."""
+    import json
+    p = db.session.get(InsPayment, pid)
+    issues = read_detail(name, data)
+    if not issues:
+        return None
+    issue = min(issues, key=lambda it: abs(it["total"] - p.amount))   # a PDF can hold several transfers
+    if abs(issue["total"] - p.amount) > max(2, p.amount * 0.02):
+        issue = {"total": round(sum(it["total"] for it in issues), 3), "lines": [l for it in issues for l in it["lines"]]}
+    InsAlloc.query.filter_by(payment_id=pid).delete()
+    db.session.flush()
+    forget_forms()
+    allf = forms()
+    by_no = {str(f["no"]).strip(): f for f in allf if str(f["no"]).strip()}
+    by_card = {}
+    for f in allf:
+        by_card.setdefault(str(f["card"]).strip(), []).append(f)
+    got, missing = {}, []                      # form key -> [form, net, claimed]
+    for l in sorted(issue["lines"], key=lambda l: -l["claimed"]):
+        f = by_no.get(l["form"]) if l["form"] else None
+        if not f and l["card"]:
+            near = [x for x in by_card.get(l["card"], []) if abs(_days(x["date"], l["date"])) <= 3]
+            # same visit and amount first, then same amount a day or two apart (sale entered late),
+            # then the card's nearest visit (the company sometimes splits one form into lines)
+            f = next((x for x in near if x["key"] not in got and x["date"] == l["date"] and abs(x["total"] - l["claimed"]) < 0.02), None) \
+                or next((x for x in near if x["key"] not in got and abs(x["total"] - l["claimed"]) < 0.02), None) \
+                or min(near, key=lambda x: (abs(_days(x["date"], l["date"])), abs(x["total"] - l["claimed"])), default=None)
+        if f:
+            g = got.setdefault(f["key"], [f, 0.0, 0.0])
+            g[1] += l["net"]
+            g[2] += l["claimed"]
+        else:
+            missing.append(l)
+    matched = []
+    for f, net, _cl in got.values():
+        db.session.add(InsAlloc(payment_id=pid, form=f["key"], amount=round(net, 3), day=p.day))
+        matched.append({"form": f["no"], "date": f["date"], "patient": f["patient"], "net": round(net, 3),
+                        "short": round(f["required"] - net, 3)})
+    p.detail = json.dumps({"file": name, "total": issue["total"], "matched": len(matched),
+                           "matched_net": round(sum(m["net"] for m in matched), 3),
+                           "short": [m for m in matched if m["short"] > 0.05][:200],
+                           "missing": missing[:200]}, ensure_ascii=False)
+    db.session.commit()
+    forget_forms()
+    return json.loads(p.detail)

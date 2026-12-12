@@ -28,6 +28,8 @@ def create_app():
     login_manager.init_app(app)
 
     from .routes import bp
+    import json
+    app.jinja_env.filters["fromjson"] = json.loads
     app.register_blueprint(bp)
     from .staff import sbp
     app.register_blueprint(sbp)
