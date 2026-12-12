@@ -763,22 +763,27 @@ def ins_save():
         if f.get("back") == "AdminInsurance":
             return redirect(url_for("main.screen", name="AdminInsurance", c=c, t="pays"))
         return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c))
-    if f.get("act") == "detail":       # the company's detail file for one payment
-        up = request.files.get("file")
-        if not up or not up.filename:
-            flash("اختار ملف التفاصيل")
-        elif ins.paid_full(int(f["id"])):
+    if f.get("act") in ("detail", "confirm", "cancel"):   # company detail file: propose, review, confirm
+        pid = int(f["id"])
+        if ins.paid_full(pid):
             flash("الدفعة انطابقت، ما بتنعدل")
+        elif f["act"] == "cancel":
+            ins.cancel_detail(pid)
+        elif f["act"] == "confirm":
+            picks = {int(k[1:]): (f.get("m%s" % k[1:]) or "").strip() or v for k, v in f.items() if k[0] == "p" and k[1:].isdigit()}
+            r = ins.confirm_detail(pid, picks)
+            if r:
+                flash("انطابق %d نموذج بـ %.3f" % (r["matched"], r["matched_net"]) +
+                      (" · %d سطر بدون نموذج" % len(r["missing"]) if r["missing"] else " ✓"))
         else:
+            up = request.files.get("file")
             try:
-                r = ins.apply_detail(int(f["id"]), up.filename, up.read())
+                ok = up and up.filename and ins.propose_detail(pid, up.filename, up.read())
             except Exception:                  # an unknown layout must not break the screen
                 db.session.rollback()
-                r = None
-            flash("ما قدرت أقرأ الملف" if not r else
-                  "انطابق %d نموذج بـ %.3f" % (r["matched"], r["matched_net"]) +
-                  (" · %d سطر ما لقيتله نموذج" % len(r["missing"]) if r["missing"] else " ✓"))
-        return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c, d=f.get("id")))
+                ok = None
+            flash("راجع المطابقة وأكّد" if ok else "ما قدرت أقرأ الملف")
+        return redirect(url_for("main.screen", name="PCInsurance", tab="pay", c=c, d=pid))
     if f.get("act") == "editpay":      # only a payment not matched yet (nothing put against forms)
         from .models import InsPayment, InsAlloc
         p = db.session.get(InsPayment, int(f["id"]))

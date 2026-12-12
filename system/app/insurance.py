@@ -303,9 +303,9 @@ def read_detail(name, data):
     return _read_pdf(data) if name.lower().endswith(".pdf") else _read_excel(name, data)
 
 
-def apply_detail(pid, name, data):
-    """Match the company's detail lines to our forms and put each line's net
-    against its form. The payment is done (✓) once all of it is matched."""
+def propose_detail(pid, name, data):
+    """Read the company's file and suggest a form for every line. Nothing is
+    paid yet: mohamad reviews, changes any line, then confirms (12-12)."""
     import json
     p = db.session.get(InsPayment, pid)
     issues = read_detail(name, data)
@@ -314,39 +314,67 @@ def apply_detail(pid, name, data):
     issue = min(issues, key=lambda it: abs(it["total"] - p.amount))   # a PDF can hold several transfers
     if abs(issue["total"] - p.amount) > max(2, p.amount * 0.02):
         issue = {"total": round(sum(it["total"] for it in issues), 3), "lines": [l for it in issues for l in it["lines"]]}
-    InsAlloc.query.filter_by(payment_id=pid).delete()
-    db.session.flush()
-    forget_forms()
     allf = forms()
     by_no = {str(f["no"]).strip(): f for f in allf if str(f["no"]).strip()}
     by_card = {}
     for f in allf:
         by_card.setdefault(str(f["card"]).strip(), []).append(f)
-    got, missing = {}, []                      # form key -> [form, net, claimed]
-    for l in sorted(issue["lines"], key=lambda l: -l["claimed"]):
-        f = by_no.get(l["form"]) if l["form"] else None
-        if not f and l["card"]:
-            near = [x for x in by_card.get(l["card"], []) if abs(_days(x["date"], l["date"])) <= 3]
+    taken, lines = set(), []
+    for l in sorted(issue["lines"], key=lambda l: (l["date"], -l["claimed"])):
+        f, near = (by_no.get(l["form"]) if l["form"] else None), []
+        if l["card"]:
+            near = sorted((x for x in by_card.get(l["card"], []) if abs(_days(x["date"], l["date"])) <= 10),
+                          key=lambda x: (abs(_days(x["date"], l["date"])), abs(x["total"] - l["claimed"])))
+            near3 = [x for x in near if abs(_days(x["date"], l["date"])) <= 3]
             # same visit and amount first, then same amount a day or two apart (sale entered late),
             # then the card's nearest visit (the company sometimes splits one form into lines)
-            f = next((x for x in near if x["key"] not in got and x["date"] == l["date"] and abs(x["total"] - l["claimed"]) < 0.02), None) \
-                or next((x for x in near if x["key"] not in got and abs(x["total"] - l["claimed"]) < 0.02), None) \
-                or min(near, key=lambda x: (abs(_days(x["date"], l["date"])), abs(x["total"] - l["claimed"])), default=None)
+            f = f or next((x for x in near3 if x["key"] not in taken and x["date"] == l["date"] and abs(x["total"] - l["claimed"]) < 0.02), None) \
+                or next((x for x in near3 if x["key"] not in taken and abs(x["total"] - l["claimed"]) < 0.02), None) \
+                or (near3[0] if near3 else None)
         if f:
-            g = got.setdefault(f["key"], [f, 0.0, 0.0])
-            g[1] += l["net"]
-            g[2] += l["claimed"]
+            taken.add(f["key"])
+        opts = ([f] if f else []) + [x for x in near if not f or x["key"] != f["key"]][:5]
+        lines.append(dict(l, pick=f["key"] if f else "",
+                          opts=[{"key": x["key"], "no": x["no"], "date": x["date"], "patient": x["patient"],
+                                 "total": x["total"], "required": x["required"]} for x in opts]))
+    p.detail = json.dumps({"state": "draft", "file": name, "total": issue["total"], "lines": lines}, ensure_ascii=False)
+    db.session.commit()
+    return lines
+
+
+def confirm_detail(pid, picks):
+    """picks: line index -> form key, or a typed form number, or "" (no form)."""
+    import json
+    p = db.session.get(InsPayment, pid)
+    d = json.loads(p.detail or "{}")
+    if d.get("state") != "draft":
+        return None
+    allf = {f["key"]: f for f in forms()}
+    by_no = {str(f["no"]).strip(): f for f in allf.values() if str(f["no"]).strip()}
+    InsAlloc.query.filter_by(payment_id=pid).delete()
+    got, missing = {}, []
+    for i, l in enumerate(d["lines"]):
+        v = (picks.get(i, l["pick"]) or "").strip()
+        f = allf.get(v) or by_no.get(v)
+        if f:
+            got.setdefault(f["key"], [f, 0.0])[1] += l["net"]
         else:
-            missing.append(l)
+            missing.append({k: l[k] for k in ("date", "form", "card", "name", "claimed", "net")})
     matched = []
-    for f, net, _cl in got.values():
+    for f, net in got.values():
         db.session.add(InsAlloc(payment_id=pid, form=f["key"], amount=round(net, 3), day=p.day))
         matched.append({"form": f["no"], "date": f["date"], "patient": f["patient"], "net": round(net, 3),
                         "short": round(f["required"] - net, 3)})
-    p.detail = json.dumps({"file": name, "total": issue["total"], "matched": len(matched),
+    p.detail = json.dumps({"state": "done", "file": d["file"], "total": d["total"], "matched": len(matched),
                            "matched_net": round(sum(m["net"] for m in matched), 3),
-                           "short": [m for m in matched if m["short"] > 0.05][:200],
-                           "missing": missing[:200]}, ensure_ascii=False)
+                           "short": [m for m in matched if m["short"] > 0.05], "missing": missing}, ensure_ascii=False)
     db.session.commit()
     forget_forms()
     return json.loads(p.detail)
+
+
+def cancel_detail(pid):
+    p = db.session.get(InsPayment, pid)
+    if p and '"state": "draft"' in (p.detail or ""):
+        p.detail = None
+        db.session.commit()
