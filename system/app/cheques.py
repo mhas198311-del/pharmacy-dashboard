@@ -37,6 +37,11 @@ def sequence_note(cheques):
     return " · ".join(parts), not missing and not dup
 
 
+def bank_day(d):
+    """Banks close Friday and Saturday: a cheque dated then is cashed on Sunday."""
+    return d + timedelta(days={4: 2, 5: 1}.get(d.weekday(), 0))
+
+
 def obligation_days(start, end):
     """Monthly obligations falling between start and end: {date: [obligation]}."""
     out = {}
@@ -45,7 +50,7 @@ def obligation_days(start, end):
         while date(y, m, 1) <= end:
             d = date(y, m, min(max(o.day or 1, 1), calendar.monthrange(y, m)[1]))
             if start <= d <= end and (not o.until or d <= o.until):
-                out.setdefault(d, []).append(o)
+                out.setdefault(bank_day(d), []).append(o)
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return out
 
@@ -57,7 +62,8 @@ def day_by_day(cheques, balance, today=None):
     days = {}
     for c in cheques:
         if c.status in OPEN:
-            days[c.due_date] = days.get(c.due_date, 0.0) + c.amount
+            b = bank_day(c.due_date)
+            days[b] = days.get(b, 0.0) + c.amount
     end = max(list(days) + [today + timedelta(days=92)])
     for d, obs in obligation_days(today, end).items():
         days[d] = days.get(d, 0.0) + sum(o.amount for o in obs)

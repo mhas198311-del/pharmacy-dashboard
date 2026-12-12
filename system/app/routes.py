@@ -1071,8 +1071,9 @@ def _admin_ctx(name):
         by = {}
         for c in allc:
             if c.status in chq.OPEN:
-                by.setdefault(c.due_date, []).append(c)
+                by.setdefault(chq.bank_day(c.due_date), []).append(c)
         ctx["by_day"] = by
+        ctx["today"] = _dt.today()
         ctx["sup_names"] = {s[0]: s[1] for s in galaxy.agents_list()}
         ctx["DAYS_AR"] = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
     elif name == "AdminStaff":
