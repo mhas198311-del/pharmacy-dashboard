@@ -20,6 +20,8 @@
     <div style="display: flex; gap: 10px; align-items: center">
       <span style="padding: 6px 12px; border-radius: 10px; background: {{ '#E3F5E8' if seq_ok else '#FDE8E8' }}; color: {{ '#2E7D32' if seq_ok else '#C62828' }}; font-size: 13px; font-weight: 600">{{ seq_note }}</span>
       <span style="flex-grow: 1"></span>
+      <a href="?v={{ '' if v == 'ob' else 'ob' }}" style="font-size: 13px; font-weight: 600; color: #1572A8; text-decoration: none; border: 1px solid #1572A8; border-radius: 8px; padding: 6px 10px; {{ 'background:#1572A8;color:#fff' if v == 'ob' }}">التزامات شهرية ({{ obs|length }})</a>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.cheque_import') }}" style="margin: 0; display: flex; gap: 4px; align-items: center"><label style="font-size: 13px; color: #1572A8; cursor: pointer; border: 1px dashed #1572A8; border-radius: 8px; padding: 6px 10px">استيراد من اكسل<input type="file" name="file" accept=".xlsx,.xlsm" hidden onchange="this.form.submit()"></label></form>
       <select onchange="location.search='?status='+encodeURIComponent(this.value)" style="height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; font: inherit; font-size: 13px; padding: 0 8px"><option value="">كل الحالات</option>{% for x in statuses %}<option {{ 'selected' if x == status }}>{{ x }}</option>{% endfor %}</select>
       <input placeholder="ابحث برقم الشيك أو المورد" style="width: 200px; height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px">
     </div>
@@ -34,12 +36,58 @@
       <button type="submit" style="height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700">حفظ</button>
     </form>
     <div style="display: flex; gap: 14px; flex-grow: 1; min-height: 0">
+      {% if imp %}
+      <form method="post" action="{{ url_for('main.cheque_import') }}" style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; min-width: 0; margin: 0; padding: 12px; font-size: 13px">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px"><b style="color: #0B3C5D; font-size: 15px">مراجعة استيراد الشيكات</b><span style="color: #6B7C8C">لسا ما انحفظ إشي · الملف الأصلي ما بينعدل</span><span style="flex-grow: 1"></span>
+          <button name="act" value="cancel" formnovalidate style="height: 30px; padding: 0 10px; border: 1px solid #D5E2EC; border-radius: 8px; background: #fff; font: inherit">إلغاء</button>
+          <button name="act" value="confirm" style="height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #fff; font: inherit; font-weight: 700">تأكيد الإدخال</button></div>
+        {% set op = imp.cheques|selectattr('status', 'ne', 'مصروف')|list %}
+        <div style="color: #4A5D6E; margin-bottom: 8px">{{ op|length }} شيك مفتوح بـ {{ '{:,.0f}'.format(op|sum(attribute='amount')) }} · {{ imp.cancelled|length }} رقم ملغي ·
+          <label><input type="checkbox" name="paid" value="1" checked> وكمان {{ imp.cheques|length - op|length }} شيك مصروف من 2026 (عشان التسلسل وكشف المورد)</label></div>
+        <b style="color: #0B3C5D">الأسماء والموردين</b> <span style="color: #6B7C8C">— فاضي = مستفيد آخر (مش مورد)</span>
+        <datalist id="agl">{% for no, nm in agents %}<option value="{{ nm }} · {{ no }}"></option>{% endfor %}</datalist>
+        <table style="width: 100%; border-collapse: collapse; margin: 6px 0 12px">
+          {% for nm in imp.names %}{% set k = imp_cnt.get(nm, [0, 0, 0]) %}
+          <tr style="border-top: 1px solid #EEF3F7{{ ';background:#FFF6E5' if not imp.suggest[nm] }}"><td style="padding: 4px 6px; font-weight: 600; width: 160px">{{ nm }}</td><td style="padding: 4px 6px; color: #6B7C8C; width: 170px">{{ k[2] }} مفتوح{% if k[2] %} · {{ '{:,.0f}'.format(k[1]) }}{% endif %} · {{ k[0] }} كلهم</td>
+            <td style="padding: 4px 6px"><input name="n{{ loop.index0 }}" list="agl" value="{{ imp.suggest[nm] }}" placeholder="مستفيد آخر" style="width: 100%; height: 28px; border: 1px solid #D5E2EC; border-radius: 6px; padding: 0 8px; font: inherit; font-size: 13px"></td></tr>
+          {% endfor %}
+        </table>
+        <b style="color: #0B3C5D">التزامات شهرية (أسطر بدون رقم شيك)</b>
+        <table style="width: 100%; border-collapse: collapse; margin: 6px 0 12px">
+          {% for o in imp.obligations %}<tr style="border-top: 1px solid #EEF3F7"><td style="padding: 4px 6px; width: 30px"><input type="checkbox" name="ob{{ loop.index0 }}" value="1" checked></td><td style="padding: 4px 6px">{{ o.name }}</td><td style="padding: 4px 6px">{{ '{:,.2f}'.format(o.amount) }}</td><td style="padding: 4px 6px">يوم {{ o.day }} بالشهر</td><td style="padding: 4px 6px; color: #6B7C8C">{{ ('لحد ' ~ o.until[:7]) if o.until else 'مستمر' }}</td></tr>{% endfor %}
+        </table>
+        {% if imp.deferred %}<b style="color: #0B3C5D">مؤجل (مطلوب بس مش هلأ)</b>
+        <table style="width: 100%; border-collapse: collapse; margin: 6px 0">
+          {% for o in imp.deferred %}<tr style="border-top: 1px solid #EEF3F7"><td style="padding: 4px 6px; width: 30px"><input type="checkbox" name="df{{ loop.index0 }}" value="1" checked></td><td style="padding: 4px 6px">{{ o.name }}</td><td style="padding: 4px 6px">{{ '{:,.2f}'.format(o.amount) }}</td><td style="padding: 4px 6px; color: #6B7C8C">{{ o.note }}</td></tr>{% endfor %}
+        </table>{% endif %}
+      </form>
+      {% elif v == 'ob' %}
+      <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; min-width: 0; padding: 12px; font-size: 13px">
+        <form method="post" action="{{ url_for('main.cheque_obligation') }}" style="display: flex; gap: 6px; align-items: center; margin: 0 0 10px">
+          <b style="color: #0B3C5D">+ التزام</b><input name="name" required placeholder="الاسم" style="flex-grow: 1; height: 30px; border: 1px solid #D5E2EC; border-radius: 6px; padding: 0 8px; font: inherit">
+          <input name="amount" required inputmode="decimal" placeholder="المبلغ" style="width: 80px; height: 30px; border: 1px solid #D5E2EC; border-radius: 6px; padding: 0 8px; font: inherit">
+          <input name="day" type="number" min="1" max="31" placeholder="يوم" style="width: 60px; height: 30px; border: 1px solid #D5E2EC; border-radius: 6px; padding: 0 6px; font: inherit">
+          <label style="color: #6B7C8C">لحد <input name="until" type="date" style="height: 30px; border: 1px solid #D5E2EC; border-radius: 6px; font: inherit"></label>
+          <label><input type="checkbox" name="deferred" value="1"> مؤجل</label>
+          <button style="height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: #1572A8; color: #fff; font: inherit; font-weight: 700">حفظ</button></form>
+        <table style="width: 100%; border-collapse: collapse">
+          <thead><tr style="color: #4A5D6E; font-size: 12px"><th style="text-align: right; padding: 6px">الاسم</th><th>المبلغ</th><th>اليوم</th><th>لحد</th><th></th></tr></thead>
+          {% for o in obs if not o.deferred %}<tr style="border-top: 1px solid #EEF3F7; text-align: center"><td style="text-align: right; padding: 6px">{{ o.name }}</td><td>{{ '{:,.2f}'.format(o.amount) }}</td><td>{{ o.day }}</td><td>{{ o.until.strftime('%m/%Y') if o.until else 'مستمر' }}</td>
+            <td><form method="post" action="{{ url_for('main.cheque_obligation') }}" style="margin: 0"><button name="del" value="{{ o.id }}" style="border: 1px solid #D5E2EC; border-radius: 6px; background: #fff; font: inherit; font-size: 12px">حذف</button></form></td></tr>
+          {% else %}<tr><td colspan="5" style="color: #6B7C8C; padding: 6px">ما في التزامات</td></tr>{% endfor %}
+          {% set dfs = obs|selectattr('deferred')|list %}{% if dfs %}
+          <tr><td colspan="5" style="padding: 12px 6px 4px; font-weight: 700; color: #B26A00">مؤجل · مطلوب بس مش هلأ ({{ '{:,.2f}'.format(dfs|sum(attribute='amount')) }})</td></tr>
+          {% for o in dfs %}<tr style="border-top: 1px solid #EEF3F7; text-align: center"><td style="text-align: right; padding: 6px">{{ o.name }}</td><td>{{ '{:,.2f}'.format(o.amount) }}</td><td colspan="2" style="color: #6B7C8C">{{ o.note or '' }}</td>
+            <td><form method="post" action="{{ url_for('main.cheque_obligation') }}" style="margin: 0"><button name="del" value="{{ o.id }}" style="border: 1px solid #D5E2EC; border-radius: 6px; background: #fff; font: inherit; font-size: 12px">انحل ✓</button></form></td></tr>{% endfor %}{% endif %}
+        </table>
+      </section>
+      {% else %}
       <section style="flex-grow: 1; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; min-width: 0">
         <table style="width: 100%; border-collapse: collapse; font-size: 14px">
           <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">رقم الشيك</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">المورد</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">القيمة</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الاستحقاق</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">النوع</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">الحالة</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD"></th></tr></thead>
           <tbody>
           {% for c in cheques %}
-          <tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 600">{{ c.number }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7">{{ sup_names.get(c.agent_no, c.agent_no) }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ '{:,.2f}'.format(c.amount) if c.status != 'ملغى' else '—' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ c.due_date.strftime('%d/%m/%Y') }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ c.kind }}</td>
+          <tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; font-weight: 600">{{ c.number }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7">{{ c.payee if c.payee else sup_names.get(c.agent_no, c.agent_no) }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ '{:,.2f}'.format(c.amount) if c.status != 'ملغى' else '—' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ c.due_date.strftime('%d/%m/%Y') }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ c.kind }}</td>
             <td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center"><form method="post" action="{{ url_for('main.cheque_save') }}" style="margin: 0"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="back" value="{{ status }}"><select name="status" onchange="this.form.submit()" style="height: 28px; border: 1px solid #D5E2EC; border-radius: 6px; font: inherit; font-size: 12px; color: {{ '#C62828' if c.status in ('راجع',) else '#10263A' }}">{% for x in statuses %}<option {{ 'selected' if x == c.status }}>{{ x }}</option>{% endfor %}</select></form></td>
             <td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; white-space: nowrap">{% if c.status in ('صادر', 'مسلّم') %}<form method="post" action="{{ url_for('main.cheque_save') }}" style="display: inline; margin: 0"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="back" value="{{ status }}"><input name="amount" inputmode="decimal" placeholder="قيمة جديدة" style="width: 80px; height: 26px; border: 1px solid #D5E2EC; border-radius: 6px; font: inherit; font-size: 12px; padding: 0 6px"><button type="submit" style="height: 26px; padding: 0 8px; border: 1px solid #1572A8; border-radius: 6px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 12px">تعديل القيمة</button></form>
             <form method="post" action="{{ url_for('main.cheque_save') }}" style="display: inline; margin: 0"><input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="status" value="مصروف"><input type="hidden" name="back" value="{{ status }}"><button type="submit" style="height: 26px; padding: 0 8px; border: 1px solid #1572A8; border-radius: 6px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 12px">تم السداد</button></form>{% endif %}</td></tr>
@@ -49,12 +97,13 @@
           </tbody>
         </table>
       </section>
+      {% endif %}
       <aside style="width: 270px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow-y: auto; display: flex; flex-direction: column">
         <form method="post" action="{{ url_for('main.cheque_save') }}" style="padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #F8FBFD; margin: 0">
           <span style="font-weight: 700; color: #0B3C5D">المستحق يوم بيوم</span>
           <label style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px">رصيد البنك الحالي<input name="bank" inputmode="decimal" value="{{ '{:g}'.format(bank) }}" onchange="this.form.submit()" style="width: 100px; height: 30px; border: 1px solid #1572A8; border-radius: 8px; text-align: center; font: inherit; font-size: 14px; font-weight: 700"></label>
         </form>
-        <div style="display: flex; justify-content: space-between; padding: 6px 12px; font-size: 11px; color: #6B7C8C"><span>اليوم</span><span>شيكات</span><span>الرصيد بعدها</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 6px 12px; font-size: 11px; color: #6B7C8C"><span>اليوم</span><span>شيكات والتزامات</span><span>الرصيد بعدها</span></div>
         {% for d in days %}
         <div style="display: flex; justify-content: space-between; padding: 7px 12px; border-top: 1px solid #EEF3F7; font-size: 13px"><span>{{ d.day.day }}/{{ d.day.month }}</span><span>{{ '{:,.0f}'.format(d.total) }}</span><span dir="ltr" style="font-weight: 700; color: {{ '#C62828' if d.after < 0 else '#10263A' }}">{{ '{:,.0f}'.format(d.after) }}</span></div>
         {% else %}

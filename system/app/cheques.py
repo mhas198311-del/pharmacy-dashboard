@@ -1,5 +1,7 @@
 """Cheques entered in our system: list, sequence check, day-by-day cover."""
-from .models import Cheque, Setting
+import calendar
+from datetime import date, timedelta
+from .models import Cheque, Setting, Obligation
 from . import db
 
 STATUSES = ["صادر", "مسلّم", "مصروف", "راجع", "ملغى"]
@@ -35,12 +37,30 @@ def sequence_note(cheques):
     return " · ".join(parts), not missing and not dup
 
 
-def day_by_day(cheques, balance):
-    """Open cheques grouped by due date with the bank balance after each day."""
+def obligation_days(start, end):
+    """Monthly obligations falling between start and end: {date: [obligation]}."""
+    out = {}
+    for o in Obligation.query.filter(db.or_(Obligation.deferred.is_(None), Obligation.deferred.is_(False))).all():
+        y, m = start.year, start.month
+        while date(y, m, 1) <= end:
+            d = date(y, m, min(max(o.day or 1, 1), calendar.monthrange(y, m)[1]))
+            if start <= d <= end and (not o.until or d <= o.until):
+                out.setdefault(d, []).append(o)
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out
+
+
+def day_by_day(cheques, balance, today=None):
+    """Open cheques and monthly obligations grouped by date, with the bank
+    balance after each day."""
+    today = today or date.today()
     days = {}
     for c in cheques:
         if c.status in OPEN:
             days[c.due_date] = days.get(c.due_date, 0.0) + c.amount
+    end = max(list(days) + [today + timedelta(days=92)])
+    for d, obs in obligation_days(today, end).items():
+        days[d] = days.get(d, 0.0) + sum(o.amount for o in obs)
     out, run, short_from = [], balance, None
     for d in sorted(days):
         run -= days[d]
@@ -48,3 +68,108 @@ def day_by_day(cheques, balance):
         if run < 0 and short_from is None:
             short_from = (d, -run)
     return out, short_from
+
+
+# ---- one-time import of mohamad's cheques Excel (read only; he reviews before anything is saved) ----
+
+def _norm(s):
+    import re
+    s = str(s or "").strip()
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي")):
+        s = s.replace(a, b)
+    s = re.sub(r"\bال", "", s)
+    return re.sub(r"[^\w]+", "", s)
+
+
+def suggest_agent(name, agents):
+    """Best supplier for a short name from the Excel ('' when unsure)."""
+    n = _norm(name)
+    if len(n) < 2:
+        return ""
+    hits = [(no, nm) for no, nm in agents if n in _norm(nm)]
+    hits.sort(key=lambda a: (not _norm(a[1]).startswith(n), len(a[1])))
+    return "%s · %s" % (hits[0][1], hits[0][0]) if hits else ""
+
+
+def read_cheques_excel(data, today=None):
+    """Month sheets (MMYYYY / MM-YYYY): day | number | name | value | paid | reserved | net.
+    Returns open cheques, cashed 2026 cheques, cancelled numbers, obligations, deferred."""
+    import io, openpyxl
+    today = today or date.today()
+    wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True, read_only=True)
+    num = lambda v: float(v) if isinstance(v, (int, float)) else 0.0
+    cheques, obl, deferred, cancelled = [], {}, [], []
+    for ws in wb.worksheets:
+        t = ws.title.replace("-", "").strip()
+        if t == "x":
+            for r in ws.iter_rows(values_only=True):
+                r = list(r) + [None] * 4
+                if str(r[3] or "").strip() == "ملغي" and str(r[2] or "").strip().isdigit():
+                    cancelled.append(str(r[2]).strip())
+            continue
+        if not (t.isdigit() and len(t) == 6):
+            continue
+        y, m = int(t[2:]), int(t[:2])
+        if not (1 <= m <= 12) or y < 2026:
+            continue
+        for r in ws.iter_rows(min_row=2, values_only=True):
+            r = list(r) + [None] * 12
+            name, val = str(r[3] or "").strip(), num(r[4])
+            if not name or val <= 0 or name in ("الرصيد", "رصيد", "المؤجل"):
+                continue
+            try:
+                d = int(float(r[1])) if not hasattr(r[1], "day") else r[1].day
+                due = date(y, m, min(d, calendar.monthrange(y, m)[1]))
+            except (TypeError, ValueError):
+                due = date(y, m, 1)
+            no = str(r[2] or "").strip()
+            no = no[:-2] if no.endswith(".0") else no
+            paid, held, net = num(r[5]), num(r[6]), num(r[7])
+            if no.isdigit():
+                status = "مصروف" if paid >= val - 0.005 else "صادر"
+                cheques.append({"no": no, "name": name, "amount": val, "due": due.isoformat(), "status": status,
+                                "note": str(r[11] or "").strip()[:100]})
+            elif held > 0 and due.strftime("%Y-%m") >= today.strftime("%Y-%m"):
+                deferred.append({"name": name, "amount": held, "note": "محجوز من %s" % due.strftime("%m/%Y")})
+            elif due.strftime("%Y-%m") >= today.strftime("%Y-%m"):
+                o = obl.setdefault((name, val), {"name": name, "amount": val, "day": due.day, "until": due.isoformat(), "months": 0})
+                o["months"] += 1
+                o["until"] = max(o["until"], due.isoformat())
+    last = max((o["until"] for o in obl.values()), default="")[:7]
+    for o in obl.values():          # still there in the last month of the file = no known end
+        if o["until"][:7] == last:
+            o["until"] = ""
+    nos = {c["no"] for c in cheques}
+    return {"cheques": cheques, "cancelled": [n for n in dict.fromkeys(cancelled) if n not in nos],
+            "obligations": sorted(obl.values(), key=lambda o: (o["day"], o["name"])), "deferred": deferred}
+
+
+def apply_import(d, names, take_ob, take_df, take_paid, by):
+    """Save the reviewed import. names: Excel name -> 'supplier · no' or ''."""
+    import re
+    have = {c.number for c in Cheque.query.all()}
+    n = 0
+    for c in d["cheques"]:
+        if c["no"] in have or (c["status"] == "مصروف" and not take_paid):
+            continue
+        m = re.search(r"(\d+)\s*$", names.get(c["name"], "") or "")
+        db.session.add(Cheque(number=c["no"], agent_no=m.group(1) if m else "", payee=None if m else c["name"],
+                              amount=c["amount"], due_date=date.fromisoformat(c["due"]), kind="مطبوع",
+                              status=c["status"], by=by))
+        have.add(c["no"])
+        n += 1
+    lo = min((int(c["no"]) for c in d["cheques"]), default=0)
+    for no in d["cancelled"]:
+        if no not in have and int(no) >= lo:          # older cancelled numbers only widen the range
+            db.session.add(Cheque(number=no, agent_no="", payee="ملغى", amount=0, due_date=date.today(),
+                                  kind="مطبوع", status="ملغى", by=by))
+            n += 1
+    for i, o in enumerate(d["obligations"]):
+        if i in take_ob:
+            db.session.add(Obligation(name=o["name"], amount=o["amount"], day=o["day"],
+                                      until=date.fromisoformat(o["until"]) if o["until"] else None))
+    for i, o in enumerate(d["deferred"]):
+        if i in take_df:
+            db.session.add(Obligation(name=o["name"], amount=o["amount"], deferred=True, note=o["note"]))
+    db.session.commit()
+    return n

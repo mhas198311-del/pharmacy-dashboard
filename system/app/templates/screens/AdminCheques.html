@@ -7,9 +7,10 @@
     {% for d in days %}
     <section class="m-card" style="{{ 'border-color:#C62828' if d.after < 0 }}">
       <div class="m-row"><b>{{ DAYS_AR[d.day.weekday()] }} {{ d.day.strftime('%d/%m') }}</b><span>{{ '%.2f'|format(d.total) }} · <span class="m-muted">بعدها {{ '%.2f'|format(d.after) }}</span></span></div>
-      {% for c in by_day[d.day] %}
+      {% for o in ob_days.get(d.day, []) %}<div class="m-row" style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px"><span>{{ o.name }} <span class="m-muted">· التزام شهري</span></span><b>{{ '%.2f'|format(o.amount) }}</b></div>{% endfor %}
+      {% for c in by_day.get(d.day, []) %}
       <details style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px">
-        <summary class="m-row" style="list-style:none"><span>{{ sup_names.get(c.agent_no, c.agent_no) }} <span class="m-muted">#{{ c.number }} · {{ c.status }}</span>
+        <summary class="m-row" style="list-style:none"><span>{{ c.payee if c.payee else sup_names.get(c.agent_no, c.agent_no) }} <span class="m-muted">#{{ c.number }} · {{ c.status }}</span>
           {% if c.ask_date %}<span class="m-st pending">طلب تأجيل لـ {{ c.ask_date.strftime('%d/%m') }} · بانتظار الشركة</span>{% endif %}
           {% if c.old_due %}<span class="m-st">مؤجل (كان {{ c.old_due.strftime('%d/%m') }})</span>{% endif %}</span>
           <b>{{ '%.2f'|format(c.amount) }}</b></summary>

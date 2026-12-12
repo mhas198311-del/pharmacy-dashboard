@@ -106,6 +106,28 @@ class Cheque(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
     ask_date = db.Column(db.Date)     # postponement asked, waiting for the company
     old_due = db.Column(db.Date)      # original date once a postponement was approved
+    payee = db.Column(db.String(120))  # cheque to someone who is not a supplier (agent_no empty)
+
+
+class Obligation(db.Model):
+    """A monthly payment that is not a cheque (loan, rent, salaries, visa...),
+    shown day by day with the cheques. deferred = still owed, but not now."""
+    __tablename__ = "obligations"
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    amount = db.Column(db.Float, nullable=False, default=0.0)
+    day = db.Column(db.Integer, default=1)            # day of the month
+    until = db.Column(db.Date)                        # last month it is paid (empty = open)
+    deferred = db.Column(db.Boolean, default=False)
+    note = db.Column(db.String(200))
+
+
+class Draft(db.Model):
+    """A file read and waiting for mohamad's review (e.g. the cheques Excel)."""
+    __tablename__ = "drafts"
+    key = db.Column(db.String(40), primary_key=True)
+    data = db.Column(db.Text)
+    at = db.Column(db.DateTime, server_default=db.func.now())
 
 
 class HomeTask(db.Model):
@@ -308,6 +330,8 @@ def migrate():
         for col in ("ask_date", "old_due"):
             if col not in ch:
                 con.execute(text("ALTER TABLE cheques ADD COLUMN %s DATE" % col))
+        if "payee" not in ch:
+            con.execute(text("ALTER TABLE cheques ADD COLUMN payee VARCHAR(120)"))
         if "detail" not in {c["name"] for c in inspect(db.engine).get_columns("ins_payments")}:
             con.execute(text("ALTER TABLE ins_payments ADD COLUMN detail TEXT"))
         if "code" not in {c["name"] for c in inspect(db.engine).get_columns("match_links")}:

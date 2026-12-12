@@ -273,6 +273,23 @@ def screen(name):
         ctx["seq_note"], ctx["seq_ok"] = chq.sequence_note(allc)
         ctx["bank"] = chq.bank_balance()
         ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+        import json
+        from .models import Obligation, Draft
+        ctx["v"] = request.args.get("v", "")
+        ctx["obs"] = Obligation.query.order_by(Obligation.deferred, Obligation.day, Obligation.name).all()
+        dr = db.session.get(Draft, "cheques") if ctx["v"] == "import" else None
+        ctx["imp"] = json.loads(dr.data) if dr else None
+        if ctx["imp"]:
+            ctx["agents"] = galaxy.agents_list()
+            ctx["sup_names"].update(dict(ctx["agents"]))
+            cnt = {}
+            for c in ctx["imp"]["cheques"]:
+                k = cnt.setdefault(c["name"], [0, 0.0, 0])
+                k[0] += 1
+                if c["status"] != "مصروف":
+                    k[1] += c["amount"]
+                    k[2] += 1
+            ctx["imp_cnt"] = cnt
     if name in ("PCInsurance", "AdminInsurance"):
         from . import insurance as ins
         c, b = request.args.get("c", ""), request.args.get("b", "")
@@ -539,6 +556,73 @@ def cheque_save():
         db.session.rollback()
         flash("في خانة ناقصة أو غلط")
     return back
+
+
+@bp.route("/cheques/import", methods=["POST"])
+@login_required
+def cheque_import():
+    """mohamad's cheques Excel: read -> review on the cheques screen -> save on confirm."""
+    if current_user.role != "admin":
+        abort(403)
+    import json
+    from . import cheques as chq, galaxy
+    from .models import Draft
+    f = request.form
+    dr = db.session.get(Draft, "cheques")
+    if f.get("act") == "cancel":
+        if dr:
+            db.session.delete(dr)
+            db.session.commit()
+    elif f.get("act") == "confirm" and dr:
+        d = json.loads(dr.data)
+        names = {nm: f.get("n%d" % i, "").strip() for i, nm in enumerate(d["names"])}
+        n = chq.apply_import(d, names, {i for i in range(len(d["obligations"])) if f.get("ob%d" % i)},
+                             {i for i in range(len(d["deferred"])) if f.get("df%d" % i)}, bool(f.get("paid")),
+                             current_user.name)
+        db.session.delete(dr)
+        db.session.commit()
+        flash("انضافوا %d شيك ✓" % n)
+    else:
+        up = request.files.get("file")
+        try:
+            d = chq.read_cheques_excel(up.read())
+        except Exception:
+            d = None
+        if not d or not d["cheques"]:
+            flash("ما قدرت أقرأ الملف")
+        else:
+            agents = galaxy.agents_list()
+            d["names"] = sorted({c["name"] for c in d["cheques"] if c["status"] != "مصروف"} |
+                                {c["name"] for c in d["cheques"]})
+            d["suggest"] = {nm: chq.suggest_agent(nm, agents) for nm in d["names"]}
+            db.session.merge(Draft(key="cheques", data=json.dumps(d, ensure_ascii=False)))
+            db.session.commit()
+            return redirect(url_for("main.screen", name="PCCheques", v="import"))
+    return redirect(url_for("main.screen", name="PCCheques"))
+
+
+@bp.route("/cheques/obligation", methods=["POST"])
+@login_required
+def cheque_obligation():
+    """Add / delete a monthly obligation, or a deferred one (owed, not now)."""
+    if current_user.role != "admin":
+        abort(403)
+    from datetime import date
+    from .models import Obligation
+    f = request.form
+    try:
+        if f.get("del"):
+            Obligation.query.filter_by(id=int(f["del"])).delete()
+        else:
+            db.session.add(Obligation(name=f["name"].strip(), amount=float(f["amount"].replace(",", "")),
+                                      day=int(f.get("day") or 1), deferred=bool(f.get("deferred")),
+                                      until=date.fromisoformat(f["until"]) if f.get("until") else None,
+                                      note=f.get("note", "")[:200]))
+        db.session.commit()
+    except (ValueError, KeyError):
+        db.session.rollback()
+        flash("في خانة ناقصة أو غلط")
+    return redirect(url_for("main.screen", name="PCCheques", v="ob"))
 
 
 @bp.route("/filing/save", methods=["POST"])
@@ -978,6 +1062,8 @@ def _admin_ctx(name):
         allc = Cheque.query.all()
         ctx["bank"] = chq.bank_balance()
         ctx["days"], ctx["short_from"] = chq.day_by_day(allc, ctx["bank"])
+        from datetime import date as _dt
+        ctx["ob_days"] = chq.obligation_days(_dt.today(), max([d["day"] for d in ctx["days"]] + [_dt.today()]))
         by = {}
         for c in allc:
             if c.status in chq.OPEN:
