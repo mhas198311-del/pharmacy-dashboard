@@ -64,6 +64,8 @@
             <td><input form="e{{u.id}}" onchange="this.form.submit()" name="sub_order" value="{{u.sub_order or ''}}" style="width:44px;text-align:center" {{'disabled' if u.kind!='بديل'}}></td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="active"><option value="1">نعم</option><option value="0" {{'selected' if not u.active}}>موقوف</option></select></td>
             <td>{% if u.registered %}<span style="color:#2E7D32;font-size:12.5px;font-weight:600">مسجّل ✓</span>
+              {% if u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}<a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ ('أهلاً ' ~ u.name ~ '، هاد رابط تختار فيه كلمة سر جديدة لنظام H2O: ' ~ link)|urlencode }}">ابعت رابط كلمة السر</a>
+              {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">نسي كلمة السر</button>{% endif %}
               {% elif u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}
               <a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ ('أهلاً ' ~ u.name ~ '، هاد رابط تسجيلك بنظام H2O: ' ~ link)|urlencode }}">ابعت رابط التسجيل</a>
               {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">رابط جديد</button>{% endif %}</td>
