@@ -191,7 +191,8 @@ def apply_import(d, names, take_ob, take_df, take_paid, by):
 # mm from the cheque's top-left corner: (left, line_y, width). Text sits on the printed line.
 PAPER = (163, 80)
 FIELDS = {"date": (8, 19, 29), "payee": (12, 30.5, 140), "words1": (17, 38.5, 82),
-          "words2": (4, 45.6, 90), "jd": (114.5, 46, 31), "fils": (145.5, 46, 13)}
+          "words2": (4, 45.6, 90), "jd": (114.5, 46, 31), "fils": (145.5, 46, 13),
+          "cross": (59, 22.5, 44)}
 
 _ONES = ["", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
          "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر", "ستة عشر", "سبعة عشر",
