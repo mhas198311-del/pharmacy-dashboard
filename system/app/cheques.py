@@ -69,6 +69,9 @@ def day_by_day(cheques, balance, today=None):
         days[d] = days.get(d, 0.0) + sum(o.amount for o in obs)
     out, run, short_from = [], balance, None
     for d in sorted(days):
+        if d < today:            # the balance is today's: older open cheques are listed, not counted
+            out.append({"day": d, "total": days[d], "after": None})
+            continue
         run -= days[d]
         out.append({"day": d, "total": days[d], "after": run})
         if run < 0 and short_from is None:

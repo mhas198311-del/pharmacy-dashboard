@@ -2,12 +2,13 @@
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>الشيكات</h1>
-    <span class="m-sub">رصيد البنك: <b style="color:#fff">{{ '%.2f'|format(bank) }}</b>{% if short_from %} · <span style="color:#FFB4B4">الرصيد ما بيغطي من {{ short_from[0].strftime('%d/%m') }}</span>{% endif %}</span></header>
+    <form method="post" action="{{ url_for('main.cheque_save') }}" class="m-sub" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><input type="hidden" name="mobile" value="1">رصيد البنك اليوم:
+      <input name="bank" inputmode="decimal" value="{{ '%.2f'|format(bank) }}" onfocus="this.select()" onchange="this.form.submit()" style="width:100px;height:28px;border:0;border-radius:8px;text-align:center;font:inherit;font-weight:700;color:#0B3C5D">{% if short_from %} · <span style="color:#FFB4B4">الرصيد ما بيغطي من {{ short_from[0].strftime('%d/%m') }}</span>{% endif %}</form></header>
   <main class="m-main" style="gap:10px">
     {% set ns = namespace(mark=False) %}
     {% for d in days %}
-    <details class="m-card" {% if d.day >= today and not ns.mark %}id="chq-today"{% set ns.mark = True %}{% endif %} style="{{ 'border-color:#C62828;' if d.after < 0 }}{{ 'opacity:.75' if d.day < today }}">
-      <summary class="m-row" style="list-style:none;cursor:pointer"><b>{{ DAYS_AR[d.day.weekday()] }} {{ d.day.strftime('%d/%m') }}{% if d.day.year != today.year %}<span class="m-muted">/{{ d.day.strftime('%y') }}</span>{% endif %}{% if d.day < today %} <span class="m-st rejected">فات</span>{% endif %}</b><span>{{ '%.2f'|format(d.total) }} · <span class="m-muted">بعدها {{ '%.2f'|format(d.after) }}</span></span></summary>
+    <details class="m-card" {% if d.day >= today and not ns.mark %}id="chq-today"{% set ns.mark = True %}{% endif %} style="{{ 'border-color:#C62828;' if d.after is not none and d.after < 0 }}{{ 'opacity:.75' if d.day < today }}">
+      <summary class="m-row" style="list-style:none;cursor:pointer"><b>{{ DAYS_AR[d.day.weekday()] }} {{ d.day.strftime('%d/%m') }}{% if d.day.year != today.year %}<span class="m-muted">/{{ d.day.strftime('%y') }}</span>{% endif %}{% if d.day < today %} <span class="m-st rejected">فات</span>{% endif %}</b><span>{{ '%.2f'|format(d.total) }}{% if d.after is not none %} · <span class="m-muted">بعدها {{ '%.2f'|format(d.after) }}</span>{% endif %}</span></summary>
       {% for o in ob_days.get(d.day, []) %}<div class="m-row" style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px"><span>{{ o.name }} <span class="m-muted">· التزام شهري</span></span><b>{{ '%.2f'|format(o.amount) }}</b></div>{% endfor %}
       {% for c in by_day.get(d.day, []) %}
       <details style="font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px">

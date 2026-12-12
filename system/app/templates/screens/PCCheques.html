@@ -105,7 +105,7 @@
         </form>
         <div style="display: flex; justify-content: space-between; padding: 6px 12px; font-size: 11px; color: #6B7C8C"><span>اليوم</span><span>شيكات والتزامات</span><span>الرصيد بعدها</span></div>
         {% for d in days %}
-        <div style="display: flex; justify-content: space-between; padding: 7px 12px; border-top: 1px solid #EEF3F7; font-size: 13px"><span>{{ d.day.day }}/{{ d.day.month }}</span><span>{{ '{:,.0f}'.format(d.total) }}</span><span dir="ltr" style="font-weight: 700; color: {{ '#C62828' if d.after < 0 else '#10263A' }}">{{ '{:,.0f}'.format(d.after) }}</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 7px 12px; border-top: 1px solid #EEF3F7; font-size: 13px"><span>{{ d.day.day }}/{{ d.day.month }}</span><span>{{ '{:,.0f}'.format(d.total) }}</span><span dir="ltr" style="font-weight: 700; color: {{ '#C62828' if d.after is not none and d.after < 0 else '#10263A' }}">{{ '{:,.0f}'.format(d.after) if d.after is not none else 'فات' }}</span></div>
         {% else %}
         <div style="padding: 10px 12px; font-size: 13px; color: #6B7C8C">ما في شيكات مستحقة</div>
         {% endfor %}
