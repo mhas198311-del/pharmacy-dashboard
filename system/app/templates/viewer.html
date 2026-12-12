@@ -59,6 +59,16 @@ function h2oDark() { var on = document.documentElement.classList.toggle('dark');
       if (W === 390) document.documentElement.classList.add('ph');
       function fit(){
         if (W === 390 && window.innerWidth <= 560) { scaler.style.transform=''; scaler.style.height=''; scaler.style.width=''; return; }
+        var board=document.getElementById('board'), root=board.firstElementChild;
+        if (W === 1280 && window.innerWidth >= 1100) {   // PC screen: fill the whole window (mohamad 12-12)
+          var stage=scaler.parentNode; stage.style.padding='0'; stage.style.display='block';
+          var h=Math.max(600, window.innerHeight-stage.getBoundingClientRect().top-window.scrollY);
+          scaler.style.transform=''; scaler.style.width='100%'; scaler.style.height=h+'px';
+          board.style.width='100%'; board.style.height=h+'px'; board.style.borderRadius='0'; board.style.boxShadow='none';
+          if (root) { root.style.width='100%'; root.style.height='100%'; }
+          return;
+        }
+        if (W === 1280) { scaler.parentNode.style.padding=''; scaler.parentNode.style.display=''; board.style.width=W+'px'; board.style.height=H+'px'; if (root) { root.style.width=W+'px'; root.style.height=H+'px'; } }
         var avail=Math.min(window.innerWidth-20, W);
         var s=avail/W;
         scaler.style.transform='scale('+s+')';
