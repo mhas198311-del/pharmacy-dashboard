@@ -484,14 +484,13 @@ def supply(today=None):
       stock when H2O's surplus covers it, otherwise both stocks split by sales
       rate. An item Pharmacity has not sold for 6 months is not sent again
       (it was pulled back, and goes back only after a sale there).
-    back (Pharmacity -> H2O):
-      1 stagnant: not sold in Pharmacity for 6 months and H2O needs it or has none;
-      2 surplus before expiry: more than Pharmacity sells before the lot
-        expires, and H2O sells it faster;
-      3 expiry swap: same, and H2O holds a later lot -> Pharmacity sends the
-        near lot, H2O sends the same quantity with the new date (send list);
-      4 near-expiry item finished in one branch -> the other sends what it has
-        of the near lots.
+    back (Pharmacity -> H2O), only when H2O needs it or has none (mohamad 13-12):
+      1 stagnant: not sold in Pharmacity for 6 months -> all of it;
+      2 otherwise Pharmacity's surplus (stock minus its own need);
+      3 expiry swap (an exchange, not a pull): Pharmacity won't sell a lot before
+        it expires, H2O sells faster and holds a later lot -> Pharmacity sends the
+        near lot, H2O sends the same quantity with the new date (send list).
+    send also: near-expiry item finished in Pharmacity -> H2O sends its near lots.
     new_ph: new in H2O (bought in the last weeks, no sale before 6 months)
       that never reached Pharmacity -> an alert for mohamad."""
     today = today or date.today()
@@ -535,26 +534,15 @@ def supply(today=None):
             if pull:
                 back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
             continue
-        # H2O needs it: Pharmacity moved it in the last 30 days -> only its surplus,
-        # or a share by sales rate; no movement for 30 days -> what H2O needs
+        # H2O needs it (or has none): take Pharmacity's surplus only (mohamad 13-12)
         want_h = n_h - h2o
-        if want_h >= 0.5 and ph >= 1 and not sent:
-            if ph_s["q30"] > 0:
-                n_ph = _need(ph_s, days, (no, "ph") in offer)
-                if ph - n_ph < want_h:
-                    share = (ph + h2o) * r_h / (r_ph + r_h) if r_ph + r_h else 0.0
-                    want_h = min(want_h, share - h2o)
-            q = int(min(want_h, ph) + 0.5)
+        if pull and ph >= 1 and not sent:
+            q = int(min(want_h, ph - _need(ph_s, days, (no, "ph") in offer)) + 0.5)
             if q >= 1:
-                back.append(dict(base, qty=q, why="H2O بحاجته"))
+                back.append(dict(base, qty=q, why="H2O بحاجته (فائض Pharmacity)"))
                 continue
         ph_lots, h_lots = lots.get((no, "ph"), []), lots.get((no, "h2o"), [])
-        near_ph = sum(q for e, q in ph_lots if dleft(e) <= NEAR_DAYS)
         near_h = sum(q for e, q in h_lots if dleft(e) <= NEAR_DAYS)
-        # 4: near-expiry item finished in one branch
-        if h2o < 0.5 and r_h > 0 and near_ph >= 1:
-            back.append(dict(base, qty=int(near_ph + 0.5), why="خلص من H2O وبينتهي قريب: ابعت الباقي"))
-            continue
         if ph < 0.5 and r_ph > 0 and near_h >= 1 and not sent:
             send.append(dict(base, qty=int(near_h + 0.5), short=False, why="خلص من Pharmacity وبينتهي قريب: ابعت الباقي"))
             continue
@@ -579,9 +567,6 @@ def supply(today=None):
             q2 = int(min(over, later_h, max(need_ph, 0)) + 0.5) - sent
             if q2 >= 1:
                 send.append(dict(base, qty=q2, short=False, why="بدل تشغيلة %s اللي رجعت (تاريخ أحدث)" % near_exp.strftime("%m/%Y")))
-        elif pull:
-            back.append(dict(base, qty=int(over + 0.5),
-                             why="فائض بينتهي %s قبل ما ينباع بـPharmacity" % (near_exp.strftime("%m/%Y") if near_exp else "")))
     for no in fresh:
         h_s, it = sales.get((no, "h2o")), items.get(no)
         if not it or (no, "ph") in sales or stock.get((no, "ph"), 0) >= 0.5 or stock.get((no, "h2o"), 0) < 1:
