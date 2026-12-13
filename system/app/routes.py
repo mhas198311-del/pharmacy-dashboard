@@ -224,6 +224,7 @@ def screen(name):
         from . import matching
         ctx["short"] = _with_requests(galaxy.cached(galaxy.shortages))
         ctx["short_count"] = sum(len(g["rows"]) for g in ctx["short"])
+        ctx["cut_all"] = sorted(_cut().values(), key=lambda c: (c.agent_name or "", c.name or ""))
         ctx["offers"], sugg = matching.offers_and_suggestions(ctx["short"])
         ctx["need_match"] = {s["no"] for s in sugg}
         ctx["why"] = matching.reasons([x["no"] for g in ctx["short"] for x in g["rows"]], ctx["offers"], ctx["need_match"])
@@ -1099,6 +1100,7 @@ def _admin_ctx(name):
             short = _with_requests(galaxy.cached(galaxy.shortages))
             g = next((g for g in short if g["agent"] == a), None)
             ctx["rows"] = g["rows"] if g else []
+            ctx["cut_rows"] = [c for c in _cut().values() if c.agent_no == a]
             ctx["agent_name"] = det["name"]
             notes = SupplierNote.query.filter_by(agent_no=a).order_by(SupplierNote.at.desc()).limit(100).all()
             notes.sort(key=lambda n: bool(n.done))          # open ones first
@@ -1487,6 +1489,59 @@ def _supply():
     return galaxy.without_excluded(galaxy.cached(galaxy.supply, None, _req_tuple()), requested=_requested())
 
 
+def _cut():
+    """N/A (مقطوع) marks still in force, {item: CutItem}. A mark ends by itself
+    once the item is on a warehouse list uploaded after it (linked row) or on
+    a purchase invoice dated after it."""
+    from datetime import datetime
+    from . import galaxy, orders
+    from .models import CutItem, MatchLink, PriceList, PriceRow
+    marks = {c.medicine_no: c for c in CutItem.query.all()}
+    if not marks:
+        return {}
+    bought = galaxy.cached(orders.last_bought)
+    newest = {}                                  # warehouse -> when its current list came
+    for l in PriceList.query.filter(PriceList.at.isnot(None)):
+        newest[l.wh] = max(newest.get(l.wh, l.at), l.at)
+    rows = {}
+    for r in PriceRow.query.filter(PriceRow.wh.in_(list(newest))).all():
+        rows[(r.wh, r.code)] = rows[(r.wh, r.name)] = r
+    listed = {}
+    for m in MatchLink.query.filter(MatchLink.status == "linked", MatchLink.medicine_no.in_(list(marks))):
+        if rows.get((m.supplier, m.code)) or rows.get((m.supplier, m.raw_name)):
+            listed[m.medicine_no] = max(listed.get(m.medicine_no, newest[m.supplier]), newest[m.supplier])
+    for no, c in list(marks.items()):
+        at = c.at or datetime.utcnow()
+        if bought.get(no, "") >= at.date().isoformat() or (listed.get(no) and listed[no] > at):
+            db.session.delete(c)
+            del marks[no]
+    db.session.commit()
+    return marks
+
+
+@bp.route("/cut", methods=["POST"])
+@login_required
+def cut_item():
+    """N/A button: mark an item مقطوع, or bring it back to the shortages."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import CutItem
+    f = request.form
+    c = db.session.get(CutItem, f["no"])
+    if f.get("act") == "back":
+        if c:
+            db.session.delete(c)
+        flash("رجع للنواقص ✓")
+    elif not c:
+        db.session.add(CutItem(medicine_no=f["no"], name=(f.get("name") or "")[:200], agent_no=f.get("a") or None,
+                               agent_name=(f.get("agent") or "")[:200], by=current_user.name))
+        flash("انعلّم مقطوع (N/A) ✓")
+    db.session.commit()
+    if f.get("back") == "sup":
+        return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a", "")))
+    return _orders_back("short")
+
+
 def _requested():
     from .models import ItemRequest
     return {str(n) for (n,) in db.session.query(ItemRequest.medicine_no).filter(
@@ -1562,8 +1617,9 @@ def _with_requests(short):
             st = galaxy.item_stock(no)
             g["rows"].append(dress({"no": no, "name": (d.get("TRADE_NAME") or no).strip(), "h2o": st["h2o"],
                                     "ph": st["ph"], "h2o_30": 0, "ph_30": 0}, 0))
+    cut = _cut()
     for g in groups:
-        g["rows"] = [x for x in g["rows"] if x["need"] >= 1]
+        g["rows"] = [x for x in g["rows"] if x["need"] >= 1 and x["no"] not in cut]
         g["rows"].sort(key=lambda x: (not x["urgent"], x["name"].lower()))
         g["urgent"] = any(x["urgent"] for x in g["rows"])
     groups = [g for g in groups if g["rows"]]

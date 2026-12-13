@@ -23,6 +23,7 @@
   .sp-ord{display:flex;gap:6px;align-items:center;margin:0}
   .sp-in{width:60px;height:36px;border:1px solid #C9D8E4;border-radius:9px;text-align:center;font:inherit;font-size:14px;box-sizing:border-box}
   .sp-btn{height:36px;min-width:60px;border:0;border-radius:9px;background:#1572A8;color:#fff;font:inherit;font-weight:700;font-size:14px;padding:0 12px;cursor:pointer}
+  .sp-btn.na{background:#fff;color:#8A5A00;border:2px solid #E0B25C;min-width:0;padding:0 8px;font-size:13px}
   .sp-btn.o{background:#fff;color:#1572A8;border:2px solid #1572A8;min-width:0;padding:0 10px}
   .who{font-size:10.5px;color:#1572A8;border:1px solid #1572A8;border-radius:20px;padding:0 7px;font-weight:600;background:#EAF4FB}
   .urg{font-size:10.5px;color:#fff;background:#C62828;border-radius:20px;padding:0 7px}
@@ -61,7 +62,7 @@
       <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord">
         <input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
         <input class="sp-in" name="qty" value="{{ r.need }}" inputmode="numeric" title="العدد" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص" title="البونص">
-        <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}
+        <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}<button class="sp-btn na" data-real formaction="{{ url_for('main.cut_item') }}" title="مقطوع">N/A</button>
       </form>
       {% if r.booked %}<span class="m-muted" style="text-align:left">محجوز: {{ r.booked|join('، ') }}</span>{% endif %}
       <template id="opt{{ r.no }}">
@@ -75,6 +76,13 @@
       </template>
     </div>
     {% else %}<div class="sp-list"><span class="m-muted">ما في نواقص من هالمورد هلأ. شوف الملاحظات والمرتجع قبل ما تطلب.</span></div>{% endfor %}
+    {% if cut_rows %}
+    <div class="sp-list" style="gap:6px"><b style="font-size:13px;color:#8A5A00">N/A مقطوع ({{ cut_rows|length }})</b>
+      {% for c in cut_rows %}<form method="post" action="{{ url_for('main.cut_item') }}" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px">
+        <input type="hidden" name="no" value="{{ c.medicine_no }}"><input type="hidden" name="act" value="back"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
+        <span dir="ltr" style="text-align:left">{{ c.name }} <span class="m-muted">· {{ c.at.strftime('%d/%m') if c.at }}</span></span><button class="sp-btn o" data-real style="height:30px;font-size:12px">رجّعه</button></form>{% endfor %}
+    </div>
+    {% endif %}
     {% elif tab == 'stmt' %}
     <div class="sp-list">
       <div class="m-card"><div class="m-row"><span>الرصيد</span><b style="font-size:20px;color:#0B3C5D">{{ ('%.2f'|format(det.balance) ~ ' د.ا') if det.balance is not none else 'بدون رصيد بداية' }}</b></div>

@@ -271,6 +271,19 @@ class ItemRequest(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class CutItem(db.Model):
+    """An item marked N/A (مقطوع, mohamad 13-12): out of the shortages until it
+    shows on a warehouse list uploaded after the mark or on a purchase invoice
+    dated after it, or the admin brings it back."""
+    __tablename__ = "cut_items"
+    medicine_no = db.Column(db.String(32), primary_key=True)
+    name = db.Column(db.String(200))
+    agent_no = db.Column(db.String(32), index=True)
+    agent_name = db.Column(db.String(200))
+    by = db.Column(db.String(120))
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 class SupplyMark(db.Model):
     """Transfer list line handled by an employee on a day (mohamad 13-12):
     done (with the quantity sent) or deleted; a changed quantity or a delete

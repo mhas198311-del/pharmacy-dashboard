@@ -283,8 +283,9 @@ def screen_ctx(name):
         ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
         if name == "StaffRequest":
             from .models import ExcludedItem
-            from .routes import _supply
+            from .routes import _supply, _cut
             sup = _supply()
+            ctx["cut"] = set(_cut())
             ctx["moving"] = {r["no"] for r in sup["send"] + sup["back"] if r.get("req")}
             ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).limit(100).all()
         ctx["names"] = {u.id: u.name for u in User.query.all()}

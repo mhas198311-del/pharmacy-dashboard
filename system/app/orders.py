@@ -146,3 +146,13 @@ def agent_last_bonus(agent_no, medicine_no):
         if _no(d) == str(agent_no) and str(d.get("MEDICINE_NO")) == str(medicine_no):
             return d
     return None
+
+
+def last_bought():
+    """{item: latest purchase invoice date "YYYY-MM-DD"} from PURCHASE_LINES."""
+    out = {}
+    for d in _rows("PURCHASE_LINES"):
+        no, day = str(d.get("MEDICINE_NO")), str(d.get("INVOICE_DATE") or "")[:10]
+        if day > out.get(no, ""):
+            out[no] = day
+    return out
