@@ -527,12 +527,16 @@ def supply(today=None):
             if q >= 1:
                 sent = q
                 send.append(dict(base, qty=q, short=surplus < n_ph - ph, why=""))
-        if ph >= 1 and stagnant:      # no movement in Pharmacity for 6 months: all of it back
-            back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
-            continue
-        # H2O needs it (mohamad 13-12): Pharmacity moved it in the last 30 days -> only its
-        # surplus, or a share by sales rate; no movement for 30 days -> what H2O needs
+        # Pulling back to H2O only when H2O needs it or has none (mohamad 13-12);
+        # the expiry swap is an exchange, not a pull, so it stays.
         n_h = _need(h_s, days, (no, "h2o") in offer)
+        pull = h2o < 0.5 or n_h - h2o >= 0.5
+        if ph >= 1 and stagnant:      # no movement in Pharmacity for 6 months: all of it back
+            if pull:
+                back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
+            continue
+        # H2O needs it: Pharmacity moved it in the last 30 days -> only its surplus,
+        # or a share by sales rate; no movement for 30 days -> what H2O needs
         want_h = n_h - h2o
         if want_h >= 0.5 and ph >= 1 and not sent:
             if ph_s["q30"] > 0:
@@ -575,7 +579,7 @@ def supply(today=None):
             q2 = int(min(over, later_h, max(need_ph, 0)) + 0.5) - sent
             if q2 >= 1:
                 send.append(dict(base, qty=q2, short=False, why="بدل تشغيلة %s اللي رجعت (تاريخ أحدث)" % near_exp.strftime("%m/%Y")))
-        else:
+        elif pull:
             back.append(dict(base, qty=int(over + 0.5),
                              why="فائض بينتهي %s قبل ما ينباع بـPharmacity" % (near_exp.strftime("%m/%Y") if near_exp else "")))
     for no in fresh:
