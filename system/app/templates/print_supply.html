@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تزويد {{ today.strftime('%d-%m-%Y') }} · {{ user.name }}</title>
+<style>
+  @page { size: A4; margin: 14mm 12mm; }
+  body { margin: 0; font-family: Tahoma, Arial, sans-serif; color: #10263A; background: #E8EEF3; }
+  .page { max-width: 794px; margin: 12px auto; background: #fff; padding: 24px 28px; }
+  h1 { margin: 0 0 4px; font-size: 20px; color: #0B3C5D; }
+  .sub { font-size: 13px; color: #4A5D6E; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: right; font-size: 12px; color: #6B7C8C; font-weight: 400; border-bottom: 2px solid #0B3C5D; padding: 6px; }
+  td { padding: 6px; border-bottom: 1px solid #EEF3F7; }
+  .bar { max-width: 794px; margin: 12px auto 0; text-align: left; }
+  .bar button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 0; background: #1572A8; color: #fff; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="window.print()">حفظ PDF / طباعة</button></div>
+<div class="page">
+  <h1>{{ 'تزويد Pharmacity من H2O' if way == 'send' else 'تزويد H2O من Pharmacity' }}</h1>
+  <div class="sub">{{ today.strftime('%d/%m/%Y') }} · {{ user.name }} · {{ rows|length }} صنف</div>
+  <table>
+    <thead><tr><th style="width:30px">#</th><th>الصنف</th><th style="width:70px;text-align:center">الكمية</th></tr></thead>
+    <tbody>{% for m in rows %}<tr><td>{{ loop.index }}</td><td dir="ltr" style="text-align:right">{{ m.name }}</td><td style="text-align:center;font-weight:700">{{ m.qty }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+</body>
+</html>

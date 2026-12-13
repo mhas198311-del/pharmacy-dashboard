@@ -301,13 +301,19 @@ def screen_ctx(name):
             from . import galaxy
             ctx["agents"] = galaxy.agents_list()
         if name == "StaffSupply":
-            from . import galaxy
-            from .models import SyncLog
+            from .models import SupplyMark
             from .routes import _supply
-            ctx["supply"] = _supply()
-            ctx["urgent"] = ItemRequest.query.filter_by(branch="Pharmacity", urgent=True, status="open").all()
-            last = SyncLog.query.order_by(SyncLog.at.desc()).first()
-            ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%d/%m %H:%M") if last else "—"
+            # the branch the employee works in today decides the list (fingerprint;
+            # until it is linked, today's shift, else the employee's branch)
+            br = ctx["today_shift"].slot.split()[0] if ctx["today_shift"] else (me.branch or "H2O")
+            way = request.args.get("t") if me.role == "admin" and request.args.get("t") in ("send", "back") else \
+                ("back" if br == "Pharmacity" else "send")
+            marks = SupplyMark.query.filter_by(day=amman_now().date(), way=way).order_by(SupplyMark.at).all()
+            seen = {m.medicine_no for m in marks}
+            ctx["way"] = way
+            ctx["todo"] = [r for r in _supply()[way] if r["no"] not in seen]
+            ctx["done_rows"] = [m for m in marks if m.state == "done"]
+            ctx["mine_done"] = [m for m in ctx["done_rows"] if m.user_id == me.id]
     return ctx
 
 
@@ -647,3 +653,49 @@ def me_action():
         db.session.rollback()
         flash("في خانة ناقصة")
     return _back(f.get("back", "Staff"))
+
+
+@sbp.route("/staff/supply", methods=["POST"])
+@login_required
+def supply_mark():
+    """Transfer list: done / changed quantity / deleted (with reason) / undo."""
+    from .models import SupplyMark
+    f = request.form
+    today = amman_now().date()
+    way = f.get("way") if f.get("way") in ("send", "back") else abort(400)
+    no = (f.get("no") or "").strip() or abort(400)
+    m = SupplyMark.query.filter_by(day=today, way=way, medicine_no=no).first()
+    if f.get("act") == "undo":
+        if m and (m.user_id == current_user.id or current_user.role == "admin"):
+            db.session.delete(m)
+    else:
+        if m is None:
+            m = SupplyMark(day=today, way=way, medicine_no=no)
+            db.session.add(m)
+        plan = int(float(f.get("plan") or 0))
+        try:
+            qty = int(float(f.get("qty") or plan))
+        except ValueError:
+            qty = plan
+        m.name, m.plan, m.user_id = f.get("name", "")[:160], plan, current_user.id
+        m.state = "deleted" if f.get("act") == "del" else "done"
+        m.qty = 0 if m.state == "deleted" else qty
+        m.reason = (f.get("reason") or "").strip()[:200] or None
+        if (m.state == "deleted" or m.qty != plan) and not m.reason:
+            db.session.rollback()
+            flash("اكتب السبب")
+            return redirect(url_for("main.screen", name="StaffSupply"))
+    db.session.commit()
+    return redirect(url_for("main.screen", name="StaffSupply"))
+
+
+@sbp.route("/staff/supply/print")
+@login_required
+def supply_print():
+    """The employee's done lines for the day, to print / save as PDF."""
+    from flask import render_template
+    from .models import SupplyMark
+    today = amman_now().date()
+    rows = SupplyMark.query.filter_by(day=today, user_id=current_user.id, state="done").order_by(SupplyMark.at).all()
+    way = rows[0].way if rows else "send"
+    return render_template("print_supply.html", rows=rows, today=today, way=way, user=current_user)

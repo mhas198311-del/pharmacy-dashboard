@@ -156,6 +156,13 @@
       }
       </script>
       {% elif po_tab == 'transfer' %}
+      {% if supply_changes %}
+      <h3 style="margin:0 0 6px;color:#B45309;font-size:15px">تعديلات الموظفين على التزويد · آخر ٧ أيام ({{ supply_changes|length }})</h3>
+      <table class="po" style="width:100%;border-collapse:collapse;margin-bottom:14px">
+        <thead><tr><th style="text-align:right">الصنف</th><th>الاتجاه</th><th>المطلوب</th><th>زوّد</th><th style="text-align:right">السبب</th><th>مين</th><th>اليوم</th></tr></thead>
+        <tbody>{% for m in supply_changes %}<tr><td style="text-align:right" dir="ltr">{{ m.name }}</td><td>{{ 'لـPharmacity' if m.way == 'send' else 'لـH2O' }}</td><td>{{ m.plan }}</td><td style="color:{{ '#C62828' if m.state == 'deleted' else '#B45309' }};font-weight:700">{{ 'حذف' if m.state == 'deleted' else m.qty }}</td><td style="text-align:right">{{ m.reason or '' }}</td><td>{{ staff_names.get(m.user_id, '') }}</td><td>{{ m.day.strftime('%d/%m') }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% endif %}
       <table class="po" style="width:100%;border-collapse:collapse">
         <thead><tr><th style="text-align:right">الصنف</th><th>بـPharmacity</th><th>بـH2O</th><th>الكمية</th><th style="text-align:right">ليش</th></tr></thead>
         <tbody>{% if transfer.send %}<tr><td colspan="5" style="text-align:right;font-weight:700;color:#0B3C5D;background:#F5F9FC">من H2O لـPharmacity (لموظف H2O)</td></tr>{% endif %}

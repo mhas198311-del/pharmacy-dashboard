@@ -271,6 +271,24 @@ class ItemRequest(db.Model):
     at = db.Column(db.DateTime, server_default=db.func.now())
 
 
+class SupplyMark(db.Model):
+    """Transfer list line handled by an employee on a day (mohamad 13-12):
+    done (with the quantity sent) or deleted; a changed quantity or a delete
+    carries a reason, shown to the admin on the PC transfer tab."""
+    __tablename__ = "supply_marks"
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    way = db.Column(db.String(5), nullable=False)          # send (H2O -> Pharmacity) | back
+    medicine_no = db.Column(db.String(32), nullable=False)
+    name = db.Column(db.String(160))
+    plan = db.Column(db.Integer)                           # what the list said
+    qty = db.Column(db.Integer)                            # what was sent
+    state = db.Column(db.String(8), default="done")        # done | deleted
+    reason = db.Column(db.String(200))
+    user_id = db.Column(db.Integer)
+    at = db.Column(db.DateTime, server_default=db.func.now())
+
+
 class ExcludedItem(db.Model):
     """Staff exception list (agreement: "قائمة استثناء"): the item stays out of
     the shortages and the supply list for that branch unless someone requests

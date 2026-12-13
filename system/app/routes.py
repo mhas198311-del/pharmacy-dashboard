@@ -219,7 +219,7 @@ def screen(name):
         ctx["linked_today"] = MatchLink.query.filter(
             MatchLink.at >= __import__("datetime").datetime.utcnow().replace(hour=0, minute=0)).count()
     if name == "PCOrders":
-        from datetime import timedelta
+        from datetime import date, timedelta
         from . import galaxy
         from . import matching
         ctx["short"] = _with_requests(galaxy.cached(galaxy.shortages))
@@ -255,6 +255,10 @@ def screen(name):
         ctx["agent_bonus"] = {(ag, no): d for ag, m in galaxy.cached(_agent_bonus).items() for no, d in m.items()} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
         ctx["transfer"] = _supply()
+        from .models import SupplyMark
+        ctx["supply_changes"] = [m for m in SupplyMark.query.filter(
+            SupplyMark.day >= date.today() - timedelta(days=7)).order_by(SupplyMark.at.desc())
+            if m.state == "deleted" or m.qty != m.plan]
         ctx["transfer_count"] = len(ctx["transfer"]["send"])
         ctx["new_items"] = ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").all()
         ctx["staff_names"] = {u.id: u.name for u in U.query.all()}

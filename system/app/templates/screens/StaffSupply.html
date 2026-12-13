@@ -1,41 +1,50 @@
 {% set active = 'Staff' %}{% include 'screens/_m_style.html' %}
-{% set tab = request.args.get('t', 'back' if current_user.branch == 'Pharmacity' else 'send') %}
+<style>
+  .sp-r{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #EEF3F7}
+  .sp-nm{flex:1;min-width:0;font-size:13.5px;font-weight:600;text-align:right}
+  .sp-q{font-size:16px;font-weight:700;min-width:28px;text-align:center}
+  .sp-i{border:0;background:none;font-size:16px;cursor:pointer;padding:2px 4px;line-height:1}
+  .sp-ok{width:30px;height:30px;border-radius:8px;border:1.5px solid #1572A8;background:#fff;color:#1572A8;font-size:16px;cursor:pointer;flex-shrink:0;padding:0}
+  .sp-ed{display:none;gap:6px;padding:0 0 9px;align-items:center;border-bottom:1px solid #EEF3F7}
+  .sp-ed.on{display:flex}
+  .sp-ed input{height:34px;border:1px solid #C9D8E4;border-radius:8px;padding:0 8px;font:inherit;font-size:14px;box-sizing:border-box}
+  .sp-ed button{height:34px;border:0;border-radius:8px;color:#fff;font:inherit;font-size:13px;font-weight:700;padding:0 10px;cursor:pointer}
+  .sp-done{opacity:.45}
+  .sp-done .sp-nm{text-decoration:line-through}
+</style>
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> قائمة التزويد</h1>
-    <span class="m-sub">من H2O لـ Pharmacity · الحاجة لحد {{ supply.target.strftime('%d/%m') }} · آخر تحديث {{ last_sync }}</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> {{ 'تزويد Pharmacity' if way == 'send' else 'تزويد H2O' }}</h1></header>
   <main class="m-main">
-    <div style="display:flex;gap:8px">
-      <a href="?t=send" class="m-btn{{ '' if tab=='send' else ' sec' }}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">تزويد Pharmacity · {{ supply.send|length }}</a>
-      <a href="?t=back" class="m-btn{{ '' if tab=='back' else ' sec' }}" style="display:flex;align-items:center;justify-content:center;text-decoration:none">إرجاع لـH2O · {{ supply.back|length }}</a>
-    </div>
-    {% if tab == 'send' and urgent %}
-    <section class="m-card" style="border-color:#C62828"><b style="color:#C62828">طلبات موظفين مستعجلة لـPharmacity</b>
-      {% for r in urgent %}<div class="m-row"><span dir="ltr">{{ r.name_text }}</span><b>{{ r.qty }}</b></div>{% endfor %}</section>
-    {% endif %}
     <input class="m-in" id="sp-q" placeholder="بحث" dir="ltr">
-    <section class="m-card" style="gap:0;padding:4px 10px" id="sp-list">
-      {% for r in (supply.send if tab=='send' else supply.back) %}
-      <label class="m-row sp-r" style="padding:8px 0;border-bottom:1px solid #EEF3F7" data-k="{{ tab }}-{{ r.no }}">
-        <input type="checkbox" style="width:20px;height:20px;accent-color:#1572A8;flex-shrink:0">
-        <span style="flex-grow:1;display:flex;flex-direction:column"><span dir="ltr" style="font-size:13.5px;font-weight:600;text-align:right">{{ r.name }}</span>
-          <span class="m-muted">{% if tab=='send' %}بـPharmacity {{ r.ph }} · بـH2O {{ r.h2o }}{{ ' · H2O ما بيكفي' if r.short }}{% else %}بـPharmacity {{ r.ph }} · H2O فيه {{ r.h2o }}{% endif %}{% if r.why %}<br>{{ r.why }}{% endif %}</span></span>
-        <b style="font-size:16px;min-width:28px;text-align:center">{{ r.qty }}</b>
-      </label>
-      {% else %}<div class="m-muted" style="padding:10px 0">ما في اشي</div>{% endfor %}
+    <section class="m-card" style="gap:0;padding:2px 10px" id="sp-list">
+      {% for r in todo %}
+      <div class="sp-r" dir="ltr">
+        <form method="post" action="{{ url_for('staff.supply_mark') }}" style="margin:0"><input type="hidden" name="way" value="{{ way }}"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="plan" value="{{ r.qty }}"><button class="sp-ok" title="زوّدته">✓</button></form>
+        <span class="sp-nm">{{ r.name }}{% if r.why and 'تشغيلة' in r.why %}<br><span class="m-muted" dir="rtl" style="font-weight:400">{{ r.why }}</span>{% endif %}</span>
+        <span class="sp-q">{{ r.qty }}</span>
+        <button type="button" class="sp-i" title="تعديل أو حذف" onclick="this.parentNode.nextElementSibling.classList.toggle('on')">✎</button>
+      </div>
+      <form class="sp-ed" method="post" action="{{ url_for('staff.supply_mark') }}"><input type="hidden" name="way" value="{{ way }}"><input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="plan" value="{{ r.qty }}">
+        <input name="qty" value="{{ r.qty }}" inputmode="numeric" style="width:56px;text-align:center" aria-label="الكمية">
+        <input name="reason" required placeholder="السبب" style="flex:1;min-width:0">
+        <button name="act" value="edit" style="background:#1F8A4C">✓</button><button name="act" value="del" style="background:#C62828">حذف</button></form>
+      {% endfor %}
+      {% for m in done_rows %}
+      <div class="sp-r sp-done" dir="ltr">
+        <form method="post" action="{{ url_for('staff.supply_mark') }}" style="margin:0"><input type="hidden" name="way" value="{{ way }}"><input type="hidden" name="no" value="{{ m.medicine_no }}"><input type="hidden" name="act" value="undo"><button class="sp-ok" style="background:#1572A8;color:#fff" title="رجّعه">✓</button></form>
+        <span class="sp-nm">{{ m.name }}</span><span class="sp-q">{{ m.qty }}</span>
+      </div>
+      {% endfor %}
+      {% if not todo and not done_rows %}<div class="m-muted" style="padding:10px 0">ما في اشي</div>{% endif %}
     </section>
-    <div class="m-muted">لما تخلص: اعمل سند التحويل على برنامج الصيدلية بنفس الكميات. علامة "جهزته" بتنحفظ على هالتلفون.</div>
+    {% if mine_done %}<a class="m-btn" href="{{ url_for('staff.supply_print') }}" target="_blank" data-real style="display:flex;align-items:center;justify-content:center;text-decoration:none">PDF باللي زوّدته اليوم ({{ mine_done|length }})</a>{% endif %}
   </main>
   {% include 'screens/_staff_nav.html' %}
 </div>
 <script>
 (function(){
-  var key='h2o-supply-'+new Date().toISOString().slice(0,10),done=JSON.parse(localStorage.getItem(key)||'{}');
-  document.querySelectorAll('.sp-r').forEach(function(r){
-    var c=r.querySelector('input'),k=r.dataset.k;c.checked=!!done[k];r.style.opacity=c.checked?.5:1;
-    c.onchange=function(){done[k]=c.checked;localStorage.setItem(key,JSON.stringify(done));r.style.opacity=c.checked?.5:1;};
-  });
   var q=document.getElementById('sp-q');
-  q.oninput=function(){var v=q.value.toLowerCase();document.querySelectorAll('.sp-r').forEach(function(r){r.style.display=r.textContent.toLowerCase().indexOf(v)<0?'none':'';});};
+  q.oninput=function(){var v=q.value.toLowerCase();document.querySelectorAll('.sp-r').forEach(function(r){var hide=r.textContent.toLowerCase().indexOf(v)<0;r.style.display=hide?'none':'';var e=r.nextElementSibling;if(e&&e.classList.contains('sp-ed')&&hide)e.classList.remove('on');});};
 })();
 </script>
