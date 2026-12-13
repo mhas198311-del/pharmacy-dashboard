@@ -1083,6 +1083,9 @@ def _admin_ctx(name):
             x["other"] = oth.get(x["no"], 0)
         ctx["sups"] = sorted(sups, key=lambda x: (-x["short"], -x["other"], x["name"]))
         ctx["urgent"] = [dict(x, agent=g["agent"], agent_name=g["name"]) for g in short for x in g["rows"] if x["urgent"]]
+        from .models import ItemRequest, User as U
+        ctx["new_items"] = ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").order_by(ItemRequest.at).all()
+        ctx["staff_names"] = {u.id: u.name for u in U.query.all()}
         ctx["drafts_count"] = _drafts()[1]
         from . import orders as _o
         ctx["order_rem"] = _o.reminders()
@@ -1213,6 +1216,29 @@ def order_add():
     if f.get("urgent") and not f.get("agent"):
         return redirect(url_for("main.screen", name="PCOrders", tab="short", bundle=wh, src=f["no"]))
     return _orders_back("short")
+
+
+@bp.route("/orders/add-new", methods=["POST"])
+@login_required
+def order_add_new():
+    """A new item a staff member asked for (not in the program yet): the admin
+    picks its supplier on the phone and it goes on that supplier's order."""
+    if current_user.role != "admin":
+        abort(403)
+    import re
+    from .models import ItemRequest, OrderLine
+    r = db.session.get(ItemRequest, int(request.form["id"])) or abort(404)
+    m = re.search(r"(\d+)\s*$", request.form.get("agent", ""))
+    if not m:
+        flash("اختار المورد من القائمة")
+        return redirect(url_for("main.screen", name="Admin"))
+    qty = max(1, int(request.form.get("qty") or r.qty or 1))
+    db.session.add(OrderLine(medicine_no=None, name=(r.name_text or "")[:200], wh=m.group(1), wh_name=(r.name_text or "")[:200],
+                             qty=qty, by=current_user.name))
+    r.status = "ordered"
+    db.session.commit()
+    flash("انضاف لطلبية المورد ✓")
+    return redirect(url_for("main.screen", name="Admin"))
 
 
 @bp.route("/orders/add-many", methods=["POST"])

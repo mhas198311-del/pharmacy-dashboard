@@ -43,6 +43,26 @@
       {% endfor %}
     </section>
     {% endif %}
+    {% if new_items %}
+    <section class="as-u" style="background:#EEF6FC;border-color:#C9DCEA">
+      <div style="font-weight:700;color:#0B3C5D;font-size:14px">أصناف جديدة مطلوبة ({{ new_items|length }})</div>
+      {% for r in new_items %}
+      <form class="as-ui" method="post" action="{{ url_for('main.order_add_new') }}" style="margin:0;display:flex;flex-direction:column;gap:6px;border-top:1px solid #D5E2EC;padding-top:7px">
+        <input type="hidden" name="id" value="{{ r.id }}">
+        <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
+          <span dir="ltr" style="font-size:13px;font-weight:600;text-align:right">{{ r.name_text }}</span>
+          <span class="who">{{ staff_names.get(r.user_id, '') }} · {{ r.branch or 'H2O' }}{{ ' · مستعجل' if r.urgent }}</span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <input class="m-in" name="agent" list="as-ags" placeholder="المورد (اكتب جزء من الاسم)" required style="flex:1;min-width:0;height:34px;font-size:13px">
+          <input class="m-in" name="qty" type="number" min="1" value="{{ r.qty or 1 }}" style="width:52px;height:34px;font-size:13px;text-align:center">
+          <button data-real class="as-ag" style="border:0;cursor:pointer;font:inherit;font-size:13px">طلب</button>
+        </div>
+      </form>
+      {% endfor %}
+      <datalist id="as-ags">{% for s in sups %}<option value="{{ s.name }} — {{ s.no }}">{% endfor %}</datalist>
+    </section>
+    {% endif %}
     {% for s in sups %}
     <a class="as-s" data-n="{{ s.name }}" data-short="{{ s.short }}" data-other="{{ s.other }}" href="{{ url_for('main.screen', name='AdminSupplier', a=s.no) }}">
       <span style="font-size:14px;font-weight:600">{{ s.name }}</span>
