@@ -134,7 +134,7 @@
           <tbody>
           {% for n in notes %}
           <tr><td>{{ n.at.strftime('%d/%m %H:%M') if n.at }}</td><td>{{ nm.get(n.by_id, '') }}</td>
-            <td>{{ n.target if n.target_kind=='slot' else ('الإدارة' if n.target_kind=='admin' else nm.get(n.target|int, '')) }}</td>
+            <td>{{ n.target if n.target_kind=='slot' else (('الإدارة' ~ (' · ' ~ nm.get(n.target|int, '') if n.target and n.target.isdigit() else '')) if n.target_kind=='admin' else nm.get(n.target|int, '')) }}</td>
             <td style="text-align:right">{{ n.text }}</td><td>{% if n.read_at %}✓{% elif n.target_kind=='admin' %}<form method="post" action="{{ url_for('staff.note_read') }}"><input type="hidden" name="id" value="{{n.id}}"><button class="st-b">قرأت</button></form>{% endif %}</td></tr>
           {% else %}<tr><td colspan="5" style="color:#6B7C8C">ما في ملاحظات</td></tr>{% endfor %}
           </tbody>

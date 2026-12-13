@@ -293,6 +293,8 @@ def screen_ctx(name):
         others = [u for u in users() if u.id != me.id]
         ctx["subs"] = [u for u in others if u.kind == "بديل"]
         ctx["mates"] = others
+        ctx["admins"] = [u for u in others if u.role == "admin" and u.registered]
+        ctx["colleagues"] = [u for u in others if u.role != "admin" and u.registered]
         ctx["sent_notes"] = StaffNote.query.filter_by(by_id=me.id).order_by(StaffNote.at.desc()).limit(20).all()
         if name == "Staff":
             slot = ctx["today_shift"].slot if ctx["today_shift"] else None
@@ -536,7 +538,7 @@ def note():
     text = f.get("text", "").strip()
     if text:
         kind = f.get("target_kind", "admin")
-        if current_user.role != "admin" and kind == "user":
+        if kind not in ("admin", "slot", "user"):
             kind = "admin"
         db.session.add(StaffNote(target_kind=kind, target=f.get("target", ""), text=text,
                                  by_id=current_user.id))
