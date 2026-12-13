@@ -16,12 +16,7 @@
         {% if today_entry %}<span class="m-st {{ today_entry.status }}">{{ ST[today_entry.status] }}</span>{% endif %}</div>
       <div class="m-row"><span>دخول: <b dir="ltr">{{ today_entry.time_in if today_entry and today_entry.time_in else '—' }}</b></span>
         <span>خروج: <b dir="ltr">{{ today_entry.time_out if today_entry and today_entry.time_out else '—' }}</b></span></div>
-      <form method="post" action="{{ url_for('staff.me_action') }}" style="display:flex;gap:8px">
-        <input type="hidden" name="back" value="Staff">
-        <button class="m-btn" name="act" value="in" {{ 'disabled' if today_entry and today_entry.time_in }}>سجّل دخول</button>
-        <button class="m-btn sec" name="act" value="out" {{ 'disabled' if not today_entry or not today_entry.time_in or today_entry.time_out }}>سجّل خروج</button>
-      </form>
-      <span class="m-muted">الوقت بينحسب بالراتب بعد ما تعتمده الإدارة</span>
+      <span class="m-muted">الدخول والخروج من البصمة</span>
     </section>
     {% if tasks %}<section style="display:flex;flex-direction:column;gap:8px">
       <h2>مهام الشفت اليوم</h2>
