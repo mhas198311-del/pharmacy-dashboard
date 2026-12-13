@@ -298,9 +298,9 @@ def supplier_stock(agent_no, months=6, today=None):
 
 # ---- Shortages (agreement: النواقص والتزويد) ---------------------------------
 def target_date(today=None):
-    """Stock must last until the 10th of next month."""
+    """Transfers between the branches cover until the 7th of next month (mohamad 13-12)."""
     t = today or date.today()
-    return date(t.year + (t.month == 12), t.month % 12 + 1, 10)
+    return date(t.year + (t.month == 12), t.month % 12 + 1, 7)
 
 
 def _boxes(item, qty_type, q):
@@ -527,10 +527,23 @@ def supply(today=None):
             if q >= 1:
                 sent = q
                 send.append(dict(base, qty=q, short=surplus < n_ph - ph, why=""))
-        if ph >= 1 and stagnant:
-            if h2o <= 0 or _need(h_s, days) > h2o:
-                back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
+        if ph >= 1 and stagnant:      # no movement in Pharmacity for 6 months: all of it back
+            back.append(dict(base, qty=int(ph), why="ما انباع آخر ٦ شهور"))
             continue
+        # H2O needs it (mohamad 13-12): Pharmacity moved it in the last 30 days -> only its
+        # surplus, or a share by sales rate; no movement for 30 days -> what H2O needs
+        n_h = _need(h_s, days, (no, "h2o") in offer)
+        want_h = n_h - h2o
+        if want_h >= 0.5 and ph >= 1 and not sent:
+            if ph_s["q30"] > 0:
+                n_ph = _need(ph_s, days, (no, "ph") in offer)
+                if ph - n_ph < want_h:
+                    share = (ph + h2o) * r_h / (r_ph + r_h) if r_ph + r_h else 0.0
+                    want_h = min(want_h, share - h2o)
+            q = int(min(want_h, ph) + 0.5)
+            if q >= 1:
+                back.append(dict(base, qty=q, why="H2O بحاجته"))
+                continue
         ph_lots, h_lots = lots.get((no, "ph"), []), lots.get((no, "h2o"), [])
         near_ph = sum(q for e, q in ph_lots if dleft(e) <= NEAR_DAYS)
         near_h = sum(q for e, q in h_lots if dleft(e) <= NEAR_DAYS)
