@@ -8,7 +8,8 @@
   .sp-head{background:#0B3C5D;color:#fff;padding:10px 14px 0;flex-shrink:0}
   .sp-head h1{margin:0;font-size:19px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
   .sp-head h1 a{color:#fff;text-decoration:none;font-size:20px}
-  .sp-tabs{display:flex;justify-content:center;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
+  .sp-tabs{display:flex;gap:14px;font-size:13px;margin-top:8px;direction:rtl;white-space:nowrap;overflow-x:auto}
+  .sp-tabs>:first-child{margin-inline-start:auto}.sp-tabs>:last-child{margin-inline-end:auto}
   .sp-tabs a{padding:6px 0;color:#BFD6E6;text-decoration:none}.sp-tabs a.on{color:#fff;font-weight:700;border-bottom:3px solid #5DB3E6}
   .sp-tabs i{font-style:normal;font-size:11px;background:#1572A8;border-radius:9px;padding:0 5px;margin-inline-start:3px;color:#fff}
   .sp-main{flex-grow:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;direction:ltr;padding-top:var(--th,110px);padding-bottom:var(--bh,70px);box-sizing:border-box}
@@ -39,7 +40,7 @@
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   {% if det %}
   <div class="sp-head">
-    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">←</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
+    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">&larr;</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
       {% if tab == 'short' %}<button type="button" data-real class="m-ic" aria-label="بحث بالنواقص" onclick="spS(true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>{% endif %}</h1>
     {% if tab == 'short' %}<div class="m-srch" id="sp-s" dir="ltr"><input class="m-in" id="sp-q" placeholder="ابحث بنواقص المورد" dir="auto" oninput="spQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="spS(false)">×</button></div>{% endif %}
     <div class="sp-tabs">

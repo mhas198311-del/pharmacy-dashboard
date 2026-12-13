@@ -16,15 +16,23 @@
       "الرئيسية":"Main","الموردين":"PCSuppliers","النواقص والطلبيات":"PCOrders",
       "المطابقة":"PCMatching","قوائم المستودعات":"PCLists","الفهرسة":"PCFiling",
       "الشيكات":"PCCheques","التقارير":"PCReports","التأمين":"PCInsurance",
-      "الموظفين":"PCStaff","الدعاية":"PCMarketing","الإعدادات":"PCSettings"
+      "الموظفين":"PCStaff","الدعاية":"PCMarketing","الإعدادات":"PCSettings",
+      "Home":"Main","Suppliers":"PCSuppliers","Shortages & orders":"PCOrders",
+      "Matching":"PCMatching","Warehouse lists":"PCLists","Filing":"PCFiling",
+      "Cheques":"PCCheques","Reports":"PCReports","Insurance":"PCInsurance",
+      "Staff":"PCStaff","Marketing":"PCMarketing","Settings":"PCSettings"
     };
     var ADMIN = {
       "الموردين":"Admin","الطلبيات":"AdminOrders","الشيكات":"AdminCheques",
-      "التأمين":"AdminInsurance","الموظفين":"AdminStaff","النقاش":"Community"
+      "التأمين":"AdminInsurance","الموظفين":"AdminStaff","النقاش":"Community",
+      "Suppliers":"Admin","Orders":"AdminOrders","Cheques":"AdminCheques",
+      "Insurance":"AdminInsurance","Staff":"AdminStaff","Discussion":"Community"
     };
     var STAFF = {
       "الشغل":"Staff","الرئيسية":"Staff","دوامي":"StaffShifts","طلب صنف":"StaffRequest",
-      "قائمة التزويد":"StaffSupply","راتبي":"StaffPay","الملاحظات":"StaffNotes","النقاش":"Community"
+      "قائمة التزويد":"StaffSupply","راتبي":"StaffPay","الملاحظات":"StaffNotes","النقاش":"Community",
+      "Work":"Staff","Home":"Staff","My shifts":"StaffShifts","Request item":"StaffRequest",
+      "Supply list":"StaffSupply","My pay":"StaffPay","Notes":"StaffNotes","Discussion":"Community"
     };
     var map = /^Admin/.test(SCREEN) ? ADMIN
             : /^Staff/.test(SCREEN) ? STAFF
@@ -133,7 +141,7 @@
 
   // ---- 5. Action-button feedback (sample): press → confirmed state ----
   try {
-    var ACT = /^(طلب|حفظ|حفظ المقترح|سداد|اعتمد|اعتمد المقترح|إرسال|ابعت|أكّد|وافقوا|إضافة دفعة|احفظ|دخول|حفظ ✓|احفظ وادخل)/;
+    var ACT = /^(طلب|حفظ|حفظ المقترح|سداد|اعتمد|اعتمد المقترح|إرسال|ابعت|أكّد|وافقوا|إضافة دفعة|احفظ|دخول|حفظ ✓|احفظ وادخل|Request|Save|Approve|Send|Confirm|Agreed|Login|Paid)/;
     root.querySelectorAll("button").forEach(function (b) {
       var label = txt(b);
       if (!ACT.test(label) || b.type === "submit" || b.hasAttribute("data-real")) return;
@@ -142,7 +150,7 @@
         if (b.dataset.done === "1") return;
         b.dataset.done = "1";
         b.dataset.lbl = b.innerHTML;
-        b.textContent = "✓ تم";
+        b.textContent = document.documentElement.lang === "en" ? "✓ Done" : "✓ تم";
         b.style.background = "#1F8A4C";
         b.style.color = "#fff";
         b.style.borderColor = "#1F8A4C";
@@ -160,7 +168,7 @@
       var inp = null;
       root.querySelectorAll("input").forEach(function (el) {
         var ph = el.getAttribute("placeholder") || "";
-        if (/أصنافنا|اكتب اسم جديد/.test(ph)) inp = el;
+        if (/أصنافنا|اكتب اسم جديد|our items|new name/i.test(ph)) inp = el;
       });
       if (inp) {
         inp.removeAttribute("disabled");
@@ -189,14 +197,14 @@
                 if (my !== seq) return;            // ignore stale responses
                 var items = (d && d.items) || [];
                 if (!items.length) {
-                  box.innerHTML = '<div style="padding:10px 12px;color:#6B7C8C">ما في نتيجة</div>';
+                  box.innerHTML = '<div style="padding:10px 12px;color:#6B7C8C">' + (document.documentElement.lang === 'en' ? 'No results' : 'ما في نتيجة') + '</div>';
                 } else {
                   box.innerHTML = items.map(function (it) {
                     return '<div class="h2o-hit" data-no="' + it.no + '" ' +
                       'style="padding:9px 12px;border-bottom:1px solid #EEF3F7;cursor:pointer;display:flex;gap:10px;align-items:center">' +
                       '<span dir="ltr" style="font-weight:600;flex-grow:1;text-align:right">' +
                       (it.name || "") + '</span>' +
-                      '<span style="color:#6B7C8C;font-size:12px">رقم ' + it.no + '</span></div>';
+                      '<span style="color:#6B7C8C;font-size:12px">' + (document.documentElement.lang === 'en' ? 'No. ' : 'رقم ') + it.no + '</span></div>';
                   }).join("");
                 }
                 place(); box.style.display = "block";

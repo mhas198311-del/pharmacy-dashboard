@@ -12,7 +12,7 @@
       <div class="m-row" style="padding:6px 0"><h2>دوام هالأسبوع</h2><span class="m-muted">{{ grid[0].day.strftime('%d/%m') }} – {{ grid[-1].day.strftime('%d/%m') }}</span></div>
       {% for r in grid %}
       <div style="display:grid;grid-template-columns:44px repeat(4,1fr);gap:3px;padding:5px 0;border-top:1px solid #EEF3F7;font-size:11.5px;{{ 'font-weight:700' if r.today }}">
-        <span>{{ r.dname[:3] }} {{ r.day.day }}</span>{% for c in r.cells %}<span style="text-align:center;background:{{ '#FFF4D6' if c.replaces else '#F5F9FC' }};border-radius:5px;padding:2px">{{ c.name or '—' }}</span>{% endfor %}</div>
+        <span>{{ r.dname[2:] if r.dname.startswith('ال') else r.dname }} {{ r.day.day }}</span>{% for c in r.cells %}<span style="text-align:center;background:{{ '#FFF4D6' if c.replaces else '#F5F9FC' }};border-radius:5px;padding:2px">{{ c.name or '—' }}</span>{% endfor %}</div>
       {% endfor %}
       <div class="m-muted" style="padding:6px 0">الأعمدة: H2O A · H2O B · Pharmacity A · Pharmacity B</div>
     </section>

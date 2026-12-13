@@ -33,6 +33,8 @@ def create_app():
     from .routes import note_kinds
     app.jinja_env.globals["note_kinds"] = note_kinds
     app.register_blueprint(bp)
+    from . import i18n
+    i18n.init(app)
     from .staff import sbp
     app.register_blueprint(sbp)
     from .community import cbp
