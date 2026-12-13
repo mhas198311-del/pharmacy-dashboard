@@ -5,7 +5,7 @@ not accurate, so balance = opening balance mohamad enters (with its date)
 + credit purchase invoices - official returns after that date - our payments
 (payments come from our own receipts screen, not built yet).
 """
-from datetime import date
+from datetime import date, timedelta
 from . import db
 from .models import GalaxyRow, SupplierOpening, Receipt, SupplierTerm
 
@@ -504,6 +504,11 @@ def supply(today=None, reqs=()):
     fresh = {str(d.get("MEDICINE_NO")) for d in _rows("PURCHASE_LINES")
              if str(d.get("COST_CENTER") or "0") in ("0", "")}
     send, back, new_ph = [], [], []
+    # last transfer H2O -> Pharmacity per item (DIST_LAST sync); "stagnant" needs
+    # no sale AND no supply there in 6 months (mohamad 13-12). Until that table
+    # syncs we cannot check the supply date, so nothing is pulled as stagnant.
+    dist = {str(d.get("MEDICINE_NO")): str(d.get("LAST_DATE") or "")[:10] for d in _rows("DIST_LAST")}
+    six = (today - timedelta(days=180)).isoformat()
 
     def dleft(exp):
         return (exp - today).days if exp else 9999
@@ -515,7 +520,7 @@ def supply(today=None, reqs=()):
             continue
         name = (it.get("TRADE_NAME") or no).strip()
         r_ph, r_h = _rate(ph_s, (no, "ph") in offer), _rate(h_s, (no, "h2o") in offer)
-        stagnant = ph_s is None or ph_s["q180"] <= 0
+        stagnant = (ph_s is None or ph_s["q180"] <= 0) and bool(dist) and dist.get(no, "") < six
         base = {"no": no, "name": name, "ph": round(ph, 1), "h2o": round(h2o, 1)}
         sent = 0
         if ph_s and not stagnant:
@@ -539,7 +544,7 @@ def supply(today=None, reqs=()):
             continue
         # H2O needs it (or has none): take Pharmacity's surplus only (mohamad 13-12)
         want_h = n_h - h2o
-        if pull and ph >= 1 and not sent:
+        if pull and ph >= 1 and not sent and ph_s and ph_s["q180"] > 0:   # unsold but newly supplied: leave it
             q = int(min(want_h, ph - _need(ph_s, days, (no, "ph") in offer)) + 0.5)
             if q >= 1:
                 back.append(dict(base, qty=q, why="H2O بحاجته (فائض Pharmacity)"))
