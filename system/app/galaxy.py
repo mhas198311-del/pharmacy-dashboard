@@ -478,7 +478,7 @@ def shortages(today=None):
 NEAR_DAYS = 180     # "قريب الانتهاء" = within 6 months, as everywhere else
 
 
-def supply(today=None):
+def supply(today=None, reqs=()):
     """Lists between the branches (agreement "مراجعة قواعد الحساب"):
     send (H2O -> Pharmacity): Pharmacity's need until the target date minus its
       stock when H2O's surplus covers it, otherwise both stocks split by sales
@@ -491,6 +491,9 @@ def supply(today=None):
         it expires, H2O sells faster and holds a later lot -> Pharmacity sends the
         near lot, H2O sends the same quantity with the new date (send list).
     send also: near-expiry item finished in Pharmacity -> H2O sends its near lots.
+    reqs: staff requests ((no, "h2o"|"ph", extra qty), ...) (mohamad 13-12): the
+      other branch's surplus covers the request first (row marked req=True), the
+      rest goes to the orders.
     new_ph: new in H2O (bought in the last weeks, no sale before 6 months)
       that never reached Pharmacity -> an alert for mohamad."""
     today = today or date.today()
@@ -567,6 +570,29 @@ def supply(today=None):
             q2 = int(min(over, later_h, max(need_ph, 0)) + 0.5) - sent
             if q2 >= 1:
                 send.append(dict(base, qty=q2, short=False, why="بدل تشغيلة %s اللي رجعت (تاريخ أحدث)" % near_exp.strftime("%m/%Y")))
+    want = {}
+    for no, br, add in reqs:
+        want[(no, br)] = want.get((no, br), 0) + (add or 0)
+    for (no, br), add in want.items():
+        if no not in items:
+            continue
+        ob = "ph" if br == "h2o" else "h2o"
+        mine, other = stock.get((no, br), 0.0), stock.get((no, ob), 0.0)
+        need = max(_need(sales.get((no, br)), days, (no, br) in offer) - mine, 0) + add
+        if need < 1 and mine < 1:
+            need = 1                                   # asked for and none on the shelf
+        spare = other - _need(sales.get((no, ob)), days, (no, ob) in offer)
+        q = int(min(need, spare) + 0.5)
+        lst = send if br == "ph" else back
+        row = next((r for r in lst if r["no"] == no), None)
+        if row is not None:
+            if q > row["qty"]:
+                row["qty"] = q
+            row["req"] = True
+            row["why"] = ((row["why"] + " · ") if row["why"] else "") + "طلب موظف"
+        elif q >= 1:
+            lst.append({"no": no, "name": (items[no].get("TRADE_NAME") or no).strip(), "ph": round(stock.get((no, "ph"), 0.0), 1),
+                        "h2o": round(stock.get((no, "h2o"), 0.0), 1), "qty": q, "short": False, "why": "طلب موظف", "req": True})
     for no in fresh:
         h_s, it = sales.get((no, "h2o")), items.get(no)
         if not it or (no, "ph") in sales or stock.get((no, "ph"), 0) >= 0.5 or stock.get((no, "h2o"), 0) < 1:

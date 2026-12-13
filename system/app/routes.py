@@ -254,7 +254,7 @@ def screen(name):
         ctx["draft_info"] = {d["wh"]: d for d in _ord.drafts()}
         ctx["agent_bonus"] = {(ag, no): d for ag, m in galaxy.cached(_agent_bonus).items() for no, d in m.items()} if ctx["po_tab"] == "short" else {}
         ctx["reps"] = {k[4:]: v for k, v in db.session.query(Setting.key, Setting.value).filter(Setting.key.like("rep:%"))}
-        ctx["transfer"] = galaxy.without_excluded(galaxy.cached(galaxy.supply), requested=_requested())
+        ctx["transfer"] = _supply()
         ctx["transfer_count"] = len(ctx["transfer"]["send"])
         ctx["new_items"] = ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").all()
         ctx["staff_names"] = {u.id: u.name for u in U.query.all()}
@@ -1406,6 +1406,19 @@ def sync_status():
                            tz=timedelta(hours=3))  # Amman time
 
 
+def _req_tuple():
+    """Open staff requests as (no, branch key, extra qty) for galaxy.supply."""
+    from .models import ItemRequest
+    return tuple(sorted((str(r.medicine_no), "ph" if r.branch == "Pharmacity" else "h2o",
+                         (r.qty or 1) if r.mode == "custom" else 0)
+                        for r in ItemRequest.query.filter(ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open")))
+
+
+def _supply():
+    from . import galaxy
+    return galaxy.without_excluded(galaxy.cached(galaxy.supply, None, _req_tuple()), requested=_requested())
+
+
 def _requested():
     from .models import ItemRequest
     return {str(n) for (n,) in db.session.query(ItemRequest.medicine_no).filter(
@@ -1449,10 +1462,13 @@ def _with_requests(short):
             trimmed.append(dict(g, rows=rows))
         short = trimmed
 
+    sup = _supply()
+    moving = {r["no"] for r in sup["send"] + sup["back"] if r.get("req")}   # the other branch covers it
+
     def dress(x, need):
         q = req.get(x["no"], {})
         need = need + q.get("add", 0)
-        if q and need < 1:
+        if q and need < 1 and x["no"] not in moving:
             need = 1                      # someone asked for it: keep it on the list
         bk = booked.get(x["no"], [])
         return dict(x, need=int(round(need - sum(l.qty or 0 for l in bk))), req=sorted(q.get("br", ())),

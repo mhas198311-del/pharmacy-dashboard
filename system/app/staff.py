@@ -283,6 +283,9 @@ def screen_ctx(name):
         ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
         if name == "StaffRequest":
             from .models import ExcludedItem
+            from .routes import _supply
+            sup = _supply()
+            ctx["moving"] = {r["no"] for r in sup["send"] + sup["back"] if r.get("req")}
             ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).limit(100).all()
         ctx["names"] = {u.id: u.name for u in User.query.all()}
         ctx["kinds"], ctx["DAYS"], ctx["slots"] = KINDS, DAYS, SLOTS
@@ -300,8 +303,8 @@ def screen_ctx(name):
         if name == "StaffSupply":
             from . import galaxy
             from .models import SyncLog
-            from .routes import _requested
-            ctx["supply"] = galaxy.without_excluded(galaxy.cached(galaxy.supply), requested=_requested())
+            from .routes import _supply
+            ctx["supply"] = _supply()
             ctx["urgent"] = ItemRequest.query.filter_by(branch="Pharmacity", urgent=True, status="open").all()
             last = SyncLog.query.order_by(SyncLog.at.desc()).first()
             ctx["last_sync"] = (last.at + timedelta(hours=3)).strftime("%d/%m %H:%M") if last else "—"

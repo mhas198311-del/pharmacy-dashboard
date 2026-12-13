@@ -42,7 +42,7 @@
     </details>
     <h2>طلباتي</h2>
     {% for r in my_items %}
-    <div class="m-card"><div class="m-row"><span dir="ltr" style="font-weight:600">{{ r.name_text }}</span><span class="m-st">{{ ST.get(r.status, r.status) }}</span></div>
+    <div class="m-card"><div class="m-row"><span dir="ltr" style="font-weight:600">{{ r.name_text }}</span><span class="m-st">{{ 'بالتحويل من الفرع الثاني' if r.status == 'open' and r.medicine_no in moving else ST.get(r.status, r.status) }}</span></div>
       <span class="m-muted">{{ ('مخصص +' ~ r.qty) if r.mode == 'custom' else 'اعتيادي' }} · {{ r.branch }}{{ ' · مستعجل' if r.urgent }} · {{ r.at.strftime('%d/%m') if r.at }}</span></div>
     {% else %}<div class="m-muted">ما في طلبات</div>{% endfor %}
   </main>
