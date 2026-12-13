@@ -517,6 +517,43 @@ def print_near_expiry():
                            count=count, today=date.today().strftime("%d/%m/%Y"))
 
 
+NOTE_KINDS = ["فرق سعر", "بونص", "انتهاء", "كمية", "تأخير", "المندوب", "غير"]
+
+
+def note_kinds():
+    """Supplier note titles, edited by the admin in PC settings (mohamad 13-12)."""
+    from .models import Setting
+    s = db.session.get(Setting, "note_kinds")
+    return [k for k in s.value.split("|") if k] if s and s.value else list(NOTE_KINDS)
+
+
+@bp.route("/settings/note-kinds", methods=["POST"])
+@login_required
+def settings_note_kinds():
+    if current_user.role != "admin":
+        abort(403)
+    from .models import Setting, SupplierNote
+    f = request.form
+    kinds = note_kinds()
+    new = (f.get("new") or "").replace("|", " ").strip()[:40]
+    old = f.get("old", "")
+    if f.get("add") and new and new not in kinds:
+        kinds.append(new)
+    elif f.get("del") and old in kinds and len(kinds) > 1:
+        kinds.remove(old)
+    elif f.get("ren") and old in kinds and new and new not in kinds:
+        kinds[kinds.index(old)] = new
+        SupplierNote.query.filter_by(kind=old).update({"kind": new})   # old notes follow the new title
+    if len("|".join(kinds)) > 255:
+        flash("العناوين كثير، احذف وحدة أول")
+    else:
+        st = db.session.get(Setting, "note_kinds") or Setting(key="note_kinds")
+        st.value = "|".join(kinds)
+        db.session.add(st)
+        db.session.commit()
+    return redirect(url_for("main.screen", name="PCSettings", sec="notes"))
+
+
 @bp.route("/cheques/print", methods=["GET", "POST"])
 @login_required
 def cheque_print():
@@ -944,8 +981,9 @@ def supplier_note():
     """Staff or admin note about a supplier / its rep."""
     from .models import SupplierNote
     f = request.form
-    if f.get("a") and f.get("text", "").strip():
-        db.session.add(SupplierNote(agent_no=f["a"].strip(), kind=f.get("kind", ""), text=f["text"].strip()[:500],
+    a = re.search(r"(\d+)\s*$", f.get("a", "").strip())
+    if a and f.get("text", "").strip():
+        db.session.add(SupplierNote(agent_no=a.group(1), kind=f.get("kind", ""), text=f["text"].strip()[:500],
                                     by=current_user.name, by_id=current_user.id,
                                     done=current_user.role == "admin"))   # the admin's own notes need no answer
         db.session.commit()

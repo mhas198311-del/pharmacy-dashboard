@@ -30,6 +30,8 @@ def create_app():
     from .routes import bp
     import json
     app.jinja_env.filters["fromjson"] = json.loads
+    from .routes import note_kinds
+    app.jinja_env.globals["note_kinds"] = note_kinds
     app.register_blueprint(bp)
     from .staff import sbp
     app.register_blueprint(sbp)

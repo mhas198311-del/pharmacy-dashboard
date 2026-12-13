@@ -87,7 +87,7 @@
         {% elif tab == 'notes' %}
         <form method="post" action="{{ url_for('main.supplier_note') }}" style="display: flex; gap: 8px; align-items: center">
           <input type="hidden" name="a" value="{{ sup.no }}"><input type="hidden" name="back" value="PCSuppliers">
-          <select name="kind" style="height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; font: inherit; font-size: 13px"><option>ملاحظة</option><option>عرض</option><option>نقص</option><option>تأخير</option></select>
+          <select name="kind" style="height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; font: inherit; font-size: 13px">{% for k in note_kinds() %}<option>{{ k }}</option>{% endfor %}</select>
           <input name="text" required placeholder="ملاحظة عن المورد أو المندوب" style="flex-grow: 1; height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px">
           <button style="height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #fff; font: inherit; font-size: 13px; font-weight: 600">إضافة</button>
         </form>

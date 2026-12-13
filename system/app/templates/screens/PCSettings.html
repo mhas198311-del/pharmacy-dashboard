@@ -31,7 +31,7 @@
       </style>
       {% set sec = request.args.get('sec','emp') %}
       <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px">
-        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المواضيع الرئيسية وأعضاء كل موضوع')] %}
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('notes','ملاحظات الموردين','عناوين الملاحظات: إضافة، تعديل، حذف'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المواضيع الرئيسية وأعضاء كل موضوع')] %}
         <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
         {% endfor %}
       </aside>
@@ -122,7 +122,21 @@
         </div>
       {% elif sec == 'chq' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">الشيكات</h2>
-        <p style="margin:0;font-size:14px">رصيد البنك بينحط من <a href="{{ url_for('main.screen', name='PCCheques') }}" style="color:#1572A8;font-weight:700">شاشة الشيكات</a>. طباعة ورقة الشيك بتحتاج معايرة على ورقة حقيقية، بنعملها سوا لما تكون جاهز.</p>
+        <p style="margin:0;font-size:14px">رصيد البنك بينحط من <a href="{{ url_for('main.screen', name='PCCheques') }}" style="color:#1572A8;font-weight:700">شاشة الشيكات</a>. طباعة الشيك على ورقة البنك العربي جاهزة من زر "طباعة" جنب كل شيك.</p>
+      {% elif sec == 'notes' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">عناوين ملاحظات الموردين</h2>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">هاي العناوين بيختار منها الموظف لما يكتب ملاحظة عن مورد. تغيير اسم عنوان بيغيّره على الملاحظات القديمة كمان.</p>
+        <div style="display:flex;flex-direction:column;gap:6px;max-width:460px">
+        {% for k in note_kinds() %}
+          <form method="post" action="{{ url_for('main.settings_note_kinds') }}" style="display:flex;gap:6px;margin:0"><input type="hidden" name="old" value="{{ k }}">
+            <input name="new" value="{{ k }}" style="flex:1;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 10px;font:inherit;font-size:14px">
+            <button name="ren" value="1" style="height:34px;padding:0 12px;border:1px solid #1572A8;border-radius:8px;background:#fff;color:#1572A8;font:inherit;font-size:13px">حفظ</button>
+            <button name="del" value="1" onclick="return confirm('حذف العنوان؟')" style="height:34px;padding:0 12px;border:1px solid #F0C8C8;border-radius:8px;background:#fff;color:#C62828;font:inherit;font-size:13px">حذف</button></form>
+        {% endfor %}
+          <form method="post" action="{{ url_for('main.settings_note_kinds') }}" style="display:flex;gap:6px;margin:8px 0 0">
+            <input name="new" required placeholder="عنوان جديد" style="flex:1;height:34px;border:1px solid #D5E2EC;border-radius:8px;padding:0 10px;font:inherit;font-size:14px">
+            <button name="add" value="1" style="height:34px;padding:0 14px;border:0;border-radius:8px;background:#1572A8;color:#fff;font:inherit;font-size:13px;font-weight:700">+ إضافة</button></form>
+        </div>
       {% elif sec == 'chat' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">النقاش: المواضيع وأعضاؤها</h2>
         <p style="margin:0;font-size:13px;color:#4A5D6E">علّم مين بيشوف كل موضوع. موضوع بدون ولا علامة بيشوفه الكل. الإدارة بتشوف كل المواضيع دايماً.</p>
