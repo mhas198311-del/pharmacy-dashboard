@@ -80,5 +80,18 @@ function h2oDark() { var on = document.documentElement.classList.toggle('dark');
   </script>
   <script>window.SCREEN = {{ name|tojson }};</script>
   <script src="{{ url_for('static', filename='interact.js') }}"></script><script src="{{ url_for('static', filename='print.js') }}"></script>
+  <script>/* keep your place: after saving or editing, the page comes back at the same scroll position */
+  (function () {
+    var K = 'h2o-scroll:' + location.pathname + location.search, SEL = 'main, .m-main, .sp-main, [style*="overflow"]';
+    function save() { try { sessionStorage.setItem(K, JSON.stringify({w: window.scrollY,
+      b: Array.prototype.map.call(document.querySelectorAll(SEL), function (e) { return e.scrollTop; })})); } catch (x) {} }
+    document.addEventListener('submit', save, true); addEventListener('pagehide', save);
+    var v = null; try { v = JSON.parse(sessionStorage.getItem(K) || 'null'); } catch (x) {}
+    if (v && !location.hash) requestAnimationFrame(function () {
+      var els = document.querySelectorAll(SEL);
+      (v.b || []).forEach(function (t, i) { if (t && els[i]) els[i].scrollTop = t; });
+      if (v.w) window.scrollTo(0, v.w);
+    });
+  })();</script>
 </body>
 </html>

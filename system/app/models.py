@@ -266,6 +266,8 @@ class ItemRequest(db.Model):
     qty = db.Column(db.Integer, default=1)
     urgent = db.Column(db.Boolean, default=False)
     customer = db.Column(db.String(120))                   # unusual quantity for a customer
+    phone = db.Column(db.String(30))                       # optional, e.g. the customer's phone (13-12)
+    note = db.Column(db.String(300))                       # optional line
     mode = db.Column(db.String(10), default="regular")     # regular = sales decide | custom = qty on top of sales
     status = db.Column(db.String(12), default="open")      # open | ordered | arrived | closed
     at = db.Column(db.DateTime, server_default=db.func.now())
@@ -344,8 +346,12 @@ def migrate():
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
         if "unread" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN unread INTEGER DEFAULT 0"))
-        if "mode" not in {c["name"] for c in inspect(db.engine).get_columns("item_requests")}:
+        ir = {c["name"] for c in inspect(db.engine).get_columns("item_requests")}
+        if "mode" not in ir:
             con.execute(text("ALTER TABLE item_requests ADD COLUMN mode VARCHAR(10) DEFAULT 'regular'"))
+        for col, typ in (("phone", "VARCHAR(30)"), ("note", "VARCHAR(300)")):
+            if col not in ir:
+                con.execute(text("ALTER TABLE item_requests ADD COLUMN %s %s" % (col, typ)))
         sn = {c["name"] for c in inspect(db.engine).get_columns("supplier_notes")}
         for col, typ in (("by_id", "INTEGER"), ("done", "BOOLEAN DEFAULT FALSE"), ("session_id", "INTEGER")):
             if col not in sn:

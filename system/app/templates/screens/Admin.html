@@ -36,7 +36,8 @@
       <div class="as-ui" style="display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #F3DADA;padding-top:7px">
         <div style="display:flex;flex-direction:column;gap:3px;min-width:0">
           <span dir="ltr" style="font-size:13px;font-weight:600;text-align:right">{{ r.name }}</span>
-          <span style="display:flex;gap:4px;flex-wrap:wrap">{% for w in r.who %}<span class="who">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}</span>{% endfor %}</span>
+          <span style="display:flex;gap:4px;flex-wrap:wrap">{% for w in r.who %}<span class="who" style="cursor:pointer" onclick="var i=this.parentNode.parentNode.querySelector('.rq-inf');if(i)i.style.display=i.style.display=='none'?'':'none'">{{ w.name }} · {{ w.br }}{{ (' +' ~ w.add) if w.add }}{{ ' ★' if w.phone or w.note }}</span>{% endfor %}</span>
+          {% set inf = r.who|selectattr('phone')|list + r.who|rejectattr('phone')|selectattr('note')|list %}{% if inf %}<div class="rq-inf" style="display:none;font-size:12.5px;color:#0B3C5D;background:#FFFBEA;border:1px solid #F2E3A6;border-radius:8px;padding:6px 8px;margin-top:4px">{% for w in inf %}<div><b>{{ w.name }}:</b>{% if w.phone %} <a href="tel:{{ w.phone }}" dir="ltr">📞 {{ w.phone }}</a>{% endif %}{% if w.note %} 📝 {{ w.note }}{% endif %}</div>{% endfor %}</div>{% endif %}
         </div>
         {% if r.agent %}<a class="as-ag" href="{{ url_for('main.screen', name='AdminSupplier', a=r.agent, focus=r.no) }}">{{ r.agent_name }}</a>{% else %}<span class="as-ag" style="background:#9AA9B6">{{ r.agent_name }}</span>{% endif %}
       </div>
@@ -51,8 +52,9 @@
         <input type="hidden" name="id" value="{{ r.id }}">
         <div style="display:flex;justify-content:space-between;gap:6px;align-items:center">
           <span dir="ltr" style="font-size:13px;font-weight:600;text-align:right">{{ r.name_text }}</span>
-          <span class="who">{{ staff_names.get(r.user_id, '') }} · {{ r.branch or 'H2O' }}{{ ' · مستعجل' if r.urgent }}</span>
+          <span class="who" style="cursor:pointer" onclick="var i=this.closest('form').querySelector('.rq-inf');if(i)i.style.display=i.style.display=='none'?'':'none'">{{ staff_names.get(r.user_id, '') }} · {{ r.branch or 'H2O' }}{{ ' · مستعجل' if r.urgent }}{{ ' ★' if r.phone or r.note or r.customer }}</span>
         </div>
+        {% if r.phone or r.note or r.customer %}<div class="rq-inf" style="display:none;font-size:12.5px;color:#0B3C5D;background:#FFFBEA;border:1px solid #F2E3A6;border-radius:8px;padding:6px 8px">{% if r.phone %}<a href="tel:{{ r.phone }}" dir="ltr">📞 {{ r.phone }}</a> {% endif %}{% if r.note or r.customer %}📝 {{ r.note or r.customer }}{% endif %}</div>{% endif %}
         <div style="display:flex;gap:6px">
           <input class="m-in" name="agent" list="as-ags" placeholder="المورد (اكتب جزء من الاسم)" required style="flex:1;min-width:0;height:34px;font-size:13px">
           <input class="m-in" name="qty" type="number" min="1" value="{{ r.qty or 1 }}" style="width:52px;height:34px;font-size:13px;text-align:center">

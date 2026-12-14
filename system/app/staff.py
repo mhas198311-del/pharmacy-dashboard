@@ -283,9 +283,14 @@ def screen_ctx(name):
         ctx["my_items"] = ItemRequest.query.filter_by(user_id=me.id).order_by(ItemRequest.at.desc()).limit(30).all()
         if name == "StaffRequest":
             from .models import ExcludedItem
-            from .routes import _supply, _cut
+            from .routes import _supply, _cut  # noqa
             sup = _supply()
             ctx["cut"] = set(_cut())
+            from .routes import req_state
+            from .models import OrderLine
+            lines = OrderLine.query.filter(OrderLine.status != "cancelled").all()
+            ctx["tz"] = timedelta(hours=3)
+            ctx["rst"] = {r.id: req_state(r, ctx["cut"], lines) for r in ctx["my_items"]}
             ctx["moving"] = {r["no"] for r in sup["send"] + sup["back"] if r.get("req")}
             ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).limit(100).all()
         ctx["names"] = {u.id: u.name for u in User.query.all()}
@@ -649,7 +654,23 @@ def me_action():
                                        medicine_no=f.get("medicine_no") or None, name_text=name,
                                        qty=int(f.get("qty") or 1), urgent=f.get("urgent") == "1",
                                        mode="custom" if f.get("mode") == "custom" else "regular",
-                                       customer=f.get("customer", "").strip() or None))
+                                       customer=f.get("customer", "").strip() or None,
+                                       phone=f.get("phone", "").strip()[:30] or None,
+                                       note=f.get("note", "").strip()[:300] or None))
+        elif act == "item_edit":
+            from .routes import req_state
+            r = db.session.get(ItemRequest, int(f["id"]))
+            if not r or r.user_id != current_user.id or req_state(r)["locked"]:
+                flash("الطلب انطلب من الإدارة، ما بينعدل")
+                return _back(f.get("back", "StaffRequest"))
+            if f.get("del"):
+                db.session.delete(r)
+            else:
+                r.mode = "custom" if f.get("mode") == "custom" else "regular"
+                r.qty = max(1, int(f.get("qty") or 1))
+                r.urgent = f.get("urgent") == "1"
+                r.phone = f.get("phone", "").strip()[:30] or None
+                r.note = f.get("note", "").strip()[:300] or None
         db.session.commit()
         flash("انحفظ ✓")
     except (ValueError, KeyError):

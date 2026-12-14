@@ -1542,6 +1542,21 @@ def cut_item():
     return _orders_back("short")
 
 
+def req_state(r, cut=None, lines=None):
+    """Where a staff item request stands (mohamad 15-12):
+    locked = the admin put it on an order (the employee can no longer edit it);
+    sent = the date the order holding it was confirmed; na = marked N/A."""
+    from .models import OrderLine
+    if lines is None:
+        lines = OrderLine.query.filter(OrderLine.status != "cancelled").all()
+    mine = [l for l in lines if (l.medicine_no == r.medicine_no if r.medicine_no else
+                                 (not l.medicine_no and l.name == (r.name_text or "")[:200]))
+            and (not r.at or not l.at or l.at >= r.at)]
+    sent = min((l.sent_at for l in mine if l.status == "sent" and l.sent_at), default=None)
+    na = bool(r.medicine_no) and r.medicine_no in (cut if cut is not None else _cut())
+    return {"locked": bool(mine) or r.status != "open", "sent": sent, "na": na}
+
+
 def _requested():
     from .models import ItemRequest
     return {str(n) for (n,) in db.session.query(ItemRequest.medicine_no).filter(
@@ -1564,7 +1579,8 @@ def _with_requests(short):
         q = req.setdefault(str(r.medicine_no), {"br": set(), "who": [], "add": 0, "urgent": False})
         q["br"].add(r.branch or "H2O")
         q["who"].append({"name": names.get(r.user_id, ""), "br": r.branch or "H2O", "urgent": bool(r.urgent),
-                         "add": (r.qty or 1) if r.mode == "custom" else 0})
+                         "add": (r.qty or 1) if r.mode == "custom" else 0,
+                         "phone": r.phone or "", "note": r.note or r.customer or ""})
         if r.mode == "custom":
             q["add"] += r.qty or 1
         q["urgent"] = q["urgent"] or bool(r.urgent)
