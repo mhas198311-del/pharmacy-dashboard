@@ -550,10 +550,20 @@ def supply(today=None, reqs=()):
                 back.append(dict(base, qty=q, why="H2O بحاجته (فائض Pharmacity)"))
                 continue
         ph_lots, h_lots = lots.get((no, "ph"), []), lots.get((no, "h2o"), [])
-        near_h = sum(q for e, q in h_lots if dleft(e) <= NEAR_DAYS)
-        if ph < 0.5 and r_ph > 0 and near_h >= 1 and not sent:
-            send.append(dict(base, qty=int(near_h + 0.5), short=False, why="خلص من Pharmacity وبينتهي قريب: ابعت الباقي"))
-            continue
+        # finished in Pharmacity, and H2O holds near lots it will not sell before
+        # they expire while Pharmacity sells faster: send only that part
+        # (mohamad 15-12: Tavanic was sent whole although H2O sells it itself)
+        if ph < 0.5 and r_ph > r_h and not sent:
+            cum = over = 0.0
+            for e, q in h_lots:
+                if dleft(e) > NEAR_DAYS:
+                    break
+                cum += q
+                over = max(over, cum - r_h * max(dleft(e), 0) / 30)
+            q = int(min(over, h2o) + 0.5)
+            if q >= 1:
+                send.append(dict(base, qty=q, short=False, why="خلص من Pharmacity وبينتهي قريب: ابعت الباقي"))
+                continue
         # 2 / 3: Pharmacity won't sell a lot before it expires, H2O sells faster
         if ph < 1 or r_h <= r_ph:
             continue
