@@ -722,6 +722,12 @@ def me_action():
                 from . import attach
                 if attach.save("item_req", r.id, current_user.id) < 0:
                     flash("المرفقات لسا مش جاهزة (قرص التخزين)")
+        if act in ("item", "item_edit") and f.get("urgent") == "1" and not f.get("del"):
+            from .models import CutItem
+            no = f.get("medicine_no") if act == "item" else r.medicine_no
+            c = db.session.get(CutItem, no) if no else None
+            if c and c.until:            # an urgent request ends a postponement (not an N/A) (mohamad 15-12)
+                db.session.delete(c)
         db.session.commit()
         flash("انحفظ ✓")
     except (ValueError, KeyError):
