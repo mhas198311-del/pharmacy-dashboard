@@ -17,6 +17,7 @@ class User(UserMixin, db.Model):
     sub_order = db.Column(db.Integer)                      # substitutes' order
     invite_token = db.Column(db.String(40))                # sign-up link until registered
     off_days = db.Column(db.String(20))                    # substitute: weekdays not available, "4,5"
+    def_slot = db.Column(db.String(20))                    # default shift, e.g. "H2O A"
 
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
@@ -337,7 +338,7 @@ def migrate():
     from sqlalchemy import text, inspect
     have = {c["name"] for c in inspect(db.engine).get_columns("users")}
     add = {"kind": "VARCHAR(10)", "rate": "FLOAT", "sub_order": "INTEGER",
-           "invite_token": "VARCHAR(40)", "off_days": "VARCHAR(20)"}
+           "invite_token": "VARCHAR(40)", "off_days": "VARCHAR(20)", "def_slot": "VARCHAR(20)"}
     with db.engine.begin() as con:
         for col, typ in add.items():
             if col not in have:
@@ -359,6 +360,9 @@ def migrate():
         for col, typ in (("by_id", "INTEGER"), ("done", "BOOLEAN DEFAULT FALSE"), ("session_id", "INTEGER")):
             if col not in sn:
                 con.execute(text("ALTER TABLE supplier_notes ADD COLUMN %s %s" % (col, typ)))
+        if "reply_to" not in {c["name"] for c in inspect(db.engine).get_columns("chat_messages")}:
+            con.execute(text("ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER"))
+            con.execute(text("ALTER TABLE chat_messages ADD COLUMN deleted BOOLEAN DEFAULT FALSE"))
         if "members" not in {c["name"] for c in inspect(db.engine).get_columns("topics")}:
             con.execute(text("ALTER TABLE topics ADD COLUMN members VARCHAR(500)"))
         sr = {c["name"] for c in inspect(db.engine).get_columns("staff_requests")}
@@ -535,6 +539,16 @@ class ChatMessage(db.Model):
     user_id = db.Column(db.Integer)
     text = db.Column(db.String(1000), nullable=False)
     at = db.Column(db.DateTime, server_default=db.func.now())
+    reply_to = db.Column(db.Integer)                       # quoted message id
+    deleted = db.Column(db.Boolean, default=False)
+
+
+class ChatRead(db.Model):
+    """Last message a user has seen in a group (unread badge + blue ticks)."""
+    __tablename__ = "chat_reads"
+    user_id = db.Column(db.Integer, primary_key=True)
+    topic_id = db.Column(db.Integer, primary_key=True)
+    last_id = db.Column(db.Integer, default=0)
 
 
 class ArrivalCheck(db.Model):

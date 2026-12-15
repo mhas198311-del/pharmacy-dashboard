@@ -1,25 +1,32 @@
 {% set active = 'Community' %}{% include 'screens/_m_style.html' %}
+<style>
+  .wa-g{display:flex;gap:12px;align-items:center;padding:10px 16px;text-decoration:none;color:inherit;background:#fff;border-bottom:1px solid #EEF2F5}
+  .wa-g:active{background:#F0F4F7}
+  .wa-av{width:48px;height:48px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;font-weight:700}
+  .wa-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+  .wa-r{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .wa-n{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wa-p{font-size:13.5px;color:#667781;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .wa-t{font-size:12px;color:#667781;flex-shrink:0}
+  .wa-u .wa-t{color:#1FA855;font-weight:700}
+  .wa-c{min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#25D366;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;flex-shrink:0}
+</style>
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>مجتمع H2O</h1>
-    <form><input class="m-in" name="q" value="{{ q }}" placeholder="ابحث بكل الجلسات"></form></header>
-  <main class="m-main" style="gap:12px">
-    {% for tp in topics %}
-    <section style="display:flex;flex-direction:column;gap:6px">
-      <div class="m-row"><h2>{{ tp.t.name }}</h2></div>
-      {% for r in tp.rows %}
-      <a class="m-card" style="text-decoration:none;color:inherit;padding:10px 12px" href="{{ url_for('main.screen', name='Chat', s=r.s.id) }}">
-        <div class="m-row"><b style="font-size:14px">{{ r.s.title }}</b><span class="m-st {{ 'pending' if r.s.status=='open' else '' }}">{{ 'مفتوحة' if r.s.status=='open' else 'مسكّرة' }} · {{ r.n }}</span></div>
-        <span class="m-muted">{% if r.s.status=='closed' and r.s.decision %}شو تقرر: {{ r.s.decision }}{% elif r.last %}{{ names.get(r.last.user_id,'') }}: {{ r.last.text[:60] }}{% endif %}</span>
-      </a>
-      {% endfor %}
-      <form method="post" action="{{ url_for('community.save') }}" style="display:flex;gap:6px">
-        <input type="hidden" name="act" value="session"><input type="hidden" name="topic" value="{{ tp.t.id }}">
-        <input class="m-in" name="title" placeholder="+ جلسة جديدة بـ{{ tp.t.name }}" required style="height:36px;font-size:14px"><button class="m-btn" style="width:auto;padding:0 14px;height:36px">فتح</button>
-      </form>
-    </section>
-    {% endfor %}
-    {% if is_admin %}<form method="post" action="{{ url_for('community.save') }}" style="display:flex;gap:6px"><input type="hidden" name="act" value="topic"><input class="m-in" name="name" placeholder="+ موضوع رئيسي جديد" required style="height:36px"><button class="m-btn sec" style="width:auto;padding:0 14px;height:36px">إضافة</button></form>{% endif %}
+    <form><input class="m-in" name="q" value="{{ q }}" placeholder="ابحث بالمجموعات والرسائل"></form></header>
+  <main class="m-main" style="padding:0;gap:0;background:#fff">
+    {% set cols = ['#1F7A8C','#B5481F','#6A4C93','#2E7D32','#C2185B','#7A4F00','#1565C0'] %}
+    {% for g in groups %}
+    <a class="wa-g {{ 'wa-u' if g.unread }}" href="{{ url_for('main.screen', name='Chat', t=g.t.id) }}">
+      <span class="wa-av" style="background:{{ cols[g.t.id % 7] }}">{{ g.t.name[:1] }}</span>
+      <span class="wa-b">
+        <span class="wa-r"><span class="wa-n">{{ g.t.name }}</span><span class="wa-t">{{ g.when }}</span></span>
+        <span class="wa-r"><span class="wa-p">{{ g.prev or 'ما في رسائل لسا' }}</span>{% if g.unread %}<span class="wa-c">{{ g.unread }}</span>{% endif %}</span>
+      </span>
+    </a>
+    {% else %}<p class="m-muted" style="padding:16px">{{ 'ما في نتائج' if q else 'ما في مجموعات إلك لسا' }}</p>{% endfor %}
+    {% if is_admin %}<p class="m-muted" style="padding:12px 16px;font-size:12.5px">المجموعات وأعضاؤها من إعدادات الكمبيوتر ← النقاش</p>{% endif %}
   </main>
   {% if is_admin %}{% include 'screens/_admin_nav.html' %}{% else %}{% include 'screens/_staff_nav.html' %}{% endif %}
 </div>

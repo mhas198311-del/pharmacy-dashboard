@@ -61,7 +61,10 @@
         clearInterval(tick); st.getTracks().forEach(function (x) { x.stop(); });
         var type = rec.mimeType || 'audio/webm', ext = /mp4|aac/.test(type) ? '.m4a' : /ogg/.test(type) ? '.ogg' : '.webm';
         rec = null; btn.textContent = '🎤'; btn.classList.remove('on');
-        if (chunks.length) put(b, new File(chunks, 'voice-' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + ext, {type: type.split(';')[0]}));
+        if (chunks.length) {
+          put(b, new File(chunks, 'voice-' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + ext, {type: type.split(';')[0]}));
+          if (b.closest('[data-send]')) b.closest('form').submit();   // chat: a voice note goes out at once, like WhatsApp
+        }
       };
       rec.start(); btn.classList.add('on');
       tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); btn.textContent = '⏹ ' + Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }, 500);

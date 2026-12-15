@@ -203,11 +203,12 @@ def screen_ctx(name):
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
         ctx["slot_times"] = slot_times()
-        if request.args.get("sec") == "chat":
-            from .models import Topic
+        if request.args.get("sec", "emp") in ("chat", "emp"):
+            from .models import Topic, ChatSession
             from . import community
             community.ensure_topics()
             ctx["topics_all"] = Topic.query.order_by(Topic.id).all()
+            ctx["topics_used"] = {s.topic_id for s in ChatSession.query.all()}
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
         if request.args.get("sec") == "wh":
             from . import filing, galaxy
@@ -357,6 +358,22 @@ def employee_save():
             u.active = f["active"] == "1"
         if f.get("reinvite"):
             u.invite_token = secrets.token_urlsafe(16)
+        if "def_slot" in f:
+            u.def_slot = f["def_slot"] if f["def_slot"] in SLOTS else None
+        if f.get("grp_sent"):                                  # the employee's groups (topic members)
+            from .models import Topic
+            db.session.flush()
+            on = set(f.getlist("grp"))
+            staff_ids = [x.id for x in User.query.filter_by(role="staff", active=True)]
+            for t in Topic.query.all():
+                mem = [int(m) for m in (t.members or "").split(",") if m.isdigit()]
+                if str(t.id) in on and mem and u.id not in mem:
+                    mem.append(u.id)
+                elif str(t.id) not in on:
+                    mem = [m for m in (mem or staff_ids) if m != u.id]
+                    if not mem:
+                        mem = [0]                              # nobody but the management
+                t.members = ",".join(map(str, mem))[:500] or None
         db.session.commit()
     except (ValueError, KeyError):
         db.session.rollback()
@@ -444,6 +461,15 @@ def shift_save():
                 if (d, s.slot) not in have and d not in holidays():
                     db.session.add(Shift(day=d, slot=s.slot, user_id=s.replaces or s.user_id,
                                          start=s.start, end=s.end))
+            if not prev:                                       # nothing last week: use each employee's default shift
+                times = slot_times()
+                for u in User.query.filter(User.active.is_(True), User.def_slot.isnot(None)).order_by(User.id):
+                    for i in range(7):
+                        d = w + timedelta(days=i)
+                        if (d, u.def_slot) not in have and d not in holidays():
+                            have.add((d, u.def_slot))
+                            st, en = times.get(u.def_slot, ("08:00", "14:00"))
+                            db.session.add(Shift(day=d, slot=u.def_slot, user_id=u.id, start=st, end=en))
         else:
             d = date.fromisoformat(f["day"])
             s = Shift.query.filter_by(day=d, slot=f["slot"]).first()

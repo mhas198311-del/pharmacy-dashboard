@@ -39,6 +39,8 @@ def create_app():
     app.register_blueprint(sbp)
     from .community import cbp
     app.register_blueprint(cbp)
+    from .community import unread_total
+    app.jinja_env.globals["chat_unread"] = unread_total
     from . import attach
     app.register_blueprint(attach.abp)
     app.jinja_env.globals["atts"] = attach.of
