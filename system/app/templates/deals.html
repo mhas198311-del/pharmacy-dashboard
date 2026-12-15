@@ -1,10 +1,8 @@
-{# ℹ️ popup body: bonuses / discounts of one item, last 12 months #}
-{% if rows %}<table style="width:100%;border-collapse:collapse;font-size:13px">
-<thead><tr style="color:#4A5D6E"><th style="text-align:right;padding:4px">التاريخ</th><th style="text-align:right;padding:4px">المورد</th><th style="padding:4px">الكمية</th><th style="padding:4px">البونص / الخصم</th><th style="padding:4px">السعر</th></tr></thead>
+{# ℹ️ popup body: bonuses / discounts of one item, last 12 months (date, supplier, bonus only — mohamad 16-12) #}
+{% if rows %}<table style="width:100%;border-collapse:collapse;font-size:13.5px">
+<thead><tr style="color:#4A5D6E"><th style="text-align:right;padding:4px">التاريخ</th><th style="text-align:right;padding:4px">المورد</th><th style="padding:4px">البونص / الخصم</th></tr></thead>
 <tbody>{% for r in rows %}<tr style="border-top:1px solid #EEF2F5">
-<td style="padding:5px 4px;white-space:nowrap" dir="ltr">{{ r.date[8:10] }}/{{ r.date[5:7] }}/{{ r.date[:4] }}</td>
-<td style="padding:5px 4px;text-align:right">{{ r.agent }}<div style="font-size:11px;color:#6B7C8C">{{ r.branch }}</div></td>
-<td style="padding:5px 4px;text-align:center">{{ r.qty|round|int }}</td>
-<td style="padding:5px 4px;text-align:center;font-weight:700;color:#1F6B3A" dir="ltr">{% if r.bonus %}{{ r.qty|round|int }}+{{ r.bonus|round|int }}{% endif %}{% if r.bonus and r.disc %} · {% endif %}{% if r.disc %}{{ '%g'|format(r.disc|round(2)) }}%{% endif %}</td>
-<td style="padding:5px 4px;text-align:center">{{ '%.3f'|format(r.price) }}</td></tr>{% endfor %}</tbody></table>
+<td style="padding:6px 4px;white-space:nowrap" dir="ltr">{{ r.date[8:10] }}/{{ r.date[5:7] }}/{{ r.date[:4] }}</td>
+<td style="padding:6px 4px;text-align:right">{{ r.agent }}</td>
+<td style="padding:6px 4px;text-align:center;font-weight:700;color:#1F6B3A" dir="ltr">{% if r.bonus %}{{ r.qty|round|int }}+{{ r.bonus|round|int }}{% endif %}{% if r.bonus and r.disc %} · {% endif %}{% if r.disc %}{{ '%g'|format(r.disc|round(2)) }}%{% endif %}</td></tr>{% endfor %}</tbody></table>
 {% else %}<p style="margin:6px 0;color:#6B7C8C">ما في بونص ولا خصم على هاد الصنف بآخر سنة</p>{% endif %}
