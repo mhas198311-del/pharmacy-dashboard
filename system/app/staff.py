@@ -240,6 +240,7 @@ def screen_ctx(name):
             ctx["fl_list"] = [(f, [n for _k, n in sorted(v)]) for f, v in sorted(byf.items())]
     elif name == "PCStaff":
         advance_offers()
+        ctx["today"] = today
         ctx["tab"] = request.args.get("tab", "shifts")
         try:
             ws = week_start(date.fromisoformat(request.args.get("w", "")))
@@ -276,7 +277,8 @@ def screen_ctx(name):
         slots = {s.slot for s in mine if s.day == today}
         q = StaffNote.query.filter(
             ((StaffNote.target_kind == "user") & (StaffNote.target == str(me.id))) |
-            ((StaffNote.target_kind == "slot") & (StaffNote.target.in_(slots or {"-"}))))
+            ((StaffNote.target_kind == "slot") & (StaffNote.target.in_(slots or {"-"}))
+             & ((StaffNote.day == today) | StaffNote.day.is_(None))))
         ctx["my_notes"] = q.order_by(StaffNote.at.desc()).limit(50).all()
         ctx["my_reqs"] = StaffRequest.query.filter_by(user_id=me.id).order_by(StaffRequest.at.desc()).limit(20).all()
         ctx["alt"] = {r.id: alt_days(me.id, today) for r in ctx["my_reqs"] if r.status == "nosub"}
@@ -546,7 +548,13 @@ def note():
         kind = f.get("target_kind", "admin")
         if kind not in ("admin", "slot", "user"):
             kind = "admin"
-        db.session.add(StaffNote(target_kind=kind, target=f.get("target", ""), text=text,
+        day = None
+        if kind == "slot":
+            try:
+                day = date.fromisoformat(f.get("day", ""))
+            except ValueError:
+                day = amman_now().date()
+        db.session.add(StaffNote(target_kind=kind, target=f.get("target", ""), text=text, day=day,
                                  by_id=current_user.id))
         db.session.commit()
     return _back(f.get("back", "StaffNotes"), tab=f.get("tab", ""))

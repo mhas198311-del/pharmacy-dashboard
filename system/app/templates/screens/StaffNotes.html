@@ -6,9 +6,9 @@
     <details class="m-card"><summary>+ ملاحظة جديدة</summary>
       <form method="post" action="{{ url_for('staff.note') }}">
         <input type="hidden" name="back" value="StaffNotes">
-        <select class="m-in" name="target_kind" onchange="var f=this.form;['admin','slot','user'].forEach(function(k){var e=f.querySelector('[data-k='+k+']');e.style.display=k==f.target_kind.value?'':'none';e.disabled=k!=f.target_kind.value;})"><option value="admin">للإدارة</option><option value="slot">للشفت</option><option value="user">لموظف</option></select>
+        <select class="m-in" name="target_kind" onchange="var f=this.form;['admin','slot','user'].forEach(function(k){var e=f.querySelector('[data-k='+k+']');var on=k==f.target_kind.value;e.style.display=on?(k=='slot'?'flex':''):'none';(e.tagName=='DIV'?e.querySelectorAll('select,input'):[e]).forEach(function(x){x.disabled=!on});})"><option value="admin">للإدارة</option><option value="slot">للشفت</option><option value="user">لموظف</option></select>
         <select class="m-in" name="target" data-k="admin">{% for u in admins %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
-        <select class="m-in" name="target" data-k="slot" style="display:none" disabled>{% for s in slots %}<option>{{s}}</option>{% endfor %}</select>
+        <div data-k="slot" style="display:none;gap:8px"><select class="m-in" name="target" style="flex:1" disabled>{% for s in slots %}<option>{{s}}</option>{% endfor %}</select><input class="m-in" type="date" name="day" value="{{ today.isoformat() }}" min="{{ today.isoformat() }}" style="flex:1" disabled></div>
         <select class="m-in" name="target" data-k="user" style="display:none" disabled>{% for u in colleagues %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select>
         <textarea class="m-in" name="text" required style="height:80px;padding:8px" placeholder="اكتب الملاحظة"></textarea>
         <button class="m-btn">ابعت</button>
@@ -17,14 +17,14 @@
     <h2>إلي وللشفت</h2>
     {% for n in my_notes %}
     <div class="m-card" style="{{ 'border-color:#1572A8' if not n.read_at }}">
-      <div class="m-row"><span class="m-tag">من {{ names.get(n.by_id,'') }} · {{ 'للشفت ' ~ n.target if n.target_kind=='slot' else 'إلك' }}</span><span class="m-muted">{{ n.at.strftime('%d/%m %H:%M') if n.at }}</span></div>
+      <div class="m-row"><span class="m-tag">من {{ names.get(n.by_id,'') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span class="m-muted">{{ n.at.strftime('%d/%m %H:%M') if n.at }}</span></div>
       <span style="font-size:15px;line-height:1.6">{{ n.text }}</span>
       {% if not n.read_at %}<form method="post" action="{{ url_for('staff.note_read') }}"><input type="hidden" name="id" value="{{n.id}}"><button class="m-btn sec" style="height:34px;font-size:13px;width:auto;padding:0 14px">قرأت ✓</button></form>{% endif %}
     </div>
     {% else %}<div class="m-muted">ما في ملاحظات</div>{% endfor %}
     <h2>مني</h2>
     {% for n in sent_notes %}
-    <div class="m-card"><div class="m-row"><span class="m-tag">{% if n.target_kind=='admin' %}للإدارة{{ ' · ' ~ names.get(n.target|int, '') if n.target and n.target.isdigit() }}{% elif n.target_kind=='slot' %}للشفت {{ n.target }}{% else %}لـ{{ names.get(n.target|int, '') }}{% endif %}</span><span class="m-muted">{{ n.at.strftime('%d/%m') if n.at }}</span></div>
+    <div class="m-card"><div class="m-row"><span class="m-tag">{% if n.target_kind=='admin' %}للإدارة{{ ' · ' ~ names.get(n.target|int, '') if n.target and n.target.isdigit() }}{% elif n.target_kind=='slot' %}للشفت {{ n.target }}{{ ' · ' ~ n.day.strftime('%d/%m') if n.day }}{% else %}لـ{{ names.get(n.target|int, '') }}{% endif %}</span><span class="m-muted">{{ n.at.strftime('%d/%m') if n.at }}</span></div>
       <span>{{ n.text }}</span>{% if n.read_at %}<span class="m-muted" style="color:#1F6B3A">انقرأت ✓</span>{% endif %}</div>
     {% else %}<div class="m-muted">ما بعتت ملاحظات</div>{% endfor %}
   </main>

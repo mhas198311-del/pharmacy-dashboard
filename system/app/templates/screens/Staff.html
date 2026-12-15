@@ -27,7 +27,7 @@
     <section style="display:flex;flex-direction:column;gap:8px">
       <h2>ملاحظات إلك</h2>
       {% for n in my_notes[:3] %}
-      <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ 'للشفت ' ~ n.target if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span></div>
+      <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span></div>
       {% else %}<div class="m-muted">ما في ملاحظات جديدة</div>{% endfor %}
     </section>
     <details class="m-card"><summary>ملاحظة عن مورد / مندوب</summary>

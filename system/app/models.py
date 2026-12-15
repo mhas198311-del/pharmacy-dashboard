@@ -249,6 +249,7 @@ class StaffNote(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     target_kind = db.Column(db.String(8), nullable=False)  # slot | user | admin
     target = db.Column(db.String(30))                       # slot name or user id
+    day = db.Column(db.Date)                                # a shift note: that shift on this day only (15-12)
     text = db.Column(db.String(500), nullable=False)
     by_id = db.Column(db.Integer)
     at = db.Column(db.DateTime, server_default=db.func.now())
@@ -349,6 +350,8 @@ def migrate():
         ir = {c["name"] for c in inspect(db.engine).get_columns("item_requests")}
         if "mode" not in ir:
             con.execute(text("ALTER TABLE item_requests ADD COLUMN mode VARCHAR(10) DEFAULT 'regular'"))
+        if "day" not in {c["name"] for c in inspect(db.engine).get_columns("staff_notes")}:
+            con.execute(text("ALTER TABLE staff_notes ADD COLUMN day DATE"))
         for col, typ in (("phone", "VARCHAR(30)"), ("note", "VARCHAR(300)")):
             if col not in ir:
                 con.execute(text("ALTER TABLE item_requests ADD COLUMN %s %s" % (col, typ)))

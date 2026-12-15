@@ -121,8 +121,9 @@
       {% else %}
         <form method="post" action="{{ url_for('staff.note') }}" class="st" style="display:flex;gap:6px;padding:10px 14px;align-items:center">
           <input type="hidden" name="back" value="PCStaff"><input type="hidden" name="tab" value="notes">
-          <select name="target_kind" onchange="this.form.target.innerHTML=this.value=='slot'?document.getElementById('st-slots').innerHTML:document.getElementById('st-users').innerHTML"><option value="slot">لشفت</option><option value="user">لموظف</option></select>
+          <select name="target_kind" onchange="this.form.target.innerHTML=this.value=='slot'?document.getElementById('st-slots').innerHTML:document.getElementById('st-users').innerHTML;this.form.day.style.display=this.value=='slot'?'':'none'"><option value="slot">لشفت</option><option value="user">لموظف</option></select>
           <select name="target">{% for s in slots %}<option>{{s}}</option>{% endfor %}</select>
+          <input type="date" name="day" value="{{ today.isoformat() }}" title="يوم الشفت">
           <input name="text" placeholder="الملاحظة" required style="flex-grow:1">
           <button class="st-b">ابعت</button>
         </form>
@@ -134,7 +135,7 @@
           <tbody>
           {% for n in notes %}
           <tr><td>{{ n.at.strftime('%d/%m %H:%M') if n.at }}</td><td>{{ nm.get(n.by_id, '') }}</td>
-            <td>{{ n.target if n.target_kind=='slot' else (('الإدارة' ~ (' · ' ~ nm.get(n.target|int, '') if n.target and n.target.isdigit() else '')) if n.target_kind=='admin' else nm.get(n.target|int, '')) }}</td>
+            <td>{{ (n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else (('الإدارة' ~ (' · ' ~ nm.get(n.target|int, '') if n.target and n.target.isdigit() else '')) if n.target_kind=='admin' else nm.get(n.target|int, '')) }}</td>
             <td style="text-align:right">{{ n.text }}</td><td>{% if n.read_at %}✓{% elif n.target_kind=='admin' %}<form method="post" action="{{ url_for('staff.note_read') }}"><input type="hidden" name="id" value="{{n.id}}"><button class="st-b">قرأت</button></form>{% endif %}</td></tr>
           {% else %}<tr><td colspan="5" style="color:#6B7C8C">ما في ملاحظات</td></tr>{% endfor %}
           </tbody>
