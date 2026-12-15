@@ -5,7 +5,11 @@
   <main class="m-main" style="gap:8px">
     {% for r in rets %}
     <div class="m-card"><div class="m-row"><b>{{ r.agent }}</b><b style="color:#0B3C5D">{{ '%.3f'|format(r.total) }}</b></div>
-      <span class="m-muted">رقم {{ r.number }} · {{ r.date }} · {{ r.branch }} · {{ r.days }} يوم</span></div>
+      <span class="m-muted">رقم {{ r.number }} · {{ r.date }} · {{ r.branch }} · {{ r.days }} يوم</span>
+      <form method="post" action="{{ url_for('main.returns_send') }}" target="_blank" style="display:flex;gap:6px;margin:4px 0 0">
+        {% for k in ['agent','number','date','branch'] %}<input type="hidden" name="{{ k }}" value="{{ r[k] }}">{% endfor %}<input type="hidden" name="total" value="{{ '%.3f'|format(r.total) }}">
+        {% if not reps.get(r.agent) %}<input class="m-in" name="phone" required placeholder="رقم المندوب (بينحفظ)" dir="ltr" inputmode="tel" style="height:36px;font-size:14px">{% endif %}
+        <button class="m-btn" data-real style="background:#1F8A4C;height:36px;{{ 'width:auto;padding:0 14px' if not reps.get(r.agent) }}">أرسل التفاصيل للمندوب</button></form></div>
     {% else %}<div class="m-muted">ما في مرتجعات أولية معلقة</div>{% endfor %}
   </main>
   {% include 'screens/_admin_nav.html' %}

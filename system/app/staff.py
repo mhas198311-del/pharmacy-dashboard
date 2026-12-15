@@ -209,6 +209,9 @@ def screen_ctx(name):
             community.ensure_topics()
             ctx["topics_all"] = Topic.query.order_by(Topic.id).all()
             ctx["topics_used"] = {s.topic_id for s in ChatSession.query.all()}
+        if request.args.get("sec") == "msgs":
+            from . import msgs
+            ctx["msg_texts"] = [(k, t, msgs.raw(k), f, d) for k, (t, d, f) in msgs.TEXTS.items()]
         ctx["base_url"] = request.host_url.rstrip("/").replace("http://h2o", "https://h2o")
         if request.args.get("sec") == "wh":
             from . import filing, galaxy

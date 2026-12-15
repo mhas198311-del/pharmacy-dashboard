@@ -19,7 +19,7 @@
     <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #0B3C5D">الإعدادات</h1>
     <div style="display: flex; gap: 16px; flex-grow: 1; min-height: 0">
       <style>
-        .ps-tab{background:#FFFFFF;border:1px solid #D5E2EC;border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:1px;text-decoration:none}
+        .ps-tab{background:#FFFFFF;border:1px solid #D5E2EC;border-radius:10px;padding:6px 12px;display:flex;flex-direction:column;gap:1px;text-decoration:none}
         .ps-tab.on{border-color:#1572A8;box-shadow:0 0 0 2px #E3F1FA}
         .ps-tab b{font-weight:700;color:#0B3C5D;font-size:14px}.ps-tab i{font-style:normal;font-size:11.5px;color:#4A5D6E}
         .ps th{padding:7px 6px;font-size:12px;font-weight:600;color:#4A5D6E;background:#F8FBFD;text-align:right;position:sticky;top:0}
@@ -30,8 +30,8 @@
         .ps-wa{background:#1F8A4C;color:#fff;border-radius:7px;padding:5px 9px;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap}
       </style>
       {% set sec = request.args.get('sec','emp') %}
-      <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 7px">
-        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('notes','ملاحظات الموردين','عناوين الملاحظات: إضافة، تعديل، حذف'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المجموعات وأعضاء كل مجموعة')] %}
+      <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0">
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('notes','ملاحظات الموردين','عناوين الملاحظات: إضافة، تعديل، حذف'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المجموعات وأعضاء كل مجموعة'),('msgs','رسائل الواتس اب','صيغة كل رسالة بتنبعت من النظام')] %}
         <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
         {% endfor %}
       </aside>
@@ -70,10 +70,10 @@
                 {% for t in topics_all %}{% set mem = (t.members or '').split(',') %}<label style="font-size:13px"><input type="checkbox" form="e{{u.id}}" name="grp" value="{{ t.id }}" onchange="this.form.submit()" {{ 'checked' if not t.members or (u.id|string) in mem }}> {{ t.name }}</label>{% endfor %}</div></details>{% endif %}</td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="active"><option value="1">نعم</option><option value="0" {{'selected' if not u.active}}>موقوف</option></select></td>
             <td>{% if u.registered %}<span style="color:#2E7D32;font-size:12.5px;font-weight:600">مسجّل ✓</span>
-              {% if u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}<a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ ('أهلاً ' ~ u.name ~ '، هاد رابط تختار فيه كلمة سر جديدة لنظام H2O: ' ~ link)|urlencode }}">ابعت رابط كلمة السر</a>
+              {% if u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}<a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ wa_text('reset', **{'الاسم': u.name, 'الرابط': link})|urlencode }}">ابعت رابط كلمة السر</a>
               {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">نسي كلمة السر</button>{% endif %}
               {% elif u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}
-              <a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ ('أهلاً ' ~ u.name ~ '، هاد رابط تسجيلك بنظام H2O: ' ~ link)|urlencode }}">ابعت رابط التسجيل</a>
+              <a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ wa_text('invite', **{'الاسم': u.name, 'الرابط': link})|urlencode }}">ابعت رابط التسجيل</a>
               {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">رابط جديد</button>{% endif %}</td>
           </tr>
           {% endfor %}
@@ -156,6 +156,23 @@
               {% for u in emps if u.role == 'staff' %}<label style="font-size:13px;white-space:nowrap"><input type="checkbox" name="m" value="{{ u.id }}" {{ 'checked' if (u.id|string) in mem }}> {{ u.name }}</label>{% endfor %}</form></td>
             <td><button form="tp{{ t.id }}" class="ps-btn">حفظ</button></td></tr>
           {% endfor %}</tbody></table>
+        </div>
+      {% elif sec == 'msgs' %}
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">رسائل الواتس اب</h2>
+        <p style="margin:0;font-size:13px;color:#4A5D6E">عدّل نص أي رسالة واكبس حفظ. الكلمات اللي بين { } النظام بيعبّيها لحاله: انسخها زي ما هي (كبسة عليها بتضيفها مكان المؤشر). «الأصلي» برجّع النص الأول.</p>
+        <div style="flex-grow:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px">
+        {% for k, title, val, fields, dflt in msg_texts %}
+        <form method="post" action="{{ url_for('main.settings_msgs') }}" style="background:#F5F9FC;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin:0">
+          <input type="hidden" name="key" value="{{ k }}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:#0B3C5D">{{ title }}</b>{% if val != dflt %}<span style="font-size:12px;color:#7A4F00">معدّلة</span>{% endif %}</div>
+          <textarea name="text" rows="{{ [val.count('\n') + 1, 2]|max }}" style="width:100%;box-sizing:border-box;border:1px solid #D5E2EC;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;line-height:1.6;resize:vertical">{{ val }}</textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            {% for fl in fields %}<button type="button" onclick="var t=this.form.text,p=t.selectionStart||t.value.length;t.value=t.value.slice(0,p)+'{'+'{{ fl }}'+'}'+t.value.slice(t.selectionEnd||p);t.focus()" style="border:1px solid #BFD6E6;background:#fff;border-radius:12px;padding:2px 10px;font:inherit;font-size:12.5px;color:#1572A8;cursor:pointer">{ {{- fl -}} }</button>{% endfor %}
+            <span style="flex:1"></span>
+            {% if val != dflt %}<button name="reset" value="1" class="ps-btn" style="background:#5B6B7A">الأصلي</button>{% endif %}
+            <button class="ps-btn">حفظ</button></div>
+        </form>
+        {% endfor %}
         </div>
       {% elif sec == 'ins' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">التأمين</h2>

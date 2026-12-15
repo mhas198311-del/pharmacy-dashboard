@@ -555,6 +555,47 @@ def settings_note_kinds():
     return redirect(url_for("main.screen", name="PCSettings", sec="notes"))
 
 
+@bp.route("/returns/send", methods=["POST"])
+@login_required
+def returns_send():
+    """Send a preliminary return's details to the supplier's rep (number asked once, then kept)."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import msgs
+    from .models import Setting
+    f = request.form
+    key = "rep:" + f["agent"]
+    ph = re.sub(r"[^\d]", "", f.get("phone", ""))
+    if ph:
+        db.session.merge(Setting(key=key, value=ph))
+        db.session.commit()
+    rep = db.session.get(Setting, key)
+    return redirect(msgs.link(rep.value if rep else "", msgs.text("returns", **{
+        "المورد": f["agent"], "الرقم": f.get("number", ""), "التاريخ": f.get("date", ""),
+        "الفرع": f.get("branch", ""), "المبلغ": f.get("total", "")})))
+
+
+@bp.route("/settings/msgs", methods=["POST"])
+@login_required
+def settings_msgs():
+    if current_user.role != "admin":
+        abort(403)
+    from . import msgs
+    from .models import Setting
+    f = request.form
+    k = f.get("key")
+    if k in msgs.TEXTS:
+        st = db.session.get(Setting, "msg:" + k)
+        if f.get("reset") or not (f.get("text") or "").strip():
+            if st:
+                db.session.delete(st)
+        else:
+            db.session.merge(Setting(key="msg:" + k, value=f["text"].replace("\r\n", "\n")[:2000]))
+        db.session.commit()
+        flash("انحفظ ✓")
+    return redirect(url_for("main.screen", name="PCSettings", sec="msgs"))
+
+
 @bp.route("/cheques/print", methods=["GET", "POST"])
 @login_required
 def cheque_print():
@@ -1136,6 +1177,8 @@ def _admin_ctx(name):
                          "branch": "Pharmacity" if str(d.get("COST_CENTER")) == "1" else "H2O"})
         ctx["rets"] = sorted(rets, key=lambda r: r["date"])
         ctx["ret_name"] = names.get(a, "")
+        from .models import Setting
+        ctx["reps"] = {st.key[4:]: st.value for st in Setting.query.filter(Setting.key.like("rep:%"))}
     elif name == "AdminOrders":
         from . import orders as _o
         _d, _n, ctx["reps"] = _drafts()
@@ -1333,13 +1376,12 @@ def order_send():
         db.session.merge(Setting(key="rep:" + wh, value=phone))
     db.session.commit()
     if f.get("wa") and lines:
+        from . import msgs
         rep = db.session.get(Setting, "rep:" + wh)
-        ph = (rep.value if rep else "").strip()
-        ph = ("962" + ph[1:]) if ph.startswith("0") else ph
-        body = "\n".join("%s × %d%s" % (l.wh_name or l.name, l.qty, (" + %s بونص" % l.bonus) if l.bonus else "")
+        body = "\n".join(msgs.text("order_line", **{"الصنف": l.wh_name or l.name, "الكمية": l.qty,
+                                                    "البونص": msgs.text("order_bonus", **{"البونص": l.bonus}) if l.bonus else ""})
                          for l in lines)
-        msg = "صيدلية H2O - طلبية %s\n%s\n\nالرجاء تسجيل هذه الطلبية في أسرع وقت" % (wh, body)
-        return redirect("https://wa.me/%s?text=%s" % (ph, quote(msg)))
+        return redirect(msgs.link(rep.value if rep else "", msgs.text("order", **{"المورد": wh, "الأصناف": body})))
     flash("تأكدت طلبية %s ✓" % wh)
     return _orders_back(f.get("tab", "orders"))
 
@@ -1665,12 +1707,11 @@ def _postpone_wa(c):
     from . import galaxy
     from .models import Setting
     name = dict(galaxy.agents_list()).get(c.agent_no, c.agent_no)
+    from . import msgs
     rep = db.session.get(Setting, "rep:" + name)
-    ph = (rep.value if rep else "").strip()
-    ph = ("962" + ph[1:]) if ph.startswith("0") else ph
-    msg = ("صيدلية H2O - طلب تأجيل شيك\nرقم الشيك: %s\nالمبلغ: %.2f\nالاستحقاق: %s\nبدنا نأجله لحد: %s"
-           % (c.number, c.amount, c.due_date.strftime("%d/%m/%Y"), c.ask_date.strftime("%d/%m/%Y")))
-    return "https://wa.me/%s?text=%s" % (ph, quote(msg))
+    return msgs.link(rep.value if rep else "", msgs.text("postpone", **{
+        "رقم الشيك": c.number, "المبلغ": "%.2f" % c.amount, "الاستحقاق": c.due_date.strftime("%d/%m/%Y"),
+        "التاريخ الجديد": c.ask_date.strftime("%d/%m/%Y"), "المورد": name}))
 
 
 @bp.route("/home/task", methods=["POST"])

@@ -324,7 +324,7 @@ class Setting(db.Model):
     """Small key/value settings (e.g. current bank balance)."""
     __tablename__ = "settings"
     key = db.Column(db.String(64), primary_key=True)
-    value = db.Column(db.String(255))
+    value = db.Column(db.Text)
 
 
 @login_manager.user_loader
@@ -360,6 +360,9 @@ def migrate():
         for col, typ in (("by_id", "INTEGER"), ("done", "BOOLEAN DEFAULT FALSE"), ("session_id", "INTEGER")):
             if col not in sn:
                 con.execute(text("ALTER TABLE supplier_notes ADD COLUMN %s %s" % (col, typ)))
+        if db.engine.dialect.name == "postgresql" and [c for c in inspect(db.engine).get_columns("settings")
+                                                        if c["name"] == "value" and getattr(c["type"], "length", None)]:
+            con.execute(text("ALTER TABLE settings ALTER COLUMN value TYPE TEXT"))   # long WhatsApp texts
         if "reply_to" not in {c["name"] for c in inspect(db.engine).get_columns("chat_messages")}:
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER"))
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN deleted BOOLEAN DEFAULT FALSE"))
