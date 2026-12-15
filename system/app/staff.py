@@ -291,7 +291,7 @@ def screen_ctx(name):
             from .models import ExcludedItem
             from .routes import _supply, _cut  # noqa
             sup = _supply()
-            ctx["cut"] = set(_cut())
+            ctx["cut"] = _cut()
             from .routes import req_state
             from .models import OrderLine
             lines = OrderLine.query.filter(OrderLine.status != "cancelled").all()
