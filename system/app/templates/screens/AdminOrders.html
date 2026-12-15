@@ -3,12 +3,13 @@
   .ao-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .ao-dots{display:flex;gap:6px}
   .ao-dot{border:0;border-radius:12px;height:24px;min-width:34px;padding:0 8px;font:inherit;font-size:12px;font-weight:700;color:#fff;cursor:pointer;opacity:.95}
-  .ao-dot.red{background:#D93838}.ao-dot.yellow{background:#E0B000}.ao-dot.orange{background:#EE8A1E}
+  .ao-dot.red{background:#D93838}.ao-dot.yellow{background:#E0B000}.ao-dot.orange{background:#EE8A1E}.ao-dot.green{background:#1F8A4C}
   .ao-dot.off{opacity:.3}
   .ao-sec{font-size:13px;font-weight:700;color:#0B3C5D;margin-top:2px}
   .ao-card{background:#fff;border:1px solid #D5E2EC;border-radius:14px;overflow:hidden}
   .ao-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:#F5F9FC;border-bottom:1px solid #E3ECF3}
-  .ao-top.red{background:#FDECEC}.ao-top.yellow{background:#FFF6CC}.ao-top.orange{background:#FFE9D2}
+  .ao-top.red{background:#FBDADA}.ao-top.yellow{background:#FFF0B3}.ao-top.orange{background:#FFDDB8}.ao-top.green{background:#D6F0DF}
+  .ao-card[data-c=red]{border-inline-start:5px solid #D93838}.ao-card[data-c=yellow]{border-inline-start:5px solid #E0B000}.ao-card[data-c=orange]{border-inline-start:5px solid #EE8A1E}.ao-card[data-c=green]{border-inline-start:5px solid #1F8A4C}
   .ao-top b{font-size:14px;color:#10263A}
   .ao-l{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #EEF3F7;font-size:13px}
   .ao-l:first-of-type{border-top:0}
@@ -32,16 +33,16 @@
 </style>
 <div class="m-root" dir="rtl">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  {% set cnt = {'red': 0, 'yellow': 0, 'orange': 0} %}{% for g in arrivals %}{% set _ = cnt.update({g.color: cnt[g.color] + 1}) %}{% endfor %}
+  {% set cnt = {'green': drafts|length, 'red': 0, 'yellow': 0, 'orange': 0} %}{% for g in arrivals %}{% set _ = cnt.update({g.color: cnt[g.color] + 1}) %}{% endfor %}
   <header class="m-head">
     <div class="ao-h"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> الطلبيات</h1>
-      <div class="ao-dots" dir="ltr">{% for c, t in [('red', 'متأخرة'), ('yellow', 'بالطريق'), ('orange', 'فيها خلل')] %}<button type="button" class="ao-dot {{ c }}" data-c="{{ c }}" title="{{ t }}" onclick="aoF(this)">{{ cnt[c] }}</button>{% endfor %}</div></div>
+      <div class="ao-dots" dir="ltr">{% for c, t in [('green', 'لسا ما تأكدت'), ('red', 'متأخرة'), ('yellow', 'بالطريق'), ('orange', 'فيها خلل')] %}<button type="button" class="ao-dot {{ c }}" data-c="{{ c }}" title="{{ t }}" onclick="aoF(this)">{{ cnt[c] }}</button>{% endfor %}</div></div>
   </header>
   <main class="m-main" style="gap:10px">
-    {% if drafts %}<div class="ao-sec">بانتظار التأكيد</div>{% endif %}
+    {% if drafts %}<div class="ao-sec" data-k="g">بانتظار التأكيد</div>{% endif %}
     {% for d in drafts %}{% set rep = reps.get(d.wh) %}
-    <section class="ao-card ao-dr">
-      <div class="ao-top{{ ' red' if d.stale }}"><span><b>{{ d.wh }}</b> <span class="m-muted" style="{{ 'color:#C62828' if d.stale }}">· من {{ d.first.strftime('%d/%m') }}</span></span>
+    <section class="ao-card ao-s" data-c="green">
+      <div class="ao-top green"><span><b>{{ d.wh }}</b> <span class="m-muted" style="{{ 'color:#C62828' if d.stale }}">· من {{ d.first.strftime('%d/%m') }}</span></span>
         <form method="post" action="{{ url_for('main.order_line') }}" style="margin:0" onsubmit="return confirm('إلغاء طلبية {{ d.wh }} كلها؟ الأصناف بترجع للنواقص')"><input type="hidden" name="act" value="cancel_all"><input type="hidden" name="wh" value="{{ d.wh }}"><input type="hidden" name="tab" value="m"><button class="ao-x">إلغاء الطلبية</button></form></div>
       {% for l in d.lines %}
       <div class="ao-l" dir="ltr"><span class="ao-nm">{{ l.wh_name or l.name }}</span><span class="ao-q">{{ l.qty }}{% if l.bonus %} <span class="m-muted">بونص {{ l.bonus }}</span>{% endif %}</span>
@@ -66,7 +67,7 @@
     {% endfor %}
     {% if arrivals %}<div class="ao-sec">بانتظار الوصول</div>{% endif %}
     {% for g in arrivals %}
-    <section class="ao-card ao-ar" data-c="{{ g.color }}">
+    <section class="ao-card ao-s" data-c="{{ g.color }}">
       <div class="ao-top {{ g.color }}"><span><b>{{ g.wh }}</b> <span class="m-muted">· تأكدت {{ g.sent.strftime('%d/%m') }}</span></span>
         <span style="font-size:12px;font-weight:700;color:{{ {'red':'#C62828','orange':'#B45309','yellow':'#8A6100'}[g.color] }}">{% if g.color == 'orange' %}وصلت وفيها خلل{% elif g.late %}متأخرة {{ g.days }} يوم{% elif g.partial %}وصل جزء{% else %}بالطريق{% endif %}</span></div>
       {% for x in g.lines %}
@@ -87,5 +88,5 @@
 </div>
 <script>
 function aoF(b){var on=!b.classList.contains('sel');document.querySelectorAll('.ao-dot').forEach(function(x){x.classList.remove('sel','off');if(on&&x!==b)x.classList.add('off')});if(on)b.classList.add('sel');
-document.querySelectorAll('.ao-ar').forEach(function(s){s.style.display=!on||s.dataset.c===b.dataset.c?'':'none'});document.querySelectorAll('.ao-dr').forEach(function(s){s.style.display=on?'none':''});document.querySelectorAll('.ao-sec').forEach(function(s){s.style.display=on&&s.textContent.indexOf('التأكيد')>=0?'none':''})}
+document.querySelectorAll('.ao-s').forEach(function(s){s.style.display=!on||s.dataset.c===b.dataset.c?'':'none'});var g=b.dataset.c==='green';document.querySelectorAll('.ao-sec').forEach(function(s,i){s.style.display=!on||(s.dataset.k==='g')===g?'':'none'})}
 </script>
