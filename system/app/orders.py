@@ -156,3 +156,26 @@ def last_bought():
         if day > out.get(no, ""):
             out[no] = day
     return out
+
+
+def _deals():
+    """{item: [deal lines]} bonus/discount purchases of the last 12 months
+    (DEAL_LINES sync; until it arrives, the deal lines of PURCHASE_LINES)."""
+    src = _rows("DEAL_LINES") or _rows("PURCHASE_LINES")
+    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    out = {}
+    for d in src:
+        b, dc, dv = _num(d.get("BONUS")), _num(d.get("DISCOUNT")), _num(d.get("DISCOUNT_VALUE"))
+        if not (b > 0 or dc > 0 or dv > 0):
+            continue
+        out.setdefault(str(d.get("MEDICINE_NO")), []).append({
+            "date": str(d.get("INVOICE_DATE") or "")[:10], "agent": agents.get(_no(d), _no(d)),
+            "qty": _num(d.get("QTY_IMPORT")), "bonus": b, "disc": dc, "disc_val": dv,
+            "price": _num(d.get("PHARMACY_PRICE")), "branch": "Pharmacity" if str(d.get("COST_CENTER")) == "1" else "H2O"})
+    for v in out.values():
+        v.sort(key=lambda x: x["date"], reverse=True)
+    return out
+
+
+def deals(item):
+    return cached(_deals).get(str(item), [])

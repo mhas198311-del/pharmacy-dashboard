@@ -2,7 +2,7 @@ import re
 import json
 import os
 from flask import (Blueprint, render_template, request, redirect, url_for,
-                   abort, flash)
+                   abort, flash, jsonify)
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy.exc import DataError as DBError
 from . import db
@@ -553,6 +553,16 @@ def settings_note_kinds():
         db.session.add(st)
         db.session.commit()
     return redirect(url_for("main.screen", name="PCSettings", sec="notes"))
+
+
+@bp.route("/deals/<item>")
+@login_required
+def deals(item):
+    """ℹ️ on an item: its bonuses and discounts of the last 12 months, with date and supplier."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import orders
+    return render_template("deals.html", rows=orders.deals(item)[:60])
 
 
 @bp.route("/returns/send", methods=["POST"])
@@ -1258,6 +1268,8 @@ def order_add():
                                  qty=qty, bonus=(f.get("bonus", r.bonus) or "")[:20] or None,
                                  price=r.price, by=current_user.name))
         wh = r.wh
+    from .models import ItemRequest
+    ItemRequest.query.filter_by(medicine_no=f["no"], status="open", mode="pin").update({"status": "closed"})
     db.session.commit()
     flash("انضاف لطلبية %s ✓" % wh)
     if f.get("back") == "m":
@@ -1267,6 +1279,51 @@ def order_add():
     if f.get("urgent") and not f.get("agent"):
         return redirect(url_for("main.screen", name="PCOrders", tab="short", bundle=wh, src=f["no"]))
     return _orders_back("short")
+
+
+@bp.route("/items/search")
+@login_required
+def items_search():
+    """Search box on a supplier's list: items by name (this supplier's first)."""
+    if current_user.role != "admin":
+        abort(403)
+    from . import galaxy
+    names = dict(galaxy.agents_list())
+    return jsonify([dict(x, agent_name=names.get(x["agent"], "")) for x in
+                    galaxy.search_items(request.args.get("q", ""), request.args.get("a"))])
+
+
+@bp.route("/orders/pin", methods=["POST"])
+@login_required
+def order_pin():
+    """Add an item that is not on the shortage list: it joins its supplier's list
+    with all its info (stock, sales, offers, bonuses) until it is ordered."""
+    if current_user.role != "admin":
+        abort(403)
+    from .models import ItemRequest
+    f = request.form
+    no = (f.get("no") or "").strip()
+    if no and not ItemRequest.query.filter_by(medicine_no=no, status="open").first():
+        db.session.add(ItemRequest(user_id=current_user.id, branch="H2O", medicine_no=no,
+                                   name_text=(f.get("name") or no)[:160], mode="pin"))
+        db.session.commit()
+    if f.get("back") == "sup":
+        return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a", ""), focus=no) + "#it" + no)
+    return redirect(url_for("main.screen", name="PCOrders", tab="short", focus=no))
+
+
+@bp.route("/orders/unpin", methods=["POST"])
+@login_required
+def order_unpin():
+    if current_user.role != "admin":
+        abort(403)
+    from .models import ItemRequest
+    f = request.form
+    ItemRequest.query.filter_by(medicine_no=f.get("no"), status="open", mode="pin").update({"status": "closed"})
+    db.session.commit()
+    if f.get("back") == "sup":
+        return redirect(url_for("main.screen", name="AdminSupplier", a=f.get("a", "")))
+    return redirect(url_for("main.screen", name="PCOrders", tab="short"))
 
 
 @bp.route("/orders/add-new", methods=["POST"])
@@ -1519,7 +1576,7 @@ def sync_status():
              "INSURANCE_COMP_DEFINITION": "شركات التأمين",
              "BENIFICIARY_COMP_DEFINITION": "المستفيدين",
              "INSURANCE_FORMS": "نماذج التأمين",
-             "PURCHASE_LINES": "أصناف فواتير الشراء", "AGENT_BONUS": "آخر بونص من كل مورد"}
+             "PURCHASE_LINES": "أصناف فواتير الشراء", "AGENT_BONUS": "آخر بونص من كل مورد", "DEAL_LINES": "بونص وخصم آخر سنة"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time
 
@@ -1629,7 +1686,7 @@ def _with_requests(short):
         q["br"].add(r.branch or "H2O")
         q["who"].append({"name": names.get(r.user_id, ""), "br": r.branch or "H2O", "urgent": bool(r.urgent),
                          "add": (r.qty or 1) if r.mode == "custom" else 0,
-                         "phone": r.phone or "", "note": r.note or r.customer or "", "id": r.id,
+                         "phone": r.phone or "", "note": r.note or r.customer or "", "id": r.id, "pin": r.mode == "pin",
                          "info": bool(r.phone or r.note or r.customer or attach.of("item_req", r.id))})
         if r.mode == "custom":
             q["add"] += r.qty or 1
@@ -1680,9 +1737,9 @@ def _with_requests(short):
             if g is None:
                 g = byag[ag] = {"agent": ag, "name": agents.get(ag) or "بدون مورد", "rows": []}
                 groups.append(g)
-            st = galaxy.item_stock(no)
+            st, sl = galaxy.item_stock(no), galaxy.item_sales(no)
             g["rows"].append(dress({"no": no, "name": (d.get("TRADE_NAME") or no).strip(), "h2o": st["h2o"],
-                                    "ph": st["ph"], "h2o_30": 0, "ph_30": 0}, 0))
+                                    "ph": st["ph"], "h2o_30": sl["h2o"], "ph_30": sl["ph"]}, 0))
     cut = _cut()
     for g in groups:
         g["rows"] = [x for x in g["rows"] if x["need"] >= 1 and x["no"] not in cut]

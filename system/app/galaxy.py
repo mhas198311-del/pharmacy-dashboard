@@ -655,6 +655,36 @@ def item_stock(no):
     return {k: round(v, 1) for k, v in out.items()}
 
 
+def item_sales(no):
+    """Last-30-days sales in boxes per branch for one item {"h2o", "ph"}."""
+    no = str(no)
+    it = next((d for (d,) in db.session.query(GalaxyRow.data).filter(
+        GalaxyRow.source_table == "MEDICINE_CARD",
+        GalaxyRow.data["MEDICINE_NO"].as_string() == no).limit(1)), None)
+    out = {"h2o": 0.0, "ph": 0.0}
+    if it is None:
+        return out
+    for (d,) in db.session.query(GalaxyRow.data).filter(
+            GalaxyRow.source_table == "SALES_SUMMARY", GalaxyRow.data["MEDICINE_NO"].as_string() == no):
+        out["ph" if str(d.get("COST_CENTER")) == "1" else "h2o"] += _boxes(it, d.get("SALES_TYPE"), _num(d.get("Q30")))
+    return {k: round(v, 1) for k, v in out.items()}
+
+
+def search_items(q, agent=None, limit=20):
+    """Item cards whose name has every word typed (this supplier's first)."""
+    words = [w.lower() for w in q.split() if w]
+    if not words:
+        return []
+    out = []
+    for d in _rows("MEDICINE_CARD"):
+        nm = (d.get("TRADE_NAME") or "").strip()
+        low = nm.lower()
+        if all(w in low for w in words):
+            out.append({"no": str(d.get("MEDICINE_NO")), "name": nm, "agent": _no(d)})
+    out.sort(key=lambda x: (x["agent"] != agent, not x["name"].lower().startswith(words[0]), x["name"].lower()))
+    return out[:limit]
+
+
 MEDICINE_SPECS = {"1", "24", "27", "29"}     # PRODUCT_SPECIFICATION codes that are drugs
 
 
