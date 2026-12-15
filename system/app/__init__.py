@@ -39,6 +39,9 @@ def create_app():
     app.register_blueprint(sbp)
     from .community import cbp
     app.register_blueprint(cbp)
+    from . import attach
+    app.register_blueprint(attach.abp)
+    app.jinja_env.globals["atts"] = attach.of
 
     with app.app_context():
         from . import models

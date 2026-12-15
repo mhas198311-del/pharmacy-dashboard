@@ -982,11 +982,17 @@ def supplier_note():
     """Staff or admin note about a supplier / its rep."""
     from .models import SupplierNote
     f = request.form
+    from . import attach
     a = re.search(r"(\d+)\s*$", f.get("a", "").strip())
-    if a and f.get("text", "").strip():
-        db.session.add(SupplierNote(agent_no=a.group(1), kind=f.get("kind", ""), text=f["text"].strip()[:500],
-                                    by=current_user.name, by_id=current_user.id,
-                                    done=current_user.role == "admin"))   # the admin's own notes need no answer
+    has = any(x.filename for x in request.files.getlist("att"))
+    if a and (f.get("text", "").strip() or has):
+        n = SupplierNote(agent_no=a.group(1), kind=f.get("kind", ""), text=f.get("text", "").strip()[:500] or "📎",
+                         by=current_user.name, by_id=current_user.id,
+                         done=current_user.role == "admin")   # the admin's own notes need no answer
+        db.session.add(n)
+        db.session.flush()
+        if attach.save("sup_note", n.id, current_user.id) < 0:
+            flash("المرفقات لسا مش جاهزة (قرص التخزين)")
         db.session.commit()
         flash("انحفظت ✓")
     back = f.get("back", "AdminNotes")
@@ -1573,6 +1579,7 @@ def _with_requests(short):
       are taken off the need, and the row leaves the list once fully covered."""
     from . import galaxy, orders
     from .models import ItemRequest, User
+    from . import attach
     names = {u.id: u.name for u in User.query.all()}
     req = {}
     for r in ItemRequest.query.filter(ItemRequest.medicine_no.isnot(None), ItemRequest.status == "open"):
@@ -1580,7 +1587,8 @@ def _with_requests(short):
         q["br"].add(r.branch or "H2O")
         q["who"].append({"name": names.get(r.user_id, ""), "br": r.branch or "H2O", "urgent": bool(r.urgent),
                          "add": (r.qty or 1) if r.mode == "custom" else 0,
-                         "phone": r.phone or "", "note": r.note or r.customer or ""})
+                         "phone": r.phone or "", "note": r.note or r.customer or "", "id": r.id,
+                         "info": bool(r.phone or r.note or r.customer or attach.of("item_req", r.id))})
         if r.mode == "custom":
             q["add"] += r.qty or 1
         q["urgent"] = q["urgent"] or bool(r.urgent)

@@ -542,9 +542,11 @@ def exclusion_remove():
 @login_required
 def note():
     """Admin -> slot/employee, or employee -> admin / next shift."""
+    from . import attach
     f = request.form
     text = f.get("text", "").strip()
-    if text:
+    has = any(x.filename for x in request.files.getlist("att"))
+    if text or has:
         kind = f.get("target_kind", "admin")
         if kind not in ("admin", "slot", "user"):
             kind = "admin"
@@ -554,8 +556,12 @@ def note():
                 day = date.fromisoformat(f.get("day", ""))
             except ValueError:
                 day = amman_now().date()
-        db.session.add(StaffNote(target_kind=kind, target=f.get("target", ""), text=text, day=day,
-                                 by_id=current_user.id))
+        n = StaffNote(target_kind=kind, target=f.get("target", ""), text=text or "📎", day=day,
+                      by_id=current_user.id)
+        db.session.add(n)
+        db.session.flush()
+        if attach.save("staff_note", n.id, current_user.id) < 0:
+            flash("انحفظت الملاحظة، بس المرفقات لسا مش جاهزة (قرص التخزين)")
         db.session.commit()
     return _back(f.get("back", "StaffNotes"), tab=f.get("tab", ""))
 
@@ -658,13 +664,18 @@ def me_action():
             name = f.get("name", "").strip()
             if not name:
                 raise ValueError
-            db.session.add(ItemRequest(user_id=current_user.id, branch=current_user.branch,
+            from . import attach
+            ir = (ItemRequest(user_id=current_user.id, branch=current_user.branch,
                                        medicine_no=f.get("medicine_no") or None, name_text=name,
                                        qty=int(f.get("qty") or 1), urgent=f.get("urgent") == "1",
                                        mode="custom" if f.get("mode") == "custom" else "regular",
                                        customer=f.get("customer", "").strip() or None,
                                        phone=f.get("phone", "").strip()[:30] or None,
                                        note=f.get("note", "").strip()[:300] or None))
+            db.session.add(ir)
+            db.session.flush()
+            if attach.save("item_req", ir.id, current_user.id) < 0:
+                flash("المرفقات لسا مش جاهزة (قرص التخزين)")
         elif act == "item_edit":
             from .routes import req_state
             r = db.session.get(ItemRequest, int(f["id"]))
@@ -679,6 +690,9 @@ def me_action():
                 r.urgent = f.get("urgent") == "1"
                 r.phone = f.get("phone", "").strip()[:30] or None
                 r.note = f.get("note", "").strip()[:300] or None
+                from . import attach
+                if attach.save("item_req", r.id, current_user.id) < 0:
+                    flash("المرفقات لسا مش جاهزة (قرص التخزين)")
         db.session.commit()
         flash("انحفظ ✓")
     except (ValueError, KeyError):

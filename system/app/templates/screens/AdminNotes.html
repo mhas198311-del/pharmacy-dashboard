@@ -4,12 +4,12 @@
   <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> ملاحظات المورد</h1><span class="m-sub">{{ sup_name or 'كل الموردين' }}</span></header>
   <main class="m-main" style="gap:8px">
     {% if a %}<details class="m-card"><summary>+ ملاحظة</summary>
-      <form method="post" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="back" value="AdminNotes">
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="back" value="AdminNotes">
         <select class="m-in" name="kind">{% for k in note_kinds() %}<option>{{k}}</option>{% endfor %}</select>
-        <textarea class="m-in" name="text" required style="height:70px;padding:8px"></textarea><button class="m-btn">حفظ</button></form></details>{% endif %}
+        <textarea class="m-in" name="text" required style="height:70px;padding:8px"></textarea>{% include 'screens/_att.html' %}<button class="m-btn">حفظ</button></form></details>{% endif %}
     {% for n in notes %}
     <div class="m-card"><div class="m-row"><b class="m-tag">{{ n.kind }}</b><span class="m-muted">{{ n.by }} · {{ n.at.strftime('%d/%m') if n.at }}</span></div>
-      {% if not a %}<span class="m-muted">{{ sup_names.get(n.agent_no, n.agent_no) }}</span>{% endif %}<span>{{ n.text }}</span></div>
+      {% if not a %}<span class="m-muted">{{ sup_names.get(n.agent_no, n.agent_no) }}</span>{% endif %}<span>{{ n.text }}</span>{% set L = atts('sup_note', n.id) %}{% include 'screens/_att_show.html' %}</div>
     {% else %}<div class="m-muted">ما في ملاحظات</div>{% endfor %}
   </main>
   {% include 'screens/_admin_nav.html' %}

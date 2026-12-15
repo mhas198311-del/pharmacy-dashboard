@@ -4,7 +4,7 @@
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> طلب صنف</h1></header>
   <main class="m-main">
-    <form method="post" action="{{ url_for('staff.me_action') }}" class="m-card" style="gap:10px">
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.me_action') }}" class="m-card" style="gap:10px">
       <input type="hidden" name="back" value="StaffRequest"><input type="hidden" name="act" value="item">
       <input type="hidden" name="medicine_no" id="ir-no">
       <label style="font-size:14px;font-weight:600">الصنف
@@ -20,6 +20,7 @@
       </div>
       <input class="m-in" name="phone" type="tel" dir="ltr" placeholder="رقم تلفون (اختياري)">
       <input class="m-in" name="note" placeholder="ملاحظة (اختياري)">
+      {% include 'screens/_att.html' %}
       <span class="m-muted" style="font-size:12px">اعتيادي: الكمية بتنحسب من المبيعات. مخصص: الكمية اللي بتكتبها بتنضاف فوق المبيعات.</span>
       <button class="m-btn">إرسال الطلب</button>
       <span class="m-muted">إذا الصنف مش بالقائمة اكتب اسمه كامل وابعت، بينسجل كصنف جديد</span>
@@ -44,14 +45,14 @@
     <h2>طلباتي</h2>
     {% for r in my_items %}{% set st = rst[r.id] %}
     <div class="m-card ir-c" style="{{ 'background:#EAF6EE;border-color:#B9DFC6' if st.sent else 'background:#FFF6E5;border-color:#F0D29A' if st.na else '' }}">
-      <div class="m-row" onclick="this.parentNode.classList.toggle('open')" style="cursor:pointer"><span dir="ltr" style="font-weight:600">{{ r.name_text }}{% if r.phone or r.note or r.customer %} <span style="color:#E0A100">★</span>{% endif %}</span>
+      <div class="m-row" onclick="this.parentNode.classList.toggle('open')" style="cursor:pointer"><span dir="ltr" style="font-weight:600">{{ r.name_text }}{% if r.phone or r.note or r.customer or atts('item_req', r.id) %} <span style="color:#E0A100">★</span>{% endif %}</span>
         <span class="m-st">{{ 'مقطوع (N/A)' if st.na and r.status == 'open' else 'بالتحويل من الفرع الثاني' if r.status == 'open' and r.medicine_no in moving and not st.locked else ST.get(r.status, r.status) if r.status != 'open' else ('انطلب' if st.locked else ST['open']) }}</span></div>
       <span class="m-muted">{{ ('مخصص +' ~ r.qty) if r.mode == 'custom' else 'اعتيادي' }} · {{ r.branch }}{{ ' · مستعجل' if r.urgent }} · {{ r.at.strftime('%d/%m') if r.at }}{% if st.sent %} · <b style="color:#1F6B3A">تأكدت الطلبية {{ (st.sent + tz).strftime('%d/%m') }}</b>{% endif %}{% if st.na %} · <b style="color:#8A5A00">N/A</b>{% endif %}</span>
       <div class="ir-more" style="display:none;flex-direction:column;gap:8px;margin-top:6px">
         {% if r.phone %}<a href="tel:{{ r.phone }}" dir="ltr" style="text-align:right">📞 {{ r.phone }}</a>{% endif %}
-        {% if r.note or r.customer %}<span>📝 {{ r.note or r.customer }}</span>{% endif %}
+        {% if r.note or r.customer %}<span>📝 {{ r.note or r.customer }}</span>{% endif %}{% set L = atts('item_req', r.id) %}{% include 'screens/_att_show.html' %}
         {% if not st.locked %}
-        <form method="post" action="{{ url_for('staff.me_action') }}" style="display:flex;flex-direction:column;gap:8px;margin:0">
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.me_action') }}" style="display:flex;flex-direction:column;gap:8px;margin:0">
           <input type="hidden" name="back" value="StaffRequest"><input type="hidden" name="act" value="item_edit"><input type="hidden" name="id" value="{{ r.id }}">
           <div style="display:flex;gap:8px">
             <select class="m-in" name="mode" style="flex:1"><option value="regular">اعتيادي</option><option value="custom" {{ 'selected' if r.mode == 'custom' }}>مخصص (كمية زيادة)</option></select>
@@ -60,6 +61,7 @@
           </div>
           <input class="m-in" name="phone" type="tel" dir="ltr" value="{{ r.phone or '' }}" placeholder="رقم تلفون (اختياري)">
           <input class="m-in" name="note" value="{{ r.note or '' }}" placeholder="ملاحظة (اختياري)">
+          {% include 'screens/_att.html' %}
           <div style="display:flex;gap:8px"><button class="m-btn" style="flex:1">حفظ التعديل</button><button class="m-btn sec" style="flex:1" name="del" value="1" onclick="return confirm('حذف الطلب؟')">حذف الطلب</button></div>
         </form>
         {% else %}<span class="m-muted" style="font-size:12px">انطلب من الإدارة، ما بينعدل</span>{% endif %}

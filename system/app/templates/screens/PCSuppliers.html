@@ -85,17 +85,17 @@
         </div>
         <span style="font-size: 12px; color: #6B7C8C">المنتهي واللي بينتهي خلال ٦ شهور بالفرعين والمستودع</span>
         {% elif tab == 'notes' %}
-        <form method="post" action="{{ url_for('main.supplier_note') }}" style="display: flex; gap: 8px; align-items: center">
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}" style="display: flex; gap: 8px; align-items: center">
           <input type="hidden" name="a" value="{{ sup.no }}"><input type="hidden" name="back" value="PCSuppliers">
           <select name="kind" style="height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; font: inherit; font-size: 13px">{% for k in note_kinds() %}<option>{{ k }}</option>{% endfor %}</select>
           <input name="text" required placeholder="ملاحظة عن المورد أو المندوب" style="flex-grow: 1; height: 34px; border: 1px solid #D5E2EC; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px">
-          <button style="height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #fff; font: inherit; font-size: 13px; font-weight: 600">إضافة</button>
+          {% include 'screens/_att.html' %}<button style="height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: #1572A8; color: #fff; font: inherit; font-size: 13px; font-weight: 600">إضافة</button>
         </form>
         <div style="flex-grow: 1; min-height: 0; overflow-y: auto">
         <table style="width: 100%; border-collapse: collapse; font-size: 14px">
           <thead><tr><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">التاريخ</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">النوع</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD; text-align: right">الملاحظة</th><th style="position: sticky; top: 0; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #4A5D6E; text-align: center; background: #F8FBFD">مين كتبها</th></tr></thead>
           <tbody>
-          {% for n in notes %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.at.strftime('%d/%m/%Y') if n.at else '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.kind or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right">{{ n.text }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #4A5D6E">{{ n.by or '' }}</td></tr>
+          {% for n in notes %}<tr><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.at.strftime('%d/%m/%Y') if n.at else '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center">{{ n.kind or '' }}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; text-align: right">{{ n.text }}{% set L = atts('sup_note', n.id) %}{% include 'screens/_att_show.html' %}</td><td style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #4A5D6E">{{ n.by or '' }}</td></tr>
           {% else %}<tr><td colspan="4" style="padding: 8px 10px; border-top: 1px solid #EEF3F7; text-align: center; color: #6B7C8C">ما في ملاحظات لهالمورد</td></tr>{% endfor %}
           </tbody>
         </table>

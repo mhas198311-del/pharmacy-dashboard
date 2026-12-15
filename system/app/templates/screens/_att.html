@@ -1,0 +1,8 @@
+{# attach buttons for a form (needs enctype="multipart/form-data") #}
+<div class="att" data-att style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+  <button type="button" data-real class="att-b" onclick="attRec(this)" title="تسجيل صوت">🎤</button>
+  <button type="button" data-real class="att-b" onclick="attPick(this,'image/*',true)" title="صورة">📷</button>
+  <button type="button" data-real class="att-b" onclick="attPick(this,'')" title="ملف">📎</button>
+  <span class="att-l" style="display:flex;flex-wrap:wrap;gap:4px"></span>
+  <input type="file" name="att" multiple hidden>
+</div>

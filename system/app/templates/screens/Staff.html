@@ -27,14 +27,14 @@
     <section style="display:flex;flex-direction:column;gap:8px">
       <h2>ملاحظات إلك</h2>
       {% for n in my_notes[:3] %}
-      <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span></div>
+      <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span>{% set L = atts('staff_note', n.id) %}{% include 'screens/_att_show.html' %}</div>
       {% else %}<div class="m-muted">ما في ملاحظات جديدة</div>{% endfor %}
     </section>
     <details class="m-card"><summary>ملاحظة عن مورد / مندوب</summary>
-      <form method="post" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="back" value="Staff">
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="back" value="Staff">
         <input class="m-in" name="a" required list="sn-ag" placeholder="المورد (اكتب جزء من الاسم)" autocomplete="off"><datalist id="sn-ag">{% for no, n in agents %}<option value="{{ n }} — {{ no }}">{% endfor %}</datalist>
         <select class="m-in" name="kind">{% for k in note_kinds() %}<option>{{k}}</option>{% endfor %}</select>
-        <textarea class="m-in" name="text" required style="height:70px;padding:8px" placeholder="شو صار؟"></textarea><button class="m-btn">ابعت</button></form></details>
+        <textarea class="m-in" name="text" required style="height:70px;padding:8px" placeholder="شو صار؟"></textarea>{% include 'screens/_att.html' %}<button class="m-btn">ابعت</button></form></details>
     <section class="m-grid">
       <a class="m-tile" href="{{ url_for('main.screen', name='StaffRequest') }}">➕ طلب صنف</a>
       <a class="m-tile" href="{{ url_for('main.screen', name='StaffSupply') }}">📦 قائمة التزويد</a>
