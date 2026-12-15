@@ -1039,7 +1039,9 @@ def supplier_note():
     if a and (f.get("text", "").strip() or has):
         n = SupplierNote(agent_no=a.group(1), kind=f.get("kind", ""), text=f.get("text", "").strip()[:500] or "📎",
                          by=current_user.name, by_id=current_user.id,
-                         done=current_user.role == "admin")   # the admin's own notes need no answer
+                         # an admin's note waits for the other admin (mohamad 16-12); with one admin it needs no answer
+                         done=current_user.role == "admin" and not User.query.filter(
+                             User.role == "admin", User.active.is_(True), User.id != current_user.id).first())
         db.session.add(n)
         db.session.flush()
         if attach.save("sup_note", n.id, current_user.id) < 0:
@@ -1135,7 +1137,8 @@ def _admin_ctx(name):
         from .models import SupplierNote
         oth = dict(galaxy.cached(galaxy.other_counts))
         for (ag, k) in db.session.query(SupplierNote.agent_no, db.func.count()).filter(
-                db.or_(SupplierNote.done.is_(None), SupplierNote.done.is_(False))).group_by(SupplierNote.agent_no):
+                db.or_(SupplierNote.done.is_(None), SupplierNote.done.is_(False)),
+                db.or_(SupplierNote.by_id.is_(None), SupplierNote.by_id != current_user.id)).group_by(SupplierNote.agent_no):
             oth[ag] = oth.get(ag, 0) + k
         for x in sups:
             x["other"] = oth.get(x["no"], 0)
@@ -1164,7 +1167,7 @@ def _admin_ctx(name):
             wh, exp = galaxy.cached(galaxy.supplier_stock, a)     # Galaxy-only: kept until the next sync
             rets = galaxy.cached(galaxy.pending_returns, a)
             ctx.update(notes=notes, wh=wh, exp=exp, rets=rets)
-            ctx["counts"] = {"short": len(ctx["rows"]), "notes": sum(1 for n in notes if not n.done),
+            ctx["counts"] = {"short": len(ctx["rows"]), "notes": sum(1 for n in notes if not n.done and n.by_id != current_user.id),
                              "dmg": len(wh), "ret": len(rets)}
             if tab == "short" and ctx["rows"]:
                 ctx["offers"], _s = matching.offers_and_suggestions(short)

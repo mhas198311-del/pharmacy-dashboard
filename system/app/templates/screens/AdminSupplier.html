@@ -106,7 +106,8 @@
           <select class="m-in" name="kind">{% for k in note_kinds() %}<option>{{k}}</option>{% endfor %}</select>
           <textarea class="m-in" name="text" required style="height:70px;padding:8px"></textarea>{% include 'screens/_att.html' %}<button class="m-btn">حفظ</button></form></details>
       {% for n in notes %}<div class="m-card" style="{{ 'opacity:.55' if n.done }}"><div class="m-row"><b class="m-tag">{{ n.kind }}</b><span class="m-muted">{{ n.by }} · {{ n.at.strftime('%d/%m') if n.at }}</span></div><span>{{ n.text }}</span>{% set L = atts('sup_note', n.id) %}{% include 'screens/_att_show.html' %}
-        {% if not n.done %}<form method="post" action="{{ url_for('main.supplier_note_done') }}" style="display:flex;gap:6px;margin:0"><input type="hidden" name="id" value="{{ n.id }}">
+        {% if not n.done and n.by_id == current_user.id %}<span class="m-muted" style="color:#8A6100">⏳ بانتظار الإدارة التانية</span>
+        {% elif not n.done %}<form method="post" action="{{ url_for('main.supplier_note_done') }}" style="display:flex;gap:6px;margin:0"><input type="hidden" name="id" value="{{ n.id }}">
           <input class="m-in" name="title" placeholder="عنوان جلسة للموظفين" style="height:36px;font-size:13px;flex:1;min-width:0;width:auto"><button class="sp-btn" name="go" value="chat" style="white-space:nowrap;flex-shrink:0;padding:0 10px" onclick="var i=this.form.title;if(!i.value.trim()){i.focus();return false}">افتح جلسة</button>
           <button class="sp-btn" style="background:#1F8A4C" onclick="this.form.title.value=''">تمت</button></form>{% elif n.session_id %}<a class="m-muted" style="color:#1572A8" href="{{ url_for('main.screen', name='Chat', s=n.session_id) }}">✓ انفتحت جلسة ←</a>{% else %}<span class="m-muted">✓ تمت</span>{% endif %}</div>
       {% else %}<div class="m-muted">ما في ملاحظات</div>{% endfor %}
