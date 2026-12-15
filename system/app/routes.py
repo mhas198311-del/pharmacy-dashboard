@@ -1598,7 +1598,7 @@ def _cut():
     """N/A (مقطوع) marks still in force, {item: CutItem}. A mark ends by itself
     once the item is on a warehouse list uploaded after it (linked row) or on
     a purchase invoice dated after it."""
-    from datetime import datetime
+    from datetime import datetime, date
     from . import galaxy, orders
     from .models import CutItem, MatchLink, PriceList, PriceRow
     marks = {c.medicine_no: c for c in CutItem.query.all()}
@@ -1615,9 +1615,11 @@ def _cut():
     for m in MatchLink.query.filter(MatchLink.status == "linked", MatchLink.medicine_no.in_(list(marks))):
         if rows.get((m.supplier, m.code)) or rows.get((m.supplier, m.raw_name)):
             listed[m.medicine_no] = max(listed.get(m.medicine_no, newest[m.supplier]), newest[m.supplier])
+    today = date.today()
     for no, c in list(marks.items()):
         at = c.at or datetime.utcnow()
-        if bought.get(no, "") >= at.date().isoformat() or (listed.get(no) and listed[no] > at):
+        if (c.until and today >= c.until) or bought.get(no, "") >= at.date().isoformat() or \
+                (not c.until and listed.get(no) and listed[no] > at):      # postponed: new lists don't end it
             db.session.delete(c)
             del marks[no]
     db.session.commit()
@@ -1637,6 +1639,16 @@ def cut_item():
         if c:
             db.session.delete(c)
         flash("رجع للنواقص ✓")
+    elif f.get("act") == "later":                     # postpone to the 1st of next month (mohamad 15-12)
+        from datetime import date
+        t = date.today()
+        until = date(t.year + (t.month == 12), t.month % 12 + 1, 1)
+        if c:
+            c.until = until
+        else:
+            db.session.add(CutItem(medicine_no=f["no"], name=(f.get("name") or "")[:200], agent_no=f.get("a") or None,
+                                   agent_name=(f.get("agent") or "")[:200], by=current_user.name, until=until))
+        flash("تأجّل لـ %s ✓" % until.strftime("%d/%m"))
     elif not c:
         db.session.add(CutItem(medicine_no=f["no"], name=(f.get("name") or "")[:200], agent_no=f.get("a") or None,
                                agent_name=(f.get("agent") or "")[:200], by=current_user.name))
@@ -1658,8 +1670,9 @@ def req_state(r, cut=None, lines=None):
                                  (not l.medicine_no and l.name == (r.name_text or "")[:200]))
             and (not r.at or not l.at or l.at >= r.at)]
     sent = min((l.sent_at for l in mine if l.status == "sent" and l.sent_at), default=None)
-    na = bool(r.medicine_no) and r.medicine_no in (cut if cut is not None else _cut())
-    return {"locked": bool(mine) or r.status != "open", "sent": sent, "na": na}
+    c = (cut if cut is not None else _cut()).get(r.medicine_no) if r.medicine_no else None
+    return {"locked": bool(mine) or r.status != "open", "sent": sent, "na": bool(c) and not c.until,
+            "later": c.until if c and c.until else None}
 
 
 def _requested():

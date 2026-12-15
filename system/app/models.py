@@ -286,6 +286,7 @@ class CutItem(db.Model):
     agent_name = db.Column(db.String(200))
     by = db.Column(db.String(120))
     at = db.Column(db.DateTime, server_default=db.func.now())
+    until = db.Column(db.Date)                             # set = postponed (مؤجل) until this day, not N/A
 
 
 class SupplyMark(db.Model):
@@ -363,6 +364,8 @@ def migrate():
         if db.engine.dialect.name == "postgresql" and [c for c in inspect(db.engine).get_columns("settings")
                                                         if c["name"] == "value" and getattr(c["type"], "length", None)]:
             con.execute(text("ALTER TABLE settings ALTER COLUMN value TYPE TEXT"))   # long WhatsApp texts
+        if "until" not in {c["name"] for c in inspect(db.engine).get_columns("cut_items")}:
+            con.execute(text("ALTER TABLE cut_items ADD COLUMN until DATE"))
         if "reply_to" not in {c["name"] for c in inspect(db.engine).get_columns("chat_messages")}:
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER"))
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN deleted BOOLEAN DEFAULT FALSE"))

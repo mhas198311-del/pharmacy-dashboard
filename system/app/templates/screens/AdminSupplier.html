@@ -64,7 +64,7 @@
       <form method="post" action="{{ url_for('main.order_add') }}" class="sp-ord">
         <input type="hidden" name="no" value="{{ r.no }}"><input type="hidden" name="name" value="{{ r.name }}"><input type="hidden" name="agent" value="{{ agent_name }}"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
         <input class="sp-in" name="qty" value="{{ r.need }}" inputmode="numeric" title="العدد" oninput="spB(this)">{% set bq = (b.BONUS_QTY|float|int) if b and b.BONUS else 0 %}{% set bf = (b.BONUS|float|int) if b and b.BONUS else 0 %}<input class="sp-in" name="bonus" data-bq="{{ bq }}" data-bf="{{ bf }}" value="{{ ((r.need // bq) * bf) or '' if bq else '' }}" placeholder="بونص" title="البونص">
-        <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}<button class="sp-btn na" data-real formaction="{{ url_for('main.cut_item') }}" title="مقطوع">N/A</button>
+        <button class="sp-btn">طلب</button>{% if o %}<button type="button" class="sp-btn o" onclick="spOpen('{{ r.no }}')">+{{ o|length }} ▾</button>{% endif %}<button class="sp-btn na" data-real formaction="{{ url_for('main.cut_item') }}" title="مقطوع">N/A</button><button class="sp-btn na" data-real formaction="{{ url_for('main.cut_item') }}" name="act" value="later" title="أجّل لأول الشهر الجاي" style="color:#1572A8;border-color:#9CC6E3">⏳</button>
       </form>
       {% if r.booked %}<span class="m-muted" style="text-align:left">محجوز: {{ r.booked|join('، ') }}</span>{% endif %}
       <template id="opt{{ r.no }}">
@@ -79,10 +79,10 @@
     </div>
     {% else %}<div class="sp-list"><span class="m-muted">ما في نواقص من هالمورد هلأ. شوف الملاحظات والمرتجع قبل ما تطلب.</span></div>{% endfor %}
     {% if cut_rows %}
-    <div class="sp-list" style="gap:6px"><b style="font-size:13px;color:#8A5A00">N/A مقطوع ({{ cut_rows|length }})</b>
+    <div class="sp-list" style="gap:6px"><b style="font-size:13px;color:#8A5A00">N/A مقطوع ومؤجل ({{ cut_rows|length }})</b>
       {% for c in cut_rows %}<form method="post" action="{{ url_for('main.cut_item') }}" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;border-top:1px solid #EEF3F7;padding-top:6px">
         <input type="hidden" name="no" value="{{ c.medicine_no }}"><input type="hidden" name="act" value="back"><input type="hidden" name="back" value="sup"><input type="hidden" name="a" value="{{ a }}">
-        <span dir="ltr" style="text-align:left">{{ c.name }} <span class="m-muted">· {{ c.at.strftime('%d/%m') if c.at }}</span></span><button class="sp-btn o" data-real style="height:30px;font-size:12px">رجّعه</button></form>{% endfor %}
+        <span dir="ltr" style="text-align:left">{{ c.name }} <span class="m-muted">· {% if c.until %}<b style="color:#1572A8">⏳ لحد {{ c.until.strftime('%d/%m') }}</b>{% else %}N/A {{ c.at.strftime('%d/%m') if c.at }}{% endif %}</span></span><button class="sp-btn o" data-real style="height:30px;font-size:12px">رجّعه</button></form>{% endfor %}
     </div>
     {% endif %}
     {% elif tab == 'stmt' %}
