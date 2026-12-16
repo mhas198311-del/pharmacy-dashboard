@@ -56,6 +56,12 @@ def lists_wh():
         w.active = f["active"] == "1"
     if "agent_no" in f:
         w.agent_no = f["agent_no"] or None
+    if "agent" in f:                       # typed supplier name (search box)
+        from .. import galaxy
+        t = f["agent"].strip()
+        hit = next((no for no, n in galaxy.agents_list() if n == t), None)
+        if hit or not t:                   # half-typed name: keep what was there
+            w.agent_no = hit
     db.session.add(w)
     db.session.commit()
     matching._CACHE.clear()

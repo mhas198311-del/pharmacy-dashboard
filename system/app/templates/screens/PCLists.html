@@ -60,13 +60,13 @@
         <tbody>{% for l in lists %}
         <tr style="{{ 'opacity:.5' if not l.w.active }}"><td style="text-align:right;font-weight:700">{{ l.wh }}{% if l.w.tpl %} <a href="?tpl={{ l.wh|urlencode }}" style="font-size:11px;color:#1572A8;font-weight:400">الأعمدة</a>{% endif %}</td>
           <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}"><select name="active" class="ml-in" style="height:28px" onchange="this.form.submit()"><option value="1">فعّال</option><option value="0" {{ 'selected' if not l.w.active }}>موقوف</option></select></form></td>
-          <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}"><select name="agent_no" class="ml-in" style="height:28px;max-width:170px" onchange="this.form.submit()"><option value="">— اختار —</option>{% for no, n in agents %}<option value="{{ no }}" {{ 'selected' if l.w.agent_no == no }}>{{ n }}</option>{% endfor %}</select></form></td>
+          <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}">{% set an = (agents|selectattr(0,'equalto',l.w.agent_no)|map(attribute=1)|first) if l.w.agent_no else '' %}<input name="agent" list="agl" value="{{ an or '' }}" placeholder="اكتب اسم المورد" class="ml-in" style="height:28px;width:170px" onchange="this.form.submit()"></form></td>
           <td>{{ (l.list.at).strftime('%d/%m/%Y') if l.list else '—' }}</td>
           <td>{% if l.list %}<span style="{{ 'color:#C62828;font-weight:700' if l.old }}">{{ l.age }} يوم</span>{% else %}<span style="color:#C62828">ما انرفعت</span>{% endif %}</td>
           <td>{{ l.list.rows if l.list else '' }}</td><td style="{{ 'color:#C62828' if l.list and l.list.unread }}">{{ l.list.unread or '' if l.list else '' }}</td><td>{{ l.linked if l.list else '' }}</td>
           <td style="font-size:12px;color:#6B7C8C">{{ l.list.filename if l.list else '' }}</td></tr>
         {% endfor %}</tbody>
-      </table>
+      </table><datalist id="agl">{% for no, n in agents %}<option value="{{ n }}">{% endfor %}</datalist>
     </div>
     <p style="margin:0;font-size:13px;color:#5B6B7A">بعد الرفع: أسعار المستودعات بتطلع جنب كل ناقص بشاشة النواقص، والأسماء اللي بدها تأكيد بتطلع بشاشة <a href="/s/PCMatching" style="color:#1572A8;font-weight:700">المطابقة</a>.</p>
   </main>

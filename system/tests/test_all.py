@@ -120,7 +120,7 @@ ok(c.post("/lists/reread"),"reread")
 from app.routes import sync as _sy
 _sy._WARM["t"].join(); _m._CACHE.clear(); _sy.warm_later(app, 0); _sy._WARM["t"].join()
 assert len(_m._CACHE) >= 1, "warm-up filled the matching cache"
-assert 'list="whl"' in c.get("/s/PCLists").data.decode()
+assert 'list="whl"' in c.get("/s/PCLists").data.decode() and 'list="agl"' in c.get("/s/PCLists").data.decode()
 h=ok(c.get("/s/PCOrders"),"orders").data.decode(); i=h.find("Biogenesis"); print(re.sub(r"\s+"," ",re.sub("<[^>]+>"," ",h[i:i+900]))[:200])
 print("LISTS OK")
 h=c.get("/s/PCOrders").data.decode()
@@ -517,4 +517,11 @@ with app.app_context(): assert db.session.get(_C,"901") is None
 print("CUT END OK")
 assert app.test_client().post("/login",data={"phone":"٠٧٩٠٠٠٩٩٩٩","password":"admpass١٢"}).status_code==302   # Arabic digits
 print("LOGIN DIGITS OK")
+with app.app_context():
+    from app import galaxy as _g; _an = _g.agents_list()[0]
+ok(cd.post("/lists/wh",data={"name":"الحوت","agent":_an[1]}),"whag")
+ok(cd.post("/lists/wh",data={"name":"الحوت","agent":"نص ناقص"}),"whag2")
+with app.app_context():
+    from app.models import Warehouse as _W; assert db.session.get(_W,"الحوت").agent_no == _an[0]
+print("WH SUPPLIER SEARCH OK")
 print("ALL OK")
