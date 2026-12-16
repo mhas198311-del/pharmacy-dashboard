@@ -11,6 +11,12 @@ The live app is `system/` (Flask + Jinja + SQLAlchemy, deployed on Render from b
   push restarts the server.
 
 ## How the code is laid out
+- `app/routes/` web routes, one file per section, all on the same blueprint `main`
+  (so `url_for("main.<function>")` never changes): `core` (login/home/app install),
+  `screens` (data of every `/s/<name>` screen), `orders`, `suppliers`, `cheques`,
+  `filing`, `lists`, `insurance`, `marketing`, `admin`, `settings`, `sync`.
+  Shared names come from `routes/base.py`; a helper from another section is imported
+  at the bottom of the file. A new feature goes in its section file only.
 - `app/models.py` all tables. New columns need a line in `models.migrate()` (ALTER TABLE).
 - `app/galaxy.py` read-only mirror of the pharmacy program (GalaxyRow); `galaxy.cached(fn)`
   recomputes after each sync. Galaxy is READ-ONLY, always.

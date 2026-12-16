@@ -411,7 +411,7 @@ ck=app.test_client(); ck.post("/login",data={"phone":"0790000001","password":"em
 assert ch.get("/app").status_code==200
 print("HOME OK")
 with app.app_context():
-    from app.routes import _agent_bonus
+    from app.routes.admin import _agent_bonus
     db.session.merge(GalaxyRow(source_table="AGENT_BONUS",row_key="hb",data={"MED_AGENT_NO":"86","MEDICINE_NO":"23183","BONUS":"1","BONUS_QTY":"1","BONUS_DATE":"2026-11-22"}))
     db.session.merge(GalaxyRow(source_table="PURCHASE_LINES",row_key="hp",data={"MED_AGENT_NO":"86","MEDICINE_NO":"23183","BONUS":"0","QTY_IMPORT":"1","INVOICE_DATE":"2026-12-02"}))
     db.session.merge(GalaxyRow(source_table="AGENT_BONUS",row_key="hb2",data={"MED_AGENT_NO":"86","MEDICINE_NO":"25106","BONUS":"1","BONUS_QTY":"12","BONUS_DATE":"2026-01-06"}))
