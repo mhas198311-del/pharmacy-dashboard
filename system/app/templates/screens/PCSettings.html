@@ -50,13 +50,13 @@
         </form>
         <div style="flex-grow:1;min-height:0;overflow-y:auto">
         <table class="ps" style="width:100%;border-collapse:collapse">
-          <thead><tr><th>الاسم</th><th>التلفون</th><th>الفرع</th><th>الشاشة</th><th>النوع</th><th>سعر الساعة</th><th>ترتيب البديل</th><th>الشفت الافتراضي</th><th>المجموعات</th><th>فعّال</th><th>الدخول</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>التلفون</th><th>الفرع</th><th>الشاشة</th><th>النوع</th><th>سعر الساعة</th><th>ترتيب البديل</th><th>الشفت الافتراضي</th><th>المجموعات</th><th>فعّال</th><th>الدخول</th><th></th></tr></thead>
           <tbody>
           {% for u in emps %}
           <tr style="{{ 'opacity:.55' if not u.active }}">
             <td><form id="e{{u.id}}" method="post" action="{{ url_for('staff.employee_save') }}"><input type="hidden" name="id" value="{{u.id}}"></form>
               <input form="e{{u.id}}" onchange="this.form.submit()" name="name" value="{{u.name}}" style="width:90px;font-weight:600"></td>
-            <td><span dir="ltr">{{u.phone}}</span></td>
+            <td><input form="e{{u.id}}" onchange="this.form.submit()" name="phone" value="{{u.phone}}" dir="ltr" style="width:96px"></td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="branch">{% for b in ['H2O','Pharmacity'] %}<option {{'selected' if u.branch==b}}>{{b}}</option>{% endfor %}</select></td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="role"><option value="staff">موظف</option><option value="admin" {{'selected' if u.role=='admin'}}>إدارة</option></select></td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="kind">{% for k in ['أساسي','بديل'] %}<option {{'selected' if u.kind==k}}>{{k}}</option>{% endfor %}</select></td>
@@ -75,12 +75,13 @@
               {% elif u.invite_token %}{% set link = base_url ~ url_for('staff.join', token=u.invite_token) %}
               <a class="ps-wa" target="_blank" href="https://wa.me/962{{ u.phone[1:] if u.phone.startswith('0') else u.phone }}?text={{ wa_text('invite', **{'الاسم': u.name, 'الرابط': link})|urlencode }}">ابعت رابط التسجيل</a>
               {% else %}<button form="e{{u.id}}" name="reinvite" value="1" class="ps-btn" style="background:#7A4F00">رابط جديد</button>{% endif %}</td>
+            <td>{% if u.id != current_user.id %}<button form="e{{u.id}}" name="delete" value="1" data-real title="حذف" onclick="return confirm('حذف {{ u.name }}؟ ساعاته ورواتبه القديمة بتضل محفوظة')" style="border:0;background:none;color:#C62828;font-size:16px;cursor:pointer">🗑</button>{% endif %}</td>
           </tr>
           {% endfor %}
           </tbody>
         </table>
         </div>
-        <span style="font-size: 12px; color: #6B7C8C">أي تعديل بينحفظ لحاله · رابط التسجيل بيفتح واتساب والرسالة جاهزة لرقم الموظف، وإنت بتكبس إرسال · الموقوف بيضل بالسجل وما بيطلع بالتقويم · ترتيب البديل: ١ أول واحد بيوصله الطلب</span>
+        <span style="font-size: 12px; color: #6B7C8C">أي تعديل بينحفظ لحاله · رابط التسجيل بيفتح واتساب والرسالة جاهزة لرقم الموظف، وإنت بتكبس إرسال · الموقوف بيضل بالسجل وما بيطلع بالتقويم · ترتيب البديل: ١ أول واحد بيوصله الطلب · 🗑 حذف: بيختفي من كل القوائم وما بيقدر يدخل، وساعاته ورواتبه القديمة بتضل</span>
       {% elif sec == 'hol' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">أوقات الشفتات</h2>
         <form method="post" action="{{ url_for('staff.slot_times_save') }}" class="ps" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#F5F9FC;border-radius:10px;padding:8px;font-size:13px">

@@ -473,4 +473,22 @@ import gzip as _gz; assert "<html" in _gz.decompress(r.data).decode()[:500].lowe
 assert "Accept-Encoding" in r.headers.get("Vary","") and '"start_url":"/"' in cp.get("/static/manifest.webmanifest").data.decode()
 assert "Content-Encoding" not in cy.get("/app",headers={"Accept-Encoding":"gzip;q=0"},follow_redirects=True).headers
 print("PWA+GZIP OK")
+# employees: edit phone, delete (mohamad 16-12) — run as the remaining admin
+with app.app_context():
+    from app.models import User as _U
+    adm=_U(name="مدير٢",phone="0790009999",role="admin",active=True); adm.set_password("admpass12"); db.session.add(adm)
+    vic=_U(name="محذوف",phone="0790008888",role="staff",active=True); vic.set_password("vicpass12"); db.session.add(vic); db.session.commit(); vid=vic.id; aid=adm.id
+cd=app.test_client(); assert cd.post("/login",data={"phone":"0790009999","password":"admpass12"}).status_code==302
+cv=app.test_client(); assert cv.post("/login",data={"phone":"0790008888","password":"vicpass12"}).status_code==302
+cd.post("/staff/employee",data={"id":vid,"phone":"0790007777"})
+cd.post("/staff/employee",data={"id":vid,"phone":"0790009999"})           # taken: refused
+with app.app_context(): assert db.session.get(_U,vid).phone=="0790007777"
+h=cd.get("/s/PCSettings").data.decode(); assert "محذوف" in h and "🗑" in h
+cd.post("/staff/employee",data={"id":vid,"delete":"1"})
+cd.post("/staff/employee",data={"id":aid,"delete":"1"})                    # never yourself
+h=cd.get("/s/PCSettings").data.decode(); assert "محذوف" not in h
+assert cv.get("/s/Staff").status_code==302                                 # logged out
+assert cd.post("/staff/employee",data={"name":"جديد","phone":"0790007777","branch":"H2O","role":"staff","kind":"أساسي","rate":"1"}).status_code==302
+with app.app_context(): assert db.session.get(_U,aid).role=="admin" and _U.query.filter_by(phone="0790007777").first().name=="جديد"
+print("EMP DELETE OK")
 print("ALL OK")

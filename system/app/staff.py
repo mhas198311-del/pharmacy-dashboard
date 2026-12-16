@@ -344,6 +344,20 @@ def employee_save():
     try:
         if f.get("id"):
             u = db.session.get(User, int(f["id"])) or abort(404)
+            if f.get("delete"):                    # mohamad 16-12: delete from PC settings
+                if u.id == current_user.id:
+                    raise ValueError
+                # kept as "deleted" so his old hours, pay and messages stay readable;
+                # gone from every list, can't log in, his phone is free to add again
+                u.role, u.active, u.password_hash, u.invite_token = "deleted", False, None, None
+                u.phone = ("x%d-%s" % (u.id, u.phone))[:20]
+                db.session.commit()
+                return _back("PCSettings")
+            if f.get("phone") and f["phone"].strip() != u.phone:
+                phone = f["phone"].strip()
+                if User.query.filter_by(phone=phone).first():
+                    raise ValueError
+                u.phone = phone
         else:
             phone = f["phone"].strip()
             if not phone or User.query.filter_by(phone=phone).first():
