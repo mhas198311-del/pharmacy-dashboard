@@ -35,10 +35,11 @@ def login():
         return redirect(url_for("main.home"))
     error = None
     if request.method == "POST":
-        phone = (request.form.get("phone") or "").strip()
+        ar = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")   # Arabic-keyboard digits
+        phone = (request.form.get("phone") or "").strip().translate(ar).replace(" ", "")
         pw = request.form.get("password") or ""
         user = User.query.filter_by(phone=phone).first()
-        if user and user.active is not False and user.check_password(pw):
+        if user and user.active is not False and (user.check_password(pw) or user.check_password(pw.translate(ar))):
             login_user(user, remember=True)   # stays signed in on this phone (mohamad 10-12)
             return redirect(url_for("main.home"))
         error = "رقم التلفون أو كلمة السر غير صحيحة"

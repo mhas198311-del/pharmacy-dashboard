@@ -515,4 +515,6 @@ with app.app_context():
 assert cd.get("/s/PCOrders").status_code==200 and cd.get("/s/Admin").status_code==200
 with app.app_context(): assert db.session.get(_C,"901") is None
 print("CUT END OK")
+assert app.test_client().post("/login",data={"phone":"٠٧٩٠٠٠٩٩٩٩","password":"admpass١٢"}).status_code==302   # Arabic digits
+print("LOGIN DIGITS OK")
 print("ALL OK")
