@@ -234,8 +234,8 @@ def screen_ctx(name):
         if request.args.get("sec") == "fil":
             from . import filing
             from .models import SupplierPage
-            from .galaxy import _rows, _no, _name
-            names = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+            from .galaxy import _rows, _no, _name, agents_list
+            names = dict(agents_list())
             ctx["fl_files"], ctx["fl_per"] = filing.layout()
             byf = {}
             for p in SupplierPage.query.all():

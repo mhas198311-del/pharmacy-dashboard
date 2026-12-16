@@ -32,7 +32,7 @@ def _bonus_ratio(b):
 
 def _invoice_index():
     """(agent by name, {(agent, item): invoice lines}), rebuilt after each sync."""
-    agents_by_name = {_name(d): _no(d) for d in _rows("MEDICINE_AGENT")}
+    agents_by_name = {n: no for no, n in agents_list()}
     inv = {}
     for d in _rows("PURCHASE_LINES"):
         inv.setdefault((_no(d), str(d.get("MEDICINE_NO"))), []).append(d)

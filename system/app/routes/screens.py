@@ -95,7 +95,7 @@ def screen(name):
         ctx["lists"] = matching.lists_summary()
         ctx["whs"] = [w.name for w in matching.warehouses()]
         from .. import galaxy
-        ctx["agents"] = sorted(((galaxy._no(d), galaxy._name(d)) for d in galaxy._rows("MEDICINE_AGENT")), key=lambda a: a[1])
+        ctx["agents"] = galaxy.agents_list()
         tw = request.args.get("tpl")
         if tw:
             from ..models import PriceList

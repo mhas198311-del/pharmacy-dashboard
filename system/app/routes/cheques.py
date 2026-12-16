@@ -158,7 +158,6 @@ def cheque_obligation():
 
 def _postpone_wa(c):
     """WhatsApp link with the ready postponement message to the supplier's rep."""
-    from urllib.parse import quote
     from .. import galaxy
     from ..models import Setting
     name = dict(galaxy.agents_list()).get(c.agent_no, c.agent_no)

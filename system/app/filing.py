@@ -4,7 +4,7 @@ import re
 from datetime import date
 from . import db
 from .models import SupplierPage, Receipt, FiledDoc, Setting
-from .galaxy import _rows, _no, _num, _name, CREDIT
+from .galaxy import _rows, _no, _num, _name, CREDIT, agents_list
 
 
 def start_date():
@@ -28,7 +28,7 @@ def papers(done=False):
     place_new()
     since = start_date().isoformat()
     filed = {(f.kind, f.key) for f in FiledDoc.query.all()}
-    names = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    names = dict(agents_list())
     pages = {p.agent_no: p.page for p in SupplierPage.query.all()}
     docs = []
     for d in _rows("PURCHASE_INVOICE"):
@@ -84,7 +84,7 @@ def layout():
 def _active_suppliers():
     """Suppliers with a credit invoice in the last 12 months (they have papers)."""
     since = date(date.today().year - 1, date.today().month, 1).isoformat()
-    names = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    names = dict(agents_list())
     act = {_no(d) for d in _rows("PURCHASE_INVOICE")
            if str(d.get("INVOICE_DATE") or "") >= since and str(d.get("PAYMENT_TYPE")) == CREDIT}
     return names, sorted((n for n in act if n in names), key=lambda n: (names[n] or n).strip())
@@ -131,7 +131,7 @@ def place_new():
 def set_pages(text):
     """Lines of 'supplier number or name <tab or comma> file/page' (pasted
     from Excel). Returns (saved, not_found)."""
-    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    agents = dict(agents_list())
     by_name = {v.strip(): k for k, v in agents.items()}
     saved, missing = 0, []
     for line in text.splitlines():
