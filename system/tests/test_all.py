@@ -117,6 +117,9 @@ assert _pl.parse_text(_raw2, "", "ابن خلدون")[1][0]["name"] == "Lindacin
 with app.app_context():
     assert _m.resolve_wh("قوس") == "ألوان قوس قزح" and _m.resolve_wh("الخليل") == "الخليل" and _m.resolve_wh("") is None
 ok(c.post("/lists/reread"),"reread")
+from app.routes import sync as _sy
+_sy._WARM["t"].join(); _m._CACHE.clear(); _sy.warm_later(app, 0); _sy._WARM["t"].join()
+assert len(_m._CACHE) >= 1, "warm-up filled the matching cache"
 assert 'list="whl"' in c.get("/s/PCLists").data.decode()
 h=ok(c.get("/s/PCOrders"),"orders").data.decode(); i=h.find("Biogenesis"); print(re.sub(r"\s+"," ",re.sub("<[^>]+>"," ",h[i:i+900]))[:200])
 print("LISTS OK")

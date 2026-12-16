@@ -69,7 +69,34 @@ def ingest_finish(table):
         note = (note + " · انحذف %d" % pruned).strip(" ·")
     db.session.add(SyncLog(source_table=table, rows=seen, note=note))
     db.session.commit()
+    warm_later(current_app._get_current_object())
     return {"ok": True, "table": table, "pruned": pruned}, 200
+
+
+_WARM = {}
+
+
+def warm_later(app, wait=120):
+    """Two minutes after the last table of a sync (or a list upload), work out the
+    shortages and warehouse offers once in the background, so the first person to
+    open orders or matching doesn't wait 10+ seconds for it."""
+    import threading
+    t = _WARM.get("t")
+    if t:
+        t.cancel()
+
+    def run():
+        try:
+            with app.app_context():
+                from .. import galaxy, matching
+                short = galaxy.cached(galaxy.shortages)
+                matching.offers_and_suggestions(short)
+                matching.offers_and_suggestions(_with_requests(short))
+        except Exception:                       # warming is only a speed-up
+            app.logger.exception("warm-up failed")
+    _WARM["t"] = threading.Timer(wait, run)
+    _WARM["t"].daemon = True
+    _WARM["t"].start()
 
 
 @bp.route("/api/items")
@@ -164,3 +191,7 @@ def sync_status():
              "PURCHASE_LINES": "أصناف فواتير الشراء", "AGENT_BONUS": "آخر بونص من كل مورد", "DEAL_LINES": "بونص وخصم آخر سنة"}
     return render_template("sync_status.html", logs=logs, names=names,
                            tz=timedelta(hours=3))  # Amman time
+
+
+# helpers from other sections (imported last so sections can use each other)
+from .orders import _with_requests  # noqa: E402

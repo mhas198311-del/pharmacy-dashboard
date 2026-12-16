@@ -22,6 +22,7 @@ def lists_upload():
             db.session.rollback()
             done.append("%s: %s" % (f.filename, e))
     flash(" · ".join(done) or "ما اخترت ملف")
+    warm_later(current_app._get_current_object(), wait=1)
     return redirect(url_for("main.screen", name="PCLists"))
 
 
@@ -33,6 +34,7 @@ def lists_reread():
         abort(403)
     from .. import matching
     flash("انقرت %d قوائم من جديد" % matching.reread_all())
+    warm_later(current_app._get_current_object(), wait=1)
     return redirect(url_for("main.screen", name="PCLists"))
 
 
@@ -120,3 +122,4 @@ def match_decide():
 
 # helpers from other sections (imported last so sections can use each other)
 from .orders import _orders_back  # noqa: E402
+from .sync import warm_later  # noqa: E402
