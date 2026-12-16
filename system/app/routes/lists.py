@@ -13,7 +13,7 @@ def lists_upload():
         if not f.filename:
             continue
         try:
-            wh, n = matching.save_list(f.read(), f.filename, request.form.get("wh") or None, current_user.name)
+            wh, n = matching.save_list(f.read(), f.filename, matching.resolve_wh(request.form.get("wh")), current_user.name)
             done.append("%s: %d صنف" % (wh, n))
         except matching.NeedTemplate as e:
             flash("%s: حدد الأعمدة لهالمستودع (شكل الملف جديد أو تغيّر)" % e)
@@ -22,6 +22,17 @@ def lists_upload():
             db.session.rollback()
             done.append("%s: %s" % (f.filename, e))
     flash(" · ".join(done) or "ما اخترت ملف")
+    return redirect(url_for("main.screen", name="PCLists"))
+
+
+@bp.route("/lists/reread", methods=["POST"])
+@login_required
+def lists_reread():
+    """Read every current list again from its saved text (after a reader fix)."""
+    if current_user.role != "admin":
+        abort(403)
+    from .. import matching
+    flash("انقرت %d قوائم من جديد" % matching.reread_all())
     return redirect(url_for("main.screen", name="PCLists"))
 
 
@@ -97,6 +108,10 @@ def match_decide():
     link.status, link.by = ("linked" if ok else "rejected"), current_user.name
     db.session.add(link)
     db.session.commit()
+    db.session.refresh(r)
+    db.session.expunge(r)          # kept in the matching cache after this request
+    from .. import matching
+    matching.decided(r, link.medicine_no, ok)
     if request.form.get("back") == "orders":
         flash("انربط ✓")
         return _orders_back("short")

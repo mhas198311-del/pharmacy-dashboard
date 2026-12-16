@@ -42,6 +42,17 @@ def warehouses(active_only=True):
     return [w for w in ws if w.active or not active_only]
 
 
+def resolve_wh(text):
+    """The warehouse a typed name means (Arabic spelling relaxed, part of the name is enough)."""
+    import re
+    n = lambda x: re.sub("[أإآ]", "ا", (x or "").replace("ة", "ه").replace("ى", "ي")).replace(" ", "")
+    t = n(text)
+    if not t:
+        return None
+    names = [w.name for w in warehouses(active_only=False)]
+    return next((w for w in names if n(w) == t), None) or next((w for w in names if t in n(w)), None) or text.strip()
+
+
 class NeedTemplate(Exception):
     pass
 
@@ -74,14 +85,42 @@ def save_list(data, filename, wh, by, raw=None):
     pl = PriceList(wh=wh, filename=filename[:200], rows=len(rows), by=by, raw=text, unread=bad)
     db.session.add(pl)
     db.session.flush()
-    PriceRow.query.filter_by(wh=wh).delete()
+    _store(pl, rows)
+    return wh, len(rows)
+
+
+def _store(pl, rows):
+    """Replace the warehouse's rows with these (rows of list pl)."""
+    PriceRow.query.filter_by(wh=pl.wh).delete()
     db.session.bulk_save_objects([PriceRow(
-        list_id=pl.id, wh=wh, code=r["code"], name=r["name"][:200], exp=r["exp"] or None,
+        list_id=pl.id, wh=pl.wh, code=r["code"], name=r["name"][:200], exp=r["exp"] or None,
         bonus=",".join("%d+%d" % b for b in r["bonus"]) or None, disc=r["disc"] or 0,
         price=r["price"], unit=pricelists.unit_price(r), cash=bool(r["cash"])) for r in rows])
+    pl.rows = len(rows)
     db.session.commit()
     _CACHE.clear()
-    return wh, len(rows)
+
+
+def reread_all():
+    """Read every warehouse's current list again from its saved text (after a reader fix),
+    in place: same list and date, so N/A marks and list ages don't change."""
+    import json
+    n = 0
+    for w in warehouses(active_only=False):
+        pl = PriceList.query.filter_by(wh=w.name).filter(PriceList.rows > 0, PriceList.raw.isnot(None)) \
+            .order_by(PriceList.at.desc()).first()
+        if not pl:
+            continue
+        if w.tpl:
+            rows, _bad = pricelists.parse_template(pl.raw, w.name, json.loads(w.tpl))
+        elif w.name in pricelists.WAREHOUSES:
+            rows = pricelists.parse_text(pl.raw, os.path.splitext(pl.filename)[0], w.name)[1]
+        else:
+            continue
+        if rows:
+            _store(pl, rows)
+            n += 1
+    return n
 
 
 def lists_summary():
@@ -116,10 +155,13 @@ def _stamp():
 def offers_and_suggestions(shortage_groups):
     """For each shortage item: offers from linked warehouse rows (cheapest first)
     and, per warehouse without a link, the best name suggestion to confirm."""
-    st = _stamp() + (frozenset(it["no"] for g in shortage_groups for it in g["rows"]),)
-    hit = _CACHE.get("v")          # one read: another request may clear the cache meanwhile
+    key = frozenset(it["no"] for g in shortage_groups for it in g["rows"])
+    st = _stamp()
+    hit = _CACHE.get(key)          # one read: another request may clear the cache meanwhile
     if hit and hit[0] == st:
         return hit[1]
+    if len(_CACHE) > 6:            # orders and matching pages ask with different item sets
+        _CACHE.clear()
     active = [w.name for w in warehouses()]
     rows = PriceRow.query.filter(PriceRow.cash.is_(False), PriceRow.wh.in_(active)).all()
     by_code = {(r.wh, r.code): r for r in rows}
@@ -160,8 +202,22 @@ def offers_and_suggestions(shortage_groups):
                     sugg.append({"no": no, "item": it["name"], "wh": wh, "row": best[1],
                                  "score": round(best[0], 2), "review": whmatch.check(t, whmatch.norm(best[1].name)) != "ok"})
     sugg.sort(key=lambda s: (s["item"].lower(), -s["score"]))
-    _CACHE["v"] = (st, (offers, sugg))
+    _CACHE[key] = (st, (offers, sugg))
     return offers, sugg
+
+
+def decided(row, no, ok):
+    """A suggestion was confirmed or rejected: fix the cached results in place
+    instead of working everything out again (that took 10+ seconds a click)."""
+    st = _stamp()
+    soon = "%04d-%02d" % ((date.today().year, date.today().month + 3) if date.today().month <= 9
+                          else (date.today().year + 1, date.today().month - 9))
+    for key, (_old, (offers, sugg)) in list(_CACHE.items()):
+        sugg = [s for s in sugg if s["row"].id != row.id and not (ok and s["no"] == no and s["wh"] == row.wh)]
+        if ok and no in offers and not row.cash and (not row.exp or row.exp >= soon):
+            offers[no] = sorted(offers[no] + [row], key=lambda r: (r.unit or 9e9, r.wh not in pricelists.PRIORITY,
+                                                                  -(int(r.exp.replace("-", "")) if r.exp else 0)))
+        _CACHE[key] = (st, (offers, sugg))
 
 
 def reasons(nos, offers, need_match):

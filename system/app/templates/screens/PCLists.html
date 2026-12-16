@@ -31,10 +31,12 @@
     <form method="post" action="{{ url_for('main.lists_upload') }}" enctype="multipart/form-data" style="background:#FFFFFF;border:2px dashed #9CC3DE;border-radius:14px;padding:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
       <b style="color:#0B3C5D">رفع قوائم (PDF):</b>
       <input type="file" name="files" accept=".pdf" multiple required class="ml-in" style="padding-top:4px">
-      <select name="wh" class="ml-in"><option value="">المستودع: من اسم الملف</option>{% for w in whs %}<option>{{w}}</option>{% endfor %}</select>
+      <input name="wh" list="whl" class="ml-in" placeholder="المستودع: اكتب حرفين أو خليه فاضي (من اسم الملف)" style="width:270px"><datalist id="whl">{% for w in whs %}<option value="{{w}}">{% endfor %}</datalist>
       <button class="ml-b" style="height:34px">رفع</button>
       <span style="font-size:12px;color:#6B7C8C">ممكن تختار كل الملفات مرة وحدة إذا اسم كل ملف فيه اسم المستودع. القائمة الجديدة بتحل محل القديمة.</span>
+      <button form="rr" class="ml-b" data-real style="height:30px;background:#fff;color:#1572A8;border:1px solid #9CC3DE;margin-inline-start:auto" title="بعد أي تصليح بطريقة قراءة الملفات، بدون ما ترفع من جديد">اقرأ القوائم المرفوعة من جديد</button>
     </form>
+    <form id="rr" method="post" action="{{ url_for('main.lists_reread') }}"></form>
     {% if tpl_wh %}
     <form method="post" action="{{ url_for('main.lists_template') }}" style="background:#FFF8E6;border:1px solid #E8C877;border-radius:14px;padding:12px 14px;overflow:auto;max-height:330px">
       <input type="hidden" name="wh" value="{{ tpl_wh }}">

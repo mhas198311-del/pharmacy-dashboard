@@ -104,6 +104,20 @@ h=ok(c.get("/s/PCLists"),"lists").data.decode(); print(re.sub(r"\s+"," ",re.sub(
 h=ok(c.get("/s/PCMatching"),"match").data.decode()
 rows=re.findall(r'name="row" value="(\d+)"><input type="hidden" name="no" value="(\w+)"',h); print("sugg",len(rows), re.sub(r"\s+"," ",re.sub("<[^>]+>"," ",h[h.find("<tbody"):h.find("<tbody")+500]))[:250])
 if rows: ok(c.post("/match/decide",data={"row":rows[0][0],"no":rows[0][1],"ok":"1"}),"decide")
+if rows:   # decision fixes the cached suggestions in place (no 10-second recompute)
+    from app import matching as _m
+    with app.test_request_context():
+        assert all(v[0]==_m._stamp() for v in _m._CACHE.values()) and _m._CACHE
+    assert 'name="row" value="%s"' % rows[0][0] not in c.get("/s/PCMatching").data.decode()
+from app import pricelists as _pl
+_raw = "    CODE   ITEM   EXP. DATE QTY / BO. DISC % PRICE\n    47272 * OSTEOHELP     COMPLET     60CAPS  M  30/11/2028   NET     9.050\n    47063  VALUPACK     EFF  VIT  C + ZINC       30/11/2028 5   /   1      15%     4.642\n"
+assert [r["name"] for r in _pl.parse_text(_raw, "", "ألوان قوس قزح")[1]] == ["OSTEOHELP COMPLET 60CAPS M", "VALUPACK EFF VIT C + ZINC"]
+_raw2 = "   75219 Lindacin 1%  Topical  Solution  50  mL         4 % 01/05/27 4 1   9 +  3      45 %  3.970\n"
+assert _pl.parse_text(_raw2, "", "ابن خلدون")[1][0]["name"] == "Lindacin 1% Topical Solution 50 mL"
+with app.app_context():
+    assert _m.resolve_wh("قوس") == "ألوان قوس قزح" and _m.resolve_wh("الخليل") == "الخليل" and _m.resolve_wh("") is None
+ok(c.post("/lists/reread"),"reread")
+assert 'list="whl"' in c.get("/s/PCLists").data.decode()
 h=ok(c.get("/s/PCOrders"),"orders").data.decode(); i=h.find("Biogenesis"); print(re.sub(r"\s+"," ",re.sub("<[^>]+>"," ",h[i:i+900]))[:200])
 print("LISTS OK")
 h=c.get("/s/PCOrders").data.decode()

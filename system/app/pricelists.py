@@ -92,8 +92,9 @@ def parse_text(raw, fn="", wh=None):
         dm=DATE.search(full)
         name=r['body']
         if dm and dm.start()<len(r['body']): name=r['body'][:dm.start()]
-        name=re.sub(r'\s+\d{1,2}%\s*$','',name)       # tax col before date
-        name=re.sub(r'\s{2,}.*$','',name.strip()) if wh not in ('الشرايعة',) else name.strip()
+        name=re.sub(r'\s+\d{1,2}\s*%\s*$','',name)    # tax col before date
+        name=name.strip().lstrip('*').strip()          # the whole name up to the date (16-12: the PDF reader
+                                                       # spaces words widely, so cutting at a double space lost words)
         after=full[dm.end():] if dm else full
         prices=PRICE.findall(after) or PRICE.findall(full)
         price=float(prices[-1]) if prices else None
