@@ -1,7 +1,7 @@
 import re
 import json
 import os
-from flask import (Blueprint, render_template, request, redirect, url_for,
+from flask import (current_app, Blueprint, render_template, request, redirect, url_for,
                    abort, flash, jsonify)
 from flask_login import login_user, logout_user, login_required, current_user
 from sqlalchemy.exc import DataError as DBError
@@ -53,6 +53,14 @@ STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
         STAFF_ALLOWED |= {n for n, _lbl in _items}
+
+
+@bp.route("/sw.js")
+def service_worker():
+    r = current_app.send_static_file("sw.js")
+    r.headers["Service-Worker-Allowed"] = "/"
+    r.headers["Cache-Control"] = "no-cache"
+    return r
 
 
 @bp.route("/")
@@ -1602,21 +1610,24 @@ def _cut():
     once the item is on a warehouse list uploaded after it (linked row) or on
     a purchase invoice dated after it."""
     from datetime import datetime, date
+    from flask import g
     from . import galaxy, orders
     from .models import CutItem, MatchLink, PriceList, PriceRow
-    marks = {c.medicine_no: c for c in CutItem.query.all()}
+    if "_cut" in g:                              # once per request (it reads every list row)
+        return g._cut
+    marks = g._cut = {c.medicine_no: c for c in CutItem.query.all()}
     if not marks:
-        return {}
+        return marks
     bought = galaxy.cached(orders.last_bought)
     newest = {}                                  # warehouse -> when its current list came
     for l in PriceList.query.filter(PriceList.at.isnot(None)):
         newest[l.wh] = max(newest.get(l.wh, l.at), l.at)
-    rows = {}
-    for r in PriceRow.query.filter(PriceRow.wh.in_(list(newest))).all():
-        rows[(r.wh, r.code)] = rows[(r.wh, r.name)] = r
+    rows = set()
+    for wh, code, name in db.session.query(PriceRow.wh, PriceRow.code, PriceRow.name).filter(PriceRow.wh.in_(list(newest))):
+        rows.add((wh, code)); rows.add((wh, name))
     listed = {}
     for m in MatchLink.query.filter(MatchLink.status == "linked", MatchLink.medicine_no.in_(list(marks))):
-        if rows.get((m.supplier, m.code)) or rows.get((m.supplier, m.raw_name)):
+        if (m.supplier, m.code) in rows or (m.supplier, m.raw_name) in rows:
             listed[m.medicine_no] = max(listed.get(m.medicine_no, newest[m.supplier]), newest[m.supplier])
     today = date.today()
     for no, c in list(marks.items()):
@@ -1742,7 +1753,7 @@ def _with_requests(short):
     if missing:
         cards = {str(d.get("MEDICINE_NO")): d for (d,) in db.session.query(GalaxyRow.data).filter(
             GalaxyRow.source_table == "MEDICINE_CARD", GalaxyRow.data["MEDICINE_NO"].as_string().in_(missing))}
-        agents = {galaxy._no(d): galaxy._name(d) for d in galaxy._rows("MEDICINE_AGENT")}
+        agents = dict(galaxy.agents_list())
         byag = {g["agent"]: g for g in groups}
         for no in missing:
             d = cards.get(no)

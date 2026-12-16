@@ -3,7 +3,7 @@ suppliers: arrival remarks with skip / save). Reads PURCHASE_LINES (invoice
 lines of the last 60 days) and AGENT_BONUS from the sync."""
 from datetime import datetime, timedelta, date
 from . import db
-from .galaxy import _rows, _no, _name, _num, cached
+from .galaxy import _rows, _no, _name, _num, cached, agents_list
 from .models import OrderLine, ArrivalCheck, Warehouse
 
 LATE_DAYS = 7          # confirmed and not arrived after 7 days = late (red), mohamad 10-12
@@ -162,7 +162,7 @@ def _deals():
     """{item: [deal lines]} bonus/discount purchases of the last 12 months
     (DEAL_LINES sync; until it arrives, the deal lines of PURCHASE_LINES)."""
     src = _rows("DEAL_LINES") or _rows("PURCHASE_LINES")
-    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    agents = dict(agents_list())
     out = {}
     for d in src:
         b, dc, dv = _num(d.get("BONUS")), _num(d.get("DISCOUNT")), _num(d.get("DISCOUNT_VALUE"))

@@ -11,6 +11,10 @@ from app import create_app, db
 from app.models import User, TimeEntry
 from datetime import date, timedelta
 app=create_app(); app.config["WTF_CSRF_ENABLED"]=False
+# the live app recomputes Galaxy figures after each sync; this test writes Galaxy rows
+# directly, so forget the cached figures after every save (as a sync would).
+from sqlalchemy import event as _ev; from app import galaxy as _gx
+_ev.listen(db.session, "after_commit", lambda s: _gx._CACHE.clear())
 c=app.test_client()
 def ok(r, label):
     assert r.status_code in (200,302), (label, r.status_code, r.data[:3000])
@@ -60,7 +64,6 @@ with app.app_context():
     n=StaffNote.query.filter_by(target_kind="user").first().id
 ok(c2.post("/staff/note/read",data={"id":n}),"read")
 print(c.get("/api/stock/123").json)
-print("ALL OK")
 from app.models import GalaxyRow
 with app.app_context():
     db.session.add(GalaxyRow(source_table="MEDICINE_CARD",row_key="900",data={"MEDICINE_NO":"900","TRADE_NAME":"Vichy Test 50ml","PRODUCT_SPEC_CODE":"6","TAPE_NO":"1","PILLS_NO":"1","PUBLIC_PRICE":"12"}))
@@ -462,4 +465,10 @@ cx=app.test_client(); r=cx.post("/login",data={"phone":"0791234567","password":"
 assert c.get("/s/Main").status_code==302   # old session of the demo admin is logged out
 cy=app.test_client(); r=cy.post("/login",data={"phone":"0790000001","password":"emppass1"}); assert r.status_code==302
 print("DEMO OFF OK")
+# speed + install as app (PWA)
+cp=app.test_client(); r=cp.get("/sw.js"); assert r.status_code==200 and r.headers.get("Service-Worker-Allowed")=="/"
+assert cp.get("/static/manifest.webmanifest").status_code==200 and 'rel="manifest"' in cp.get("/login").data.decode()
+r=cy.get("/app",headers={"Accept-Encoding":"gzip"},follow_redirects=True); assert r.status_code==200 and r.headers.get("Content-Encoding")=="gzip", "gzip"
+import gzip as _gz; assert "<html" in _gz.decompress(r.data).decode()[:500].lower()
+print("PWA+GZIP OK")
 print("ALL OK")

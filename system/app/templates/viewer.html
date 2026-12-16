@@ -36,6 +36,7 @@
 </style>
 <script>if (localStorage.getItem('h2o-dark') === '1') document.documentElement.classList.add('dark');
 function h2oDark() { var on = document.documentElement.classList.toggle('dark'); localStorage.setItem('h2o-dark', on ? '1' : '0'); }</script>
+{% include "_pwa.html" %}
 </head>
 <body>
   <div class="bar">

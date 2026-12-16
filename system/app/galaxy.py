@@ -438,7 +438,7 @@ def shortages(today=None):
     tdays = {}
     items, sales, stock = _sales_stock()
     offer = _on_offer(today)
-    agents = {_no(d): _name(d) for d in _rows("MEDICINE_AGENT")}
+    agents = dict(agents_list())
 
     groups = {}
     for no in {k[0] for k in sales}:
@@ -741,8 +741,13 @@ def marketing_candidates(months=6, today=None):
 
 
 # ---- Reports ------------------------------------------------------------------
-def agents_list():
+def _agents_list():
     return sorted(((_no(d), _name(d)) for d in _rows("MEDICINE_AGENT")), key=lambda a: a[1])
+
+
+def agents_list():
+    """[(no, name)] of all suppliers; read once per sync (used on most screens)."""
+    return cached(_agents_list)
 
 
 def closed_returns(agent_no=None, since="", until=""):

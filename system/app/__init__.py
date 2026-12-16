@@ -33,7 +33,8 @@ def create_app():
     from .routes import note_kinds
     app.jinja_env.globals["note_kinds"] = note_kinds
     app.register_blueprint(bp)
-    from . import i18n
+    from . import perf, i18n
+    perf.init(app)          # registered before i18n so it runs after it (zips the final page)
     i18n.init(app)
     from .staff import sbp
     app.register_blueprint(sbp)
