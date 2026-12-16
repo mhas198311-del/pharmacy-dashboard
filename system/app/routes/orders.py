@@ -286,10 +286,10 @@ def _cut():
         at = c.at or datetime.utcnow()
         if (c.until and today >= c.until) or bought.get(no, "") >= at.date().isoformat() or \
                 (not c.until and listed.get(no) and listed[no] > at):      # postponed: new lists don't end it
-            ended.append(c.id)
+            ended.append(no)
             del marks[no]
     if ended:      # by query: two screens opening together may both end the same mark
-        CutItem.query.filter(CutItem.id.in_(ended)).delete(synchronize_session=False)
+        CutItem.query.filter(CutItem.medicine_no.in_(ended)).delete(synchronize_session=False)
         db.session.commit()
     return marks
 

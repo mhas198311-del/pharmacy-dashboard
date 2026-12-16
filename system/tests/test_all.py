@@ -508,4 +508,11 @@ assert cv.get("/s/Staff").status_code==302                                 # log
 assert cd.post("/staff/employee",data={"name":"جديد","phone":"0790007777","branch":"H2O","role":"staff","kind":"أساسي","rate":"1"}).status_code==302
 with app.app_context(): assert db.session.get(_U,aid).role=="admin" and _U.query.filter_by(phone="0790007777").first().name=="جديد"
 print("EMP DELETE OK")
+# regression 16-12: an N/A mark that ends by itself crashed orders/admin screens (CutItem has no id)
+with app.app_context():
+    from app.models import CutItem as _C
+    db.session.add(_C(medicine_no="901", name="x", until=date.today()-timedelta(days=1))); db.session.commit()
+assert cd.get("/s/PCOrders").status_code==200 and cd.get("/s/Admin").status_code==200
+with app.app_context(): assert db.session.get(_C,"901") is None
+print("CUT END OK")
 print("ALL OK")
