@@ -117,8 +117,9 @@ def offers_and_suggestions(shortage_groups):
     """For each shortage item: offers from linked warehouse rows (cheapest first)
     and, per warehouse without a link, the best name suggestion to confirm."""
     st = _stamp() + (frozenset(it["no"] for g in shortage_groups for it in g["rows"]),)
-    if _CACHE.get("stamp") == st:
-        return _CACHE["val"]
+    hit = _CACHE.get("v")          # one read: another request may clear the cache meanwhile
+    if hit and hit[0] == st:
+        return hit[1]
     active = [w.name for w in warehouses()]
     rows = PriceRow.query.filter(PriceRow.cash.is_(False), PriceRow.wh.in_(active)).all()
     by_code = {(r.wh, r.code): r for r in rows}
@@ -159,7 +160,7 @@ def offers_and_suggestions(shortage_groups):
                     sugg.append({"no": no, "item": it["name"], "wh": wh, "row": best[1],
                                  "score": round(best[0], 2), "review": whmatch.check(t, whmatch.norm(best[1].name)) != "ok"})
     sugg.sort(key=lambda s: (s["item"].lower(), -s["score"]))
-    _CACHE.update(stamp=st, val=(offers, sugg))
+    _CACHE["v"] = (st, (offers, sugg))
     return offers, sugg
 
 

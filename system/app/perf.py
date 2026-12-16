@@ -18,11 +18,11 @@ def init(app):
         if took > SLOW:
             app.logger.warning("SLOW %.2fs %s", took, request.full_path.rstrip("?"))
         if (resp.status_code == 200 and not resp.direct_passthrough and "Content-Encoding" not in resp.headers
-                and "gzip" in request.headers.get("Accept-Encoding", "")
+                and request.accept_encodings["gzip"]
                 and (resp.mimetype or "").startswith(("text/", "application/json", "application/javascript"))):
             data = resp.get_data()
             if len(data) > 1500:
                 resp.set_data(gzip.compress(data, 5))
                 resp.headers["Content-Encoding"] = "gzip"
-                resp.headers["Vary"] = "Accept-Encoding"
+                resp.vary.add("Accept-Encoding")
         return resp

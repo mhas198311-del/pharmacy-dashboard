@@ -281,13 +281,16 @@ def _cut():
         if (m.supplier, m.code) in rows or (m.supplier, m.raw_name) in rows:
             listed[m.medicine_no] = max(listed.get(m.medicine_no, newest[m.supplier]), newest[m.supplier])
     today = date.today()
+    ended = []
     for no, c in list(marks.items()):
         at = c.at or datetime.utcnow()
         if (c.until and today >= c.until) or bought.get(no, "") >= at.date().isoformat() or \
                 (not c.until and listed.get(no) and listed[no] > at):      # postponed: new lists don't end it
-            db.session.delete(c)
+            ended.append(c.id)
             del marks[no]
-    db.session.commit()
+    if ended:      # by query: two screens opening together may both end the same mark
+        CutItem.query.filter(CutItem.id.in_(ended)).delete(synchronize_session=False)
+        db.session.commit()
     return marks
 
 

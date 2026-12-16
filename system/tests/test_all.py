@@ -470,5 +470,7 @@ cp=app.test_client(); r=cp.get("/sw.js"); assert r.status_code==200 and r.header
 assert cp.get("/static/manifest.webmanifest").status_code==200 and 'rel="manifest"' in cp.get("/login").data.decode()
 r=cy.get("/app",headers={"Accept-Encoding":"gzip"},follow_redirects=True); assert r.status_code==200 and r.headers.get("Content-Encoding")=="gzip", "gzip"
 import gzip as _gz; assert "<html" in _gz.decompress(r.data).decode()[:500].lower()
+assert "Accept-Encoding" in r.headers.get("Vary","") and '"start_url":"/home"' in cp.get("/static/manifest.webmanifest").data.decode()
+assert "Content-Encoding" not in cy.get("/app",headers={"Accept-Encoding":"gzip;q=0"},follow_redirects=True).headers
 print("PWA+GZIP OK")
 print("ALL OK")
