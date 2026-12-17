@@ -203,6 +203,9 @@ def screen_ctx(name):
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
         ctx["slot_times"] = slot_times()
+        from .models import GalaxyRow   # people saved on the fingerprint device (sync table FP_USER)
+        ctx["fp_users"] = sorted(((d.get("USER_ID"), d.get("NAME") or "") for (d,) in db.session.query(GalaxyRow.data)
+                                  .filter(GalaxyRow.source_table == "FP_USER")), key=lambda x: str(x[0]).zfill(9))
         if request.args.get("sec", "emp") in ("chat", "emp"):
             from .models import Topic, ChatSession
             from . import community
@@ -376,7 +379,7 @@ def employee_save():
         if f.get("reinvite"):
             u.invite_token = secrets.token_urlsafe(16)
         if "fp_no" in f:
-            u.fp_no = f["fp_no"].strip()[:12] or None
+            u.fp_no = f["fp_no"].split("·")[0].strip()[:12] or None   # "44 · name" from the device list
         if "def_slot" in f:
             u.def_slot = f["def_slot"] if f["def_slot"] in SLOTS else None
         if f.get("grp_sent"):                                  # the employee's groups (topic members)

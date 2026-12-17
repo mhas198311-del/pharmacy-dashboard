@@ -537,5 +537,9 @@ with app.app_context():
     _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()).first()
     assert (_e.time_in, _e.time_out, _e.status) == ("08:02", "14:05", "approved"), (_e.time_in,_e.time_out,_e.status)
     from app.models import SyncLog as _SL; assert not _SL.query.filter_by(source_table="FP_LOG").count()   # every-minute run must not reset caches
+assert app.test_client().post("/ingest/FP_USER",json={"key":["USER_ID"],"rows":[{"USER_ID":"44","NAME":"Rose"}]},headers=_H).status_code==200
+assert '44 · Rose' in cd.get("/s/PCSettings").data.decode()                  # device people offered in the fp box
+ok(cd.post("/staff/employee",data={"id":_emp,"fp_no":"44 · Rose"}),"fpno2")
+with app.app_context(): assert db.session.get(_U,_emp).fp_no == "44"
 print("FINGERPRINT OK")
 print("ALL OK")

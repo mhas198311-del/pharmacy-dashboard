@@ -4,12 +4,16 @@
 # to the cloud as sync table FP_LOG. It never clears, changes or writes anything
 # on the device. The cloud key is read from token.dat like sync.ps1.
 #   powershell -ExecutionPolicy Bypass -File fp_pull.ps1 -Test     (read + show, send nothing)
+#   powershell -ExecutionPolicy Bypass -File fp_pull.ps1 -Install  (hidden task: every minute + at logon)
+# Each run sends only when there is a new punch (state in fp_state.txt), so
+# a punch shows in the app within about a minute.
 [CmdletBinding()]
 param(
   [string]$Ip = "192.168.1.10",
   [int]$Port = 4370,
   [int]$Days = 14,
-  [switch]$Test
+  [switch]$Test,
+  [switch]$Install
 )
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
@@ -18,10 +22,23 @@ $log = Join-Path $here "sync.log"
 function Log($m){ $line = "{0}  FP  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $m
                   Add-Content -Path $log -Value $line -Encoding UTF8; Write-Host $line }
 
+if ($Install) {
+  $act = New-ScheduledTaskAction -Execute "wscript.exe" -WorkingDirectory $here `
+         -Argument ('"{0}"' -f (Join-Path $here "fp_run.vbs"))
+  $min = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
+         -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Days 3650)
+  $set = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+         -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
+  Register-ScheduledTask -TaskName "Pharmacy Fingerprint" -Action $act `
+    -Trigger @($min, (New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME)) -Settings $set -Force `
+    -Description "Fingerprint punches to the H2O app (read-only, every minute)" | Out-Null
+  Write-Host "OK - fingerprint task installed (every minute)."; return
+}
+
 # ---- ZK protocol (as in the open pyzk library) ----
 $CMD_CONNECT = 1000; $CMD_EXIT = 1001; $CMD_ACK_OK = 2000; $CMD_ACK_UNAUTH = 2005
 $CMD_PREPARE_DATA = 1500; $CMD_DATA = 1501; $CMD_FREE_DATA = 1502
-$CMD_DATA_WRRQ = 1503; $CMD_DATA_RDY = 1504; $CMD_ATTLOG_RRQ = 13; $CMD_GET_FREE_SIZES = 50
+$CMD_DATA_WRRQ = 1503; $CMD_DATA_RDY = 1504; $CMD_ATTLOG_RRQ = 13; $CMD_GET_FREE_SIZES = 50; $CMD_USERTEMP_RRQ = 9
 $script:session = 0; $script:reply = 65534
 
 function Checksum([byte[]]$p) {
@@ -29,8 +46,7 @@ function Checksum([byte[]]$p) {
   while ($i + 1 -lt $p.Length) { $c += [BitConverter]::ToUInt16($p, $i); if ($c -gt 65535) { $c -= 65535 }; $i += 2 }
   if ($i -lt $p.Length) { $c += $p[$p.Length - 1] }
   while ($c -gt 65535) { $c -= 65535 }
-  $c = -bnot $c
-  while ($c -lt 0) { $c += 65535 }
+  $c = (-bnot $c) -band 0xFFFF
   return [uint16]$c
 }
 function Send($stream, [int]$cmd, [byte[]]$data) {
@@ -72,6 +88,21 @@ function ReadChunk($stream, [int]$start, [int]$size) {
   if ($ms.Length -ge $size) { try { $null = Recv $stream } catch {} }   # trailing ACK_OK
   return ,$ms.ToArray()
 }
+function ReadBuffer($stream, [int]$cmd, [int]$fct) {   # whole table from the device (read only)
+  $q = New-Object byte[] 11; $q[0] = 1
+  [BitConverter]::GetBytes([int16]$cmd).CopyTo($q, 1); [BitConverter]::GetBytes([int32]$fct).CopyTo($q, 3)
+  Send $stream $CMD_DATA_WRRQ $q
+  $f = Recv $stream
+  if ($f.cmd -eq $CMD_DATA) { return ,$f.data }
+  $size = [BitConverter]::ToInt32($f.data, 1)
+  $ms = New-Object IO.MemoryStream; $pos = 0
+  while ($pos -lt $size) {
+    $n = [math]::Min(0xFFC0, $size - $pos)
+    $c = ReadChunk $stream $pos $n; $ms.Write($c, 0, $c.Length); $pos += $n
+  }
+  Send $stream $CMD_FREE_DATA $null; $null = Recv $stream
+  return ,$ms.ToArray()
+}
 function DecodeTime([uint32]$t) {
   $s = $t % 60; $t = [math]::Floor($t / 60); $mi = $t % 60; $t = [math]::Floor($t / 60)
   $h = $t % 24; $t = [math]::Floor($t / 24); $d = $t % 31 + 1; $t = [math]::Floor($t / 31)
@@ -96,22 +127,9 @@ try {
   $f = Recv $st
   $records = if ($f.data.Length -ge 36) { [BitConverter]::ToInt32($f.data, 32) } else { 0 }
 
-  # ask for the attendance log
-  $q = New-Object byte[] 11; $q[0] = 1
-  [BitConverter]::GetBytes([int16]$CMD_ATTLOG_RRQ).CopyTo($q, 1)
-  Send $st $CMD_DATA_WRRQ $q
-  $f = Recv $st
-  if ($f.cmd -eq $CMD_DATA) { $buf = $f.data }
-  else {
-    $size = [BitConverter]::ToInt32($f.data, 1)
-    $ms = New-Object IO.MemoryStream; $pos = 0
-    while ($pos -lt $size) {
-      $n = [math]::Min(0xFFC0, $size - $pos)
-      $c = ReadChunk $st $pos $n; $ms.Write($c, 0, $c.Length); $pos += $n
-    }
-    $buf = $ms.ToArray()
-    Send $st $CMD_FREE_DATA $null; $null = Recv $st
-  }
+  $nusers = if ($f.data.Length -ge 20) { [BitConverter]::ToInt32($f.data, 16) } else { 0 }
+  $ubuf = ReadBuffer $st $CMD_USERTEMP_RRQ 5      # user list (names)
+  $buf  = ReadBuffer $st $CMD_ATTLOG_RRQ 0        # attendance log
   Send $st $CMD_EXIT $null
 
   $total = [BitConverter]::ToInt32($buf, 0); $body = 4
@@ -132,8 +150,22 @@ try {
     }
     if ($ts.Substring(0, 10) -ge $since) { [void]$rows.Add(@{ USER_ID = $uid; TS = $ts }) }
   }
-  Log ("read {0} punches on the device ({1}-byte records), {2} in the last {3} days" -f $records, $rs, $rows.Count, $Days)
-  if ($Test) { $rows | Select-Object -Last 8 | ForEach-Object { Write-Host ("  user {0}  {1}" -f $_.USER_ID, $_.TS) }; return }
+  $people = New-Object Collections.ArrayList     # device user number -> name
+  $ut = [BitConverter]::ToInt32($ubuf, 0)
+  $us = if ($nusers -gt 0) { [int]($ut / $nusers) } else { 72 }
+  for ($o = 4; $o + $us -le 4 + $ut; $o += $us) {
+    if ($us -eq 72) { $nm = [Text.Encoding]::UTF8.GetString($ubuf, $o + 11, 24); $id = [Text.Encoding]::ASCII.GetString($ubuf, $o + 48, 24) }
+    else { $nm = [Text.Encoding]::UTF8.GetString($ubuf, $o + 8, 8); $id = [string][BitConverter]::ToUInt32($ubuf, $o + 24) }
+    $id = $id.Split([char]0)[0].Trim(); if ($id) { [void]$people.Add(@{ USER_ID = $id; NAME = $nm.Split([char]0)[0].Trim() }) }
+  }
+  $state = "{0}|{1}|{2}" -f $records, $people.Count, (($rows | Select-Object -Last 1).TS)
+  $stf = Join-Path $here "fp_state.txt"
+  if ($Test) {
+    Log ("read {0} punches ({1}-byte records), {2} in the last {3} days; {4} users" -f $records, $rs, $rows.Count, $Days, $people.Count)
+    $people | ForEach-Object { Write-Host ("  user {0} = {1}" -f $_.USER_ID, $_.NAME) }
+    $rows | Select-Object -Last 8 | ForEach-Object { Write-Host ("  punch {0}  {1}" -f $_.USER_ID, $_.TS) }; return
+  }
+  if ((Test-Path $stf) -and ((Get-Content -Raw $stf).Trim() -eq $state)) { return }   # nothing new
 
   # ---- send (same cloud key and address as sync.ps1) ----
   $cfg = Get-Content -Raw -Path (Join-Path $here "config.json") | ConvertFrom-Json
@@ -142,13 +174,17 @@ try {
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
   $hdr  = @{ "X-Sync-Token" = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) }
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+  $ub = @{ key = @("USER_ID"); rows = $people } | ConvertTo-Json -Depth 4 -Compress
+  Invoke-RestMethod -Method Post -Uri "$base/ingest/FP_USER" -Headers $hdr -ContentType "application/json; charset=utf-8" `
+    -Body ([Text.Encoding]::UTF8.GetBytes($ub)) -TimeoutSec 60 | Out-Null
   $body = @{ key = @("USER_ID", "TS"); rows = $rows } | ConvertTo-Json -Depth 4 -Compress
   Invoke-RestMethod -Method Post -Uri "$base/ingest/FP_LOG" -Headers $hdr -ContentType "application/json; charset=utf-8" `
     -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 120 | Out-Null
   $fin = @{ rows = $rows.Count; since = $since; note = "fingerprint device" } | ConvertTo-Json -Compress
   Invoke-RestMethod -Method Post -Uri "$base/ingest/FP_LOG/finish" -Headers $hdr -ContentType "application/json" `
     -Body $fin -TimeoutSec 120 | Out-Null
-  Log ("sent {0} punches" -f $rows.Count)
+  Set-Content -Path $stf -Value $state
+  Log ("sent {0} punches, {1} users" -f $rows.Count, $people.Count)
 } catch {
   Log ("ERROR {0}" -f $_.Exception.Message)
 } finally {
