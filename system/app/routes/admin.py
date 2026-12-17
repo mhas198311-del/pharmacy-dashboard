@@ -73,6 +73,9 @@ def _admin_ctx(name):
             ctx["rows"] = g["rows"] if g else []
             ctx["cut_rows"] = [c for c in _cut().values() if c.agent_no == a]
             ctx["agent_name"] = det["name"]
+            from .. import pricelists
+            ctx["wh_show"] = {w.name: (w.show if w.show is not None else pricelists.SHOW_DEFAULT).split(",")
+                              for w in matching.warehouses(active_only=False)}
             notes = SupplierNote.query.filter_by(agent_no=a).order_by(SupplierNote.at.desc()).limit(100).all()
             notes.sort(key=lambda n: bool(n.done))          # open ones first
             wh, exp = galaxy.cached(galaxy.supplier_stock, a)     # Galaxy-only: kept until the next sync

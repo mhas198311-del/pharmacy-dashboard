@@ -346,6 +346,12 @@ def migrate():
         for col, typ in add.items():
             if col not in have:
                 con.execute(text("ALTER TABLE users ADD COLUMN %s %s" % (col, typ)))
+        pr = {c["name"] for c in inspect(db.engine).get_columns("price_rows")}
+        for col, typ in (("tax", "INTEGER"), ("line", "VARCHAR(300)")):
+            if col not in pr:
+                con.execute(text("ALTER TABLE price_rows ADD COLUMN %s %s" % (col, typ)))
+        if "show" not in {c["name"] for c in inspect(db.engine).get_columns("warehouses")}:
+            con.execute(text("ALTER TABLE warehouses ADD COLUMN show VARCHAR(200)"))
         pl = {c["name"] for c in inspect(db.engine).get_columns("price_lists")}
         if "raw" not in pl:
             con.execute(text("ALTER TABLE price_lists ADD COLUMN raw TEXT"))
@@ -442,6 +448,7 @@ class Warehouse(db.Model):
     active = db.Column(db.Boolean, default=True)
     agent_no = db.Column(db.String(32))                    # the same supplier in the pharmacy program
     tpl = db.Column(db.Text)
+    show = db.Column(db.String(200))                       # item info shown on the phone (FIELDS keys, comma list)
 
 
 class PriceList(db.Model):
@@ -470,6 +477,8 @@ class PriceRow(db.Model):
     price = db.Column(db.Float)
     unit = db.Column(db.Float)                              # net price per box
     cash = db.Column(db.Boolean, default=False)
+    tax = db.Column(db.Integer)                             # tax % when the list has it
+    line = db.Column(db.String(300))                        # the item's own text in the PDF
 
 
 class OrderLine(db.Model):

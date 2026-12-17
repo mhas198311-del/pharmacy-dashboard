@@ -95,7 +95,8 @@ def _store(pl, rows):
     db.session.bulk_save_objects([PriceRow(
         list_id=pl.id, wh=pl.wh, code=r["code"], name=r["name"][:200], exp=r["exp"] or None,
         bonus=",".join("%d+%d" % b for b in r["bonus"]) or None, disc=r["disc"] or 0,
-        price=r["price"], unit=pricelists.unit_price(r), cash=bool(r["cash"])) for r in rows])
+        price=r["price"], unit=pricelists.unit_price(r), cash=bool(r["cash"]),
+        tax=r.get("tax"), line=(r.get("line") or "")[:300] or None) for r in rows])
     pl.rows = len(rows)
     db.session.commit()
     _CACHE.clear()

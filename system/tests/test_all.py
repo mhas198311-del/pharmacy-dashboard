@@ -567,4 +567,17 @@ with app.app_context():
     _l=_ML.query.filter_by(supplier="الحوت",raw_name="PANADOL EXTRA 24 TAB").first(); assert _l and _l.status=="linked" and _l.medicine_no=="901" and _l.code=="H1", _l
     assert _ML.query.filter_by(supplier="ترقوميا",raw_name="BioGenesis ashwaganda").first().status=="rejected"
     assert not _ML.query.filter_by(raw_name="NOT IN LIST").first()
+# 18-12: warehouse item info on the phone + bonus by quantity; Sari "B. DISC%" is the bonus in percent
+from app import pricelists as _pl
+_sari = """    CODE                    ITEM                   EXP. DATE    BONUS    B. DISC% PRICE   TAX %
+    245050  Azitam-200mg/5ml,    D/Susp.  15ml     01/06/2028    3 / 2      60 %     3.030  4 %
+    245176  Azma-ban   10 Mg  28Tab                31/10/2028    NET                10.750  4 %
+"""
+_r = _pl.parse_text(_sari, "الساري", "الساري")[1]
+assert (_r[0]["bonus"], _r[0]["disc"], _r[0]["tax"], _r[0]["exp"]) == ([(3, 2)], 0, 4, "2028-06"), _r[0]
+assert _r[0]["line"].startswith("245050 Azitam") and _pl.unit_price(_r[0]) == 1.818
+ok(cd.post("/lists/wh",data={"name":"الساري","show_sent":"1","show":["bonus","line"]}),"whshow")
+with app.app_context(): assert db.session.get(_W,"الساري").show == "bonus,line"
+assert "شو بيطلع بالموبايل (2)" in cd.get("/s/PCLists").data.decode()
+print("WH INFO OK")
 print("ALL OK")

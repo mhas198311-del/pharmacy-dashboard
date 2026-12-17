@@ -58,7 +58,12 @@
       <table class="ml" style="width:100%;border-collapse:collapse">
         <thead><tr><th style="text-align:right">المستودع</th><th>فعّال</th><th>نفس المورد بالبرنامج</th><th>آخر قائمة</th><th>عمرها</th><th>أصناف انقرت</th><th>ما انقرا</th><th>مربوطة بأصنافنا</th><th>الملف</th></tr></thead>
         <tbody>{% for l in lists %}
-        <tr style="{{ 'opacity:.5' if not l.w.active }}"><td style="text-align:right;font-weight:700">{{ l.wh }}{% if l.w.tpl %} <a href="?tpl={{ l.wh|urlencode }}" style="font-size:11px;color:#1572A8;font-weight:400">الأعمدة</a>{% endif %}</td>
+        <tr style="{{ 'opacity:.5' if not l.w.active }}"><td style="text-align:right;font-weight:700">{{ l.wh }}{% if l.w.tpl %} <a href="?tpl={{ l.wh|urlencode }}" style="font-size:11px;color:#1572A8;font-weight:400">الأعمدة</a>{% endif %}
+            {% set sh = (l.w.show if l.w.show is not none else show_default).split(',') %}<details style="display:inline-block;position:relative;font-weight:400"><summary style="cursor:pointer;font-size:11px;color:#1572A8">شو بيطلع بالموبايل ({{ sh|select|list|length }})</summary>
+              <form method="post" action="{{ url_for('main.lists_wh') }}" style="position:absolute;z-index:5;background:#fff;border:1px solid #D5E2EC;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;box-shadow:0 4px 12px rgba(0,0,0,.12);white-space:nowrap;font-size:12.5px">
+                <input type="hidden" name="name" value="{{ l.wh }}"><input type="hidden" name="show_sent" value="1">
+                {% for k, t in show_fields %}<label><input type="checkbox" name="show" value="{{ k }}" {{ 'checked' if k in sh }}> {{ t }}</label>{% endfor %}
+                <button class="ml-b" style="height:28px">حفظ</button></form></details></td>
           <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}"><select name="active" class="ml-in" style="height:28px" onchange="this.form.submit()"><option value="1">فعّال</option><option value="0" {{ 'selected' if not l.w.active }}>موقوف</option></select></form></td>
           <td><form method="post" action="{{ url_for('main.lists_wh') }}"><input type="hidden" name="name" value="{{ l.wh }}">{% set an = (agents|selectattr(0,'equalto',l.w.agent_no)|map(attribute=1)|first) if l.w.agent_no else '' %}<input name="agent" list="agl" value="{{ an or '' }}" placeholder="اكتب اسم المورد" class="ml-in" style="height:28px;width:170px" onchange="this.form.submit()"></form></td>
           <td>{{ (l.list.at).strftime('%d/%m/%Y') if l.list else '—' }}</td>

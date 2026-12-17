@@ -94,6 +94,7 @@ def screen(name):
         from .. import matching, pricelists
         ctx["lists"] = matching.lists_summary()
         ctx["whs"] = [w.name for w in matching.warehouses()]
+        ctx["show_fields"], ctx["show_default"] = pricelists.FIELDS, pricelists.SHOW_DEFAULT
         from .. import galaxy
         ctx["agents"] = galaxy.agents_list()
         tw = request.args.get("tpl")

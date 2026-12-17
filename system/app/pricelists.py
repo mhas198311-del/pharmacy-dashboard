@@ -6,6 +6,10 @@ import re, unicodedata, statistics, os
 WAREHOUSES = ['الخليل', 'ترقوميا', 'ألوان قوس قزح', 'ابن خلدون', 'الجنوب', 'الحوت', 'الساري',
               'الشرايعة', 'القيمة', 'وسم']
 PRIORITY = {'الخليل', 'ترقوميا'}
+# what the phone shows for a warehouse's item; mohamad picks them per warehouse on the PC lists screen
+FIELDS = [("wname", "اسمه عند المستودع"), ("code", "كود المستودع"), ("exp", "الانتهاء"), ("bonus", "البونص (كل العروض)"),
+          ("disc", "الخصم"), ("tax", "الضريبة"), ("price", "السعر"), ("unit", "الصافي للعلبة"), ("line", "سطر الملف كامل")]
+SHOW_DEFAULT = "bonus,disc,exp,unit"
 
 
 def layout_text(data):
@@ -65,7 +69,7 @@ def parse_text(raw, fn="", wh=None):
             m=re.search(r'^\s*\d{1,2}%\s+(\d*\.\d{3})\s+(\d{2}-\d{2})-\s+(.*?)\s(\d{5,7})\s*$',ln)
             if m:
                 if cur: recs.append(cur)
-                cur={'code':m.group(4),'body':m.group(3),'price':m.group(1),'exp':m.group(2),'cont':[]}
+                cur={'code':m.group(4),'body':m.group(3),'price':m.group(1),'exp':m.group(2),'cont':[],'line':ln}
                 continue
             if cur and re.search(r'\b(20\d\d)\b',ln) and not cur.get('yr'):
                 cur['yr']=re.search(r'\b(20\d\d)\b',ln).group(1); continue
@@ -87,12 +91,16 @@ def parse_text(raw, fn="", wh=None):
             exp=r['exp']+'-'+r.get('yr','')
             cash='كاش' in name.replace(' ','')
             name=re.sub(r'\(\s*ك\s*ا\s*ش\s*\)','',name).replace('*','').strip()
-            out.append(dict(wh=wh,code=r['code'],name=name,exp=norm_exp(exp),bonus=[],disc=disc,price=float(r['price']),cash=cash)); continue
+            tx=re.match(r'\s*(\d{1,2})%',r['line']) if r.get('line') else None
+            out.append(dict(wh=wh,code=r['code'],name=name,exp=norm_exp(exp),bonus=[],disc=disc,price=float(r['price']),cash=cash,
+                            tax=int(tx.group(1)) if tx else None,line=' '.join(r['line'].split()) if r.get('line') else None)); continue
         full=r['body']+' \n '+' \n '.join(r['cont'])
         dm=DATE.search(full)
         name=r['body']
         if dm and dm.start()<len(r['body']): name=r['body'][:dm.start()]
-        name=re.sub(r'\s+\d{1,2}\s*%\s*$','',name)    # tax col before date
+        tx=re.search(r'\s+(\d{1,2})\s*%\s*$',name)    # tax col before date
+        tax=int(tx.group(1)) if tx else None
+        name=re.sub(r'\s+\d{1,2}\s*%\s*$','',name)
         name=name.strip().lstrip('*').strip()          # the whole name up to the date (16-12: the PDF reader
                                                        # spaces words widely, so cutting at a double space lost words)
         after=full[dm.end():] if dm else full
@@ -117,11 +125,13 @@ def parse_text(raw, fn="", wh=None):
                     if DATE.search(l) and pos<DATE.search(l).start(): continue  # tax
                     if cr>0 and ca>0 and abs(pos-cr-2)<=abs(pos-ca-2): disc=max(disc,int(m.group(1)))
         elif wh=='الساري':
-            disc=max([p for p in pct[:-1]] or [0])  # last % is tax
+            disc=0                    # its "B. DISC%" is the bonus as a percent (3/2 = 60%), not a discount
+            tax=pct[-1] if pct else tax
         else:
             disc=max(pct or [0])
         cash='كاش' in full.replace(' ','') or 'cash' in full.lower()
-        out.append(dict(wh=wh,code=r['code'],name=' '.join(name.split()),exp=norm_exp(dm.group(1) if dm else ''),bonus=bon,disc=disc,price=price,cash=cash))
+        out.append(dict(wh=wh,code=r['code'],name=' '.join(name.split()),exp=norm_exp(dm.group(1) if dm else ''),bonus=bon,disc=disc,price=price,cash=cash,
+                        tax=tax,line=' '.join((r.get('line') or r['body']).split())))
     out=[x for x in out if x['price'] and re.search(r'[A-Za-z\u0600-\u06ff]',x['name'])]
     return wh,out
 def norm_exp(s):
@@ -186,5 +196,5 @@ def parse_template(raw, wh, tpl):
         dm = re.findall(r"\d+", get("disc"))
         cash = 'كاش' in ln.replace(' ', '') or 'cash' in ln.lower()
         rows.append(dict(wh=wh, code=code or None, name=' '.join(name.split()), exp=norm_exp(get("exp")),
-                         bonus=bon, disc=int(dm[0]) if dm else 0, price=price, cash=cash))
+                         bonus=bon, disc=int(dm[0]) if dm else 0, price=price, cash=cash, line=' '.join(ln.split())))
     return rows, bad

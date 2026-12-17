@@ -56,6 +56,8 @@ def lists_wh():
         w.active = f["active"] == "1"
     if "agent_no" in f:
         w.agent_no = f["agent_no"] or None
+    if "show_sent" in f:                   # item info shown on the phone
+        w.show = ",".join(f.getlist("show"))[:200]
     if "agent" in f:                       # typed supplier name (search box)
         from .. import galaxy
         t = f["agent"].strip()
