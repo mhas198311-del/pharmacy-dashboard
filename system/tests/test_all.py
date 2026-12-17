@@ -550,4 +550,21 @@ with app.app_context():
     _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()-timedelta(days=1)).first(); assert (_e.time_in,_e.time_out)==("15:00","21:00")
     _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()).first(); assert _e.time_in=="08:02"   # Pharmacity 44 is not Rose
 print("FINGERPRINT OK")
+# review file upload (أكيد ✓ links, ربط قديم غلط "ما في" rejects, unknown rows skipped)
+import io as _io
+from openpyxl import Workbook as _WB
+with app.app_context():
+    from app.models import PriceList as _PL, PriceRow as _PR
+    _p=_PL(wh="الحوت",filename="t.pdf",rows=1,by="t"); db.session.add(_p); db.session.flush()
+    db.session.add(_PR(list_id=_p.id,wh="الحوت",code="H1",name="PANADOL EXTRA 24 TAB",price=1.9,unit=1.9)); db.session.commit()
+_wb=_WB(); _a=_wb.active; _a.title="أكيد"
+_a.append(["المستودع","الاسم عند المستودع","صنفنا","رقم المادة","قرار"]); _a.append(["الحوت","PANADOL EXTRA 24 TAB","x",901,"✓"]); _a.append(["الحوت","NOT IN LIST","x",5,"✓"])
+_o=_wb.create_sheet("ربط قديم غلط"); _o.append(["المستودع","الاسم عند المستودع","مربوط هلأ بـ","ليش غلط","الأصح عنا","قرار"]); _o.append(["ترقوميا","BioGenesis ashwaganda","","","ما في عنا نفس الصنف بالضبط",None])
+_b=_io.BytesIO(); _wb.save(_b)
+r=cd.post("/match/import",data={"file":(_io.BytesIO(_b.getvalue()),"m.xlsx")},content_type="multipart/form-data",follow_redirects=True); assert r.status_code==200; assert "انربط 1" in r.data.decode()
+with app.app_context():
+    from app.models import MatchLink as _ML
+    _l=_ML.query.filter_by(supplier="الحوت",raw_name="PANADOL EXTRA 24 TAB").first(); assert _l and _l.status=="linked" and _l.medicine_no=="901" and _l.code=="H1", _l
+    assert _ML.query.filter_by(supplier="ترقوميا",raw_name="BioGenesis ashwaganda").first().status=="rejected"
+    assert not _ML.query.filter_by(raw_name="NOT IN LIST").first()
 print("ALL OK")

@@ -26,7 +26,8 @@
     <header style="display: flex; align-items: flex-end; justify-content: space-between">
       <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #4A5D6E">الموردين</span>
         <h1 style="margin: 0; font-size: 26px; font-weight: 700; color: #0B3C5D">المطابقة مع أصنافنا</h1></div>
-      <span style="font-size:13px;color:#1F6B3A;font-weight:600">انربط اليوم: {{ linked_today }} ✓ · بحاجة تأكيد: {{ sugg|length }}</span>
+      <div style="display:flex;gap:12px;align-items:center"><form method="post" action="/match/import" enctype="multipart/form-data" style="display:flex;gap:6px;align-items:center"><input type="file" name="file" accept=".xlsx" style="font-size:12px;width:190px"><button class="ml-b" data-real>رفع ملف المراجعة</button></form>
+      <span style="font-size:13px;color:#1F6B3A;font-weight:600">انربط اليوم: {{ linked_today }} ✓ · بحاجة تأكيد: {{ sugg|length }}</span></div>
     </header>
     <div style="display:flex;gap:10px;align-items:center"><input class="ml-in" placeholder="بحث" dir="ltr" style="width:260px"><span style="font-size:12px;color:#6B7C8C">بس النواقص: لكل صنف ناقص ومستودع، أقرب اسم بقائمته. "صح" بيربطه للأبد، "غلط" ما بيرجع يطلع.</span></div>
     <div style="background:#FFFFFF;border:1px solid #D5E2EC;border-radius:14px;overflow:auto;flex-grow:1;min-height:0">

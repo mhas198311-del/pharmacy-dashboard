@@ -102,6 +102,27 @@ def lists_template():
     return redirect(url_for("main.screen", name="PCLists"))
 
 
+@bp.route("/match/import", methods=["POST"])
+@login_required
+def match_import():
+    """رفع ملف المطابقة بعد المراجعة: كل القرارات بتنحفظ دفعة وحدة."""
+    if current_user.role != "admin":
+        abort(403)
+    from .. import matching
+    f = request.files.get("file")
+    if not f or not f.filename:
+        flash("ما اخترت ملف")
+    else:
+        try:
+            n = matching.import_decisions(f.read(), current_user.name)
+            flash("انربط %(linked)d · انرفض %(rejected)d · ما لقيت سطره %(skipped)d" % n)
+        except Exception as e:     # not our review file: say so, change nothing
+            db.session.rollback()
+            flash("ما قدرت أقرأ الملف: %s" % e)
+    warm_later(current_app._get_current_object(), wait=1)
+    return redirect(url_for("main.screen", name="PCMatching"))
+
+
 @bp.route("/match/decide", methods=["POST"])
 @login_required
 def match_decide():

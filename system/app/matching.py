@@ -255,3 +255,57 @@ def search_rows(q, limit=25):
     for w in words[:4]:
         qry = qry.filter(PriceRow.name.ilike("%" + w + "%"))
     return qry.order_by(PriceRow.unit).limit(limit).all()
+
+
+def import_decisions(data, by):
+    """Matching review file (Excel) -> saved links. Sheets: أكيد / راجع (قرار ✓ = the
+    suggested item, a number = that item, ✗ = never this row) and ربط قديم غلط
+    (الأصح عنا = "#no" or our exact item name; "ما في" = the old link is rejected)."""
+    import io
+    import re
+    from openpyxl import load_workbook
+    from .galaxy import _rows
+    names = {}
+    for d in _rows("MEDICINE_CARD"):
+        names.setdefault(str(d.get("TRADE_NAME") or "").strip(), str(d.get("MEDICINE_NO")))
+    rows = {(r.wh, r.name): r.code for r in PriceRow.query}
+    links = {(m.supplier, m.raw_name): m for m in MatchLink.query}
+    n = {"linked": 0, "rejected": 0, "skipped": 0}
+
+    def put(wh, raw, no):
+        if (wh, raw) not in rows and (wh, raw) not in links:
+            n["skipped"] += 1
+            return
+        m = links.get((wh, raw)) or MatchLink(supplier=wh, raw_name=raw)
+        m.code = rows.get((wh, raw), m.code)
+        m.medicine_no, m.status, m.by = no, "linked" if no else "rejected", by
+        db.session.add(m)
+        links[(wh, raw)] = m
+        n["linked" if no else "rejected"] += 1
+
+    wb = load_workbook(io.BytesIO(data), read_only=True)
+    for sheet in wb.sheetnames:
+        it = wb[sheet].iter_rows(values_only=True)
+        head = [str(h or "").strip() for h in next(it, [])]
+        if "قرار" not in head or "المستودع" not in head:
+            continue
+        col = {h: i for i, h in enumerate(head)}
+        for r in it:
+            wh, raw = str(r[col["المستودع"]] or "").strip(), str(r[col["الاسم عند المستودع"]] or "")
+            dec = str(r[col["قرار"]] or "").strip()
+            if "الأصح عنا" in col and not dec:
+                dec = str(r[col["الأصح عنا"]] or "").strip()
+                m = re.search(r"#\s*(\d+)\s*$", dec)
+                no = m.group(1) if m else names.get(dec)
+                if no or dec.startswith("ما في"):
+                    put(wh, raw, no)
+                continue
+            if dec in ("✓", "صح", "1"):
+                put(wh, raw, str(r[col["رقم المادة"]] or "").split(".")[0])
+            elif dec in ("✗", "x", "X", "غلط", "0"):
+                put(wh, raw, None)
+            elif re.fullmatch(r"#?\d+", dec):
+                put(wh, raw, dec.lstrip("#"))
+    db.session.commit()
+    _CACHE.clear()
+    return n
