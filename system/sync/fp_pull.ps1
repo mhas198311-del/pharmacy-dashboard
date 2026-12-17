@@ -23,7 +23,10 @@ $log = Join-Path $here "sync.log"
 function Log($m){ $line = "{0}  FP  {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $m
                   Add-Content -Path $log -Value $line -Encoding UTF8; Write-Host $line }
 
+$bf = Join-Path $here "fp_branch.txt"     # -Install -Branch X remembers the branch for the hidden task
+if (-not $PSBoundParameters.ContainsKey("Branch") -and (Test-Path $bf)) { $Branch = (Get-Content -Raw $bf).Trim() }
 if ($Install) {
+  Set-Content -Path $bf -Value $Branch
   $act = New-ScheduledTaskAction -Execute "wscript.exe" -WorkingDirectory $here `
          -Argument ('"{0}"' -f (Join-Path $here "fp_run.vbs"))
   $min = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) `
