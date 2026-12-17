@@ -375,6 +375,8 @@ def employee_save():
             u.active = f["active"] == "1"
         if f.get("reinvite"):
             u.invite_token = secrets.token_urlsafe(16)
+        if "fp_no" in f:
+            u.fp_no = f["fp_no"].strip()[:12] or None
         if "def_slot" in f:
             u.def_slot = f["def_slot"] if f["def_slot"] in SLOTS else None
         if f.get("grp_sent"):                                  # the employee's groups (topic members)
@@ -794,3 +796,26 @@ def supply_print():
     rows = SupplyMark.query.filter_by(day=today, user_id=current_user.id, state="done").order_by(SupplyMark.at).all()
     way = rows[0].way if rows else "send"
     return render_template("print_supply.html", rows=rows, today=today, way=way, user=current_user)
+
+
+def apply_fingerprints(days=10):
+    """Fingerprint device punches (sync table FP_LOG: USER_ID, TS "YYYY-MM-DD HH:MM:SS")
+    become each employee's day: first punch = in, last = out. Device days are
+    approved and replace what was typed from the phone for that day."""
+    from datetime import datetime
+    from .models import GalaxyRow
+    by_fp = {u.fp_no: u.id for u in User.query.filter(User.fp_no.isnot(None))}
+    since = (date.today() - timedelta(days=days)).isoformat()
+    punches = {}
+    for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "FP_LOG"):
+        uid, ts = by_fp.get(str(d.get("USER_ID") or "").strip()), str(d.get("TS") or "")
+        if uid and ts[:10] >= since:
+            punches.setdefault((uid, ts[:10]), []).append(ts[11:16])
+    for (uid, day), ts in punches.items():
+        ts.sort()
+        dd = datetime.strptime(day, "%Y-%m-%d").date()
+        e = TimeEntry.query.filter_by(user_id=uid, day=dd).first() or TimeEntry(user_id=uid, day=dd)
+        e.time_in, e.time_out, e.status = ts[0], (ts[-1] if len(ts) > 1 else None), "approved"
+        db.session.add(e)
+    db.session.commit()
+    return len(punches)

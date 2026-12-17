@@ -524,4 +524,17 @@ ok(cd.post("/lists/wh",data={"name":"الحوت","agent":"نص ناقص"}),"whag
 with app.app_context():
     from app.models import Warehouse as _W; assert db.session.get(_W,"الحوت").agent_no == _an[0]
 print("WH SUPPLIER SEARCH OK")
+# fingerprint device (ZKTeco UA300 via admin PC sync): punches -> approved day
+import app.routes.base as _rb, app.routes.sync as _rs
+_rb.INGEST_TOKEN = _rs.INGEST_TOKEN = "t0k"
+with app.app_context(): _emp = _U.query.filter_by(phone="0790007777").first().id
+ok(cd.post("/staff/employee",data={"id":_emp,"fp_no":"17"}),"fpno")
+assert 'name="fp_no" value="17"' in cd.get("/s/PCSettings").data.decode()
+_d = date.today().isoformat(); _H={"X-Sync-Token":"t0k"}
+r=app.test_client().post("/ingest/FP_LOG",json={"key":["USER_ID","TS"],"rows":[{"USER_ID":"17","TS":_d+" 08:02:11"},{"USER_ID":"17","TS":_d+" 14:05:40"},{"USER_ID":"99","TS":_d+" 09:00:00"}]},headers=_H); assert r.status_code==200, r.data
+assert app.test_client().post("/ingest/FP_LOG/finish",json={"rows":3},headers=_H).status_code==200
+with app.app_context():
+    _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()).first()
+    assert (_e.time_in, _e.time_out, _e.status) == ("08:02", "14:05", "approved"), (_e.time_in,_e.time_out,_e.status)
+print("FINGERPRINT OK")
 print("ALL OK")

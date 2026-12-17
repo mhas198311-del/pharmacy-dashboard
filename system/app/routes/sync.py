@@ -69,6 +69,9 @@ def ingest_finish(table):
         note = (note + " · انحذف %d" % pruned).strip(" ·")
     db.session.add(SyncLog(source_table=table, rows=seen, note=note))
     db.session.commit()
+    if table == "FP_LOG":                  # fingerprint device punches -> staff days
+        from ..staff import apply_fingerprints
+        apply_fingerprints()
     warm_later(current_app._get_current_object())
     return {"ok": True, "table": table, "pruned": pruned}, 200
 

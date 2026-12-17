@@ -50,7 +50,7 @@
         </form>
         <div style="flex-grow:1;min-height:0;overflow-y:auto">
         <table class="ps" style="width:100%;border-collapse:collapse">
-          <thead><tr><th>الاسم</th><th>التلفون</th><th>الفرع</th><th>الشاشة</th><th>النوع</th><th>سعر الساعة</th><th>ترتيب البديل</th><th>الشفت الافتراضي</th><th>المجموعات</th><th>فعّال</th><th>الدخول</th><th></th></tr></thead>
+          <thead><tr><th>الاسم</th><th>التلفون</th><th>الفرع</th><th>الشاشة</th><th>النوع</th><th>سعر الساعة</th><th>ترتيب البديل</th><th>الشفت الافتراضي</th><th>رقم البصمة</th><th>المجموعات</th><th>فعّال</th><th>الدخول</th><th></th></tr></thead>
           <tbody>
           {% for u in emps %}
           <tr style="{{ 'opacity:.55' if not u.active }}">
@@ -63,6 +63,7 @@
             <td><input form="e{{u.id}}" onchange="this.form.submit()" name="rate" value="{{ '%.2f'|format(u.rate or 0) }}" style="width:60px;text-align:center"></td>
             <td><input form="e{{u.id}}" onchange="this.form.submit()" name="sub_order" value="{{u.sub_order or ''}}" style="width:44px;text-align:center" {{'disabled' if u.kind!='بديل'}}></td>
             <td><select form="e{{u.id}}" onchange="this.form.submit()" name="def_slot"><option value="">—</option>{% for sl in slots %}<option {{'selected' if u.def_slot==sl}}>{{sl}}</option>{% endfor %}</select></td>
+            <td><input form="e{{u.id}}" onchange="this.form.submit()" name="fp_no" value="{{u.fp_no or ''}}" dir="ltr" style="width:44px;text-align:center"></td>
             <td>{% if u.role == 'admin' %}<span style="font-size:12.5px;color:#4A5D6E">الكل</span>{% else %}
               <details style="position:relative"><summary style="cursor:pointer;font-size:12.5px;color:#1572A8">{% set ns = namespace(n=0) %}{% for t in topics_all %}{% set mem = (t.members or '').split(',') %}{% if not t.members or (u.id|string) in mem %}{% set ns.n = ns.n + 1 %}{% endif %}{% endfor %}{{ ns.n }} من {{ topics_all|length }}</summary>
                 <div style="position:absolute;z-index:5;background:#fff;border:1px solid #D5E2EC;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;box-shadow:0 4px 12px rgba(0,0,0,.12);white-space:nowrap">
