@@ -541,5 +541,13 @@ assert app.test_client().post("/ingest/FP_USER",json={"key":["USER_ID"],"rows":[
 assert '44 · Rose' in cd.get("/s/PCSettings").data.decode()                  # device people offered in the fp box
 ok(cd.post("/staff/employee",data={"id":_emp,"fp_no":"44 · Rose"}),"fpno2")
 with app.app_context(): assert db.session.get(_U,_emp).fp_no == "44"
+# same employee on the Pharmacity device under another number; number 44 there is someone else
+ok(cd.post("/staff/employee",data={"id":_emp,"fp_no2":"5 · Rose P"}),"fpno3")
+_y=(date.today()-timedelta(days=1)).isoformat()
+app.test_client().post("/ingest/FP_LOG",json={"key":["BRANCH","USER_ID","TS"],"rows":[{"BRANCH":"Pharmacity","USER_ID":"5","TS":_y+" 15:00:00"},{"BRANCH":"Pharmacity","USER_ID":"5","TS":_y+" 21:00:00"},{"BRANCH":"Pharmacity","USER_ID":"44","TS":_d+" 07:00:00"}]},headers=_H)
+assert app.test_client().post("/ingest/FP_LOG/finish",json={"rows":3},headers=_H).status_code==200
+with app.app_context():
+    _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()-timedelta(days=1)).first(); assert (_e.time_in,_e.time_out)==("15:00","21:00")
+    _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()).first(); assert _e.time_in=="08:02"   # Pharmacity 44 is not Rose
 print("FINGERPRINT OK")
 print("ALL OK")

@@ -18,7 +18,8 @@ class User(UserMixin, db.Model):
     invite_token = db.Column(db.String(40))                # sign-up link until registered
     off_days = db.Column(db.String(20))                    # substitute: weekdays not available, "4,5"
     def_slot = db.Column(db.String(20))                    # default shift, e.g. "H2O A"
-    fp_no = db.Column(db.String(12))                       # user number on the fingerprint device
+    fp_no = db.Column(db.String(12))                       # user number on the H2O fingerprint device
+    fp_no2 = db.Column(db.String(12))                      # user number on the Pharmacity fingerprint device
 
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
@@ -340,7 +341,7 @@ def migrate():
     from sqlalchemy import text, inspect
     have = {c["name"] for c in inspect(db.engine).get_columns("users")}
     add = {"kind": "VARCHAR(10)", "rate": "FLOAT", "sub_order": "INTEGER",
-           "invite_token": "VARCHAR(40)", "off_days": "VARCHAR(20)", "def_slot": "VARCHAR(20)", "fp_no": "VARCHAR(12)"}
+           "invite_token": "VARCHAR(40)", "off_days": "VARCHAR(20)", "def_slot": "VARCHAR(20)", "fp_no": "VARCHAR(12)", "fp_no2": "VARCHAR(12)"}
     with db.engine.begin() as con:
         for col, typ in add.items():
             if col not in have:

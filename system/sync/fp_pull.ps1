@@ -12,6 +12,7 @@ param(
   [string]$Ip = "192.168.1.10",
   [int]$Port = 4370,
   [int]$Days = 14,
+  [string]$Branch = "H2O",      # Pharmacity PC: -Branch Pharmacity (same numbers on two devices never mix)
   [switch]$Test,
   [switch]$Install
 )
@@ -148,7 +149,7 @@ try {
       $uid = [string][BitConverter]::ToUInt16($buf, $o)
       $ts  = DecodeTime ([BitConverter]::ToUInt32($buf, $o + 4))
     }
-    if ($ts.Substring(0, 10) -ge $since) { [void]$rows.Add(@{ USER_ID = $uid; TS = $ts }) }
+    if ($ts.Substring(0, 10) -ge $since) { [void]$rows.Add(@{ BRANCH = $Branch; USER_ID = $uid; TS = $ts }) }
   }
   $people = New-Object Collections.ArrayList     # device user number -> name
   $ut = [BitConverter]::ToInt32($ubuf, 0)
@@ -156,7 +157,7 @@ try {
   for ($o = 4; $o + $us -le 4 + $ut; $o += $us) {
     if ($us -eq 72) { $nm = [Text.Encoding]::UTF8.GetString($ubuf, $o + 11, 24); $id = [Text.Encoding]::ASCII.GetString($ubuf, $o + 48, 24) }
     else { $nm = [Text.Encoding]::UTF8.GetString($ubuf, $o + 8, 8); $id = [string][BitConverter]::ToUInt32($ubuf, $o + 24) }
-    $id = $id.Split([char]0)[0].Trim(); if ($id) { [void]$people.Add(@{ USER_ID = $id; NAME = $nm.Split([char]0)[0].Trim() }) }
+    $id = $id.Split([char]0)[0].Trim(); if ($id) { [void]$people.Add(@{ BRANCH = $Branch; USER_ID = $id; NAME = $nm.Split([char]0)[0].Trim() }) }
   }
   $state = "{0}|{1}|{2}" -f $records, $people.Count, (($rows | Select-Object -Last 1).TS)
   $stf = Join-Path $here "fp_state.txt"
@@ -174,10 +175,10 @@ try {
   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
   $hdr  = @{ "X-Sync-Token" = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) }
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
-  $ub = @{ key = @("USER_ID"); rows = $people } | ConvertTo-Json -Depth 4 -Compress
+  $ub = @{ key = @("BRANCH", "USER_ID"); rows = $people } | ConvertTo-Json -Depth 4 -Compress
   Invoke-RestMethod -Method Post -Uri "$base/ingest/FP_USER" -Headers $hdr -ContentType "application/json; charset=utf-8" `
     -Body ([Text.Encoding]::UTF8.GetBytes($ub)) -TimeoutSec 60 | Out-Null
-  $body = @{ key = @("USER_ID", "TS"); rows = $rows } | ConvertTo-Json -Depth 4 -Compress
+  $body = @{ key = @("BRANCH", "USER_ID", "TS"); rows = $rows } | ConvertTo-Json -Depth 4 -Compress
   Invoke-RestMethod -Method Post -Uri "$base/ingest/FP_LOG" -Headers $hdr -ContentType "application/json; charset=utf-8" `
     -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 120 | Out-Null
   $fin = @{ rows = $rows.Count; since = $since; note = "fingerprint device" } | ConvertTo-Json -Compress

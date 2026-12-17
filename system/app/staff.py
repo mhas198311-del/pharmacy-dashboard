@@ -204,8 +204,9 @@ def screen_ctx(name):
         ctx["slots"] = SLOTS
         ctx["slot_times"] = slot_times()
         from .models import GalaxyRow   # people saved on the fingerprint device (sync table FP_USER)
-        ctx["fp_users"] = sorted(((d.get("USER_ID"), d.get("NAME") or "") for (d,) in db.session.query(GalaxyRow.data)
-                                  .filter(GalaxyRow.source_table == "FP_USER")), key=lambda x: str(x[0]).zfill(9))
+        fpu = sorted(((d.get("BRANCH") or "H2O", d.get("USER_ID"), d.get("NAME") or "") for (d,) in db.session.query(GalaxyRow.data)
+                      .filter(GalaxyRow.source_table == "FP_USER")), key=lambda x: str(x[1]).zfill(9))
+        ctx["fp_users"] = {b: [(i, n) for bb, i, n in fpu if bb == b] for b in ("H2O", "Pharmacity")}
         if request.args.get("sec", "emp") in ("chat", "emp"):
             from .models import Topic, ChatSession
             from . import community
@@ -378,8 +379,9 @@ def employee_save():
             u.active = f["active"] == "1"
         if f.get("reinvite"):
             u.invite_token = secrets.token_urlsafe(16)
-        if "fp_no" in f:
-            u.fp_no = f["fp_no"].split("·")[0].strip()[:12] or None   # "44 · name" from the device list
+        for k in ("fp_no", "fp_no2"):            # "44 · name" picked from the device list
+            if k in f:
+                setattr(u, k, f[k].split("·")[0].strip()[:12] or None)
         if "def_slot" in f:
             u.def_slot = f["def_slot"] if f["def_slot"] in SLOTS else None
         if f.get("grp_sent"):                                  # the employee's groups (topic members)
@@ -807,11 +809,13 @@ def apply_fingerprints(days=10):
     approved and replace what was typed from the phone for that day."""
     from datetime import datetime
     from .models import GalaxyRow
-    by_fp = {u.fp_no: u.id for u in User.query.filter(User.fp_no.isnot(None))}
+    by_fp = {}                          # (branch, device number) -> employee; any employee may work in either branch
+    for u in User.query.filter(db.or_(User.fp_no.isnot(None), User.fp_no2.isnot(None))):
+        by_fp[("H2O", u.fp_no)] = by_fp[("Pharmacity", u.fp_no2)] = u.id
     since = (date.today() - timedelta(days=days)).isoformat()
     punches = {}
     for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "FP_LOG"):
-        uid, ts = by_fp.get(str(d.get("USER_ID") or "").strip()), str(d.get("TS") or "")
+        uid, ts = by_fp.get((d.get("BRANCH") or "H2O", str(d.get("USER_ID") or "").strip())), str(d.get("TS") or "")
         if uid and ts[:10] >= since:
             punches.setdefault((uid, ts[:10]), []).append(ts[11:16])
     for (uid, day), ts in punches.items():
