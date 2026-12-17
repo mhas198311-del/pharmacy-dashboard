@@ -536,5 +536,6 @@ assert app.test_client().post("/ingest/FP_LOG/finish",json={"rows":3},headers=_H
 with app.app_context():
     _e = TimeEntry.query.filter_by(user_id=_emp, day=date.today()).first()
     assert (_e.time_in, _e.time_out, _e.status) == ("08:02", "14:05", "approved"), (_e.time_in,_e.time_out,_e.status)
+    from app.models import SyncLog as _SL; assert not _SL.query.filter_by(source_table="FP_LOG").count()   # every-minute run must not reset caches
 print("FINGERPRINT OK")
 print("ALL OK")

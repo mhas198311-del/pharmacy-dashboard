@@ -51,6 +51,9 @@ def ingest_finish(table):
     get rebuilt, so their row ids change every run and old copies must go.)"""
     if not INGEST_TOKEN or request.headers.get("X-Sync-Token") != INGEST_TOKEN:
         abort(401)
+    if table == "FP_LOG":   # fingerprint punches, sent every minute: no log line, no cache reset
+        from ..staff import apply_fingerprints
+        return {"ok": True, "table": table, "days": apply_fingerprints()}, 200
     from datetime import datetime
     p = request.get_json(force=True, silent=True) or {}
     seen = int(p.get("rows") or 0)
@@ -69,9 +72,6 @@ def ingest_finish(table):
         note = (note + " · انحذف %d" % pruned).strip(" ·")
     db.session.add(SyncLog(source_table=table, rows=seen, note=note))
     db.session.commit()
-    if table == "FP_LOG":                  # fingerprint device punches -> staff days
-        from ..staff import apply_fingerprints
-        apply_fingerprints()
     warm_later(current_app._get_current_object())
     return {"ok": True, "table": table, "pruned": pruned}, 200
 
