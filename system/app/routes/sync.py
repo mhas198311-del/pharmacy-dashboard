@@ -99,6 +99,9 @@ def warm_later(app, wait=120):
                 insurance.late_count()
                 for fn in (galaxy.marketing_candidates, galaxy._gmoves, galaxy._agents_by_no, galaxy._pending_vouchers, galaxy.other_counts, _agent_bonus):
                     galaxy.cached(fn)               # admin phone: suppliers list and supplier page
+                for g in short:                     # each supplier page with shortages, ready before it is opened
+                    galaxy.cached(galaxy.supplier_stock, g["agent"])
+                    galaxy.cached(galaxy.pending_returns, g["agent"])
         except Exception:                       # warming is only a speed-up
             app.logger.exception("warm-up failed")
     _WARM["t"] = threading.Timer(wait, run)
