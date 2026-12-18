@@ -33,26 +33,31 @@ def _name(d):
     return (d.get("MED_AGENT_NAME_A") or d.get("MED_AGENT_NAME") or "").strip()
 
 
-def _moves(agent_no=None):
-    """Statement lines per supplier: credit invoices (debit) and official
-    returns (credit). {agent_no: [line, ...]} sorted by date."""
+def _gmoves():
+    """Pharmacy-program part of the statements (credit invoices, official returns)
+    for every supplier; read once per sync (24k invoices made every supplier page slow)."""
     out = {}
     for d in _rows("PURCHASE_INVOICE"):
         no = _no(d)
-        if (agent_no and no != agent_no) or str(d.get("PAYMENT_TYPE")) != CREDIT:
+        if str(d.get("PAYMENT_TYPE")) != CREDIT:
             continue
         out.setdefault(no, []).append({
             "date": str(d.get("INVOICE_DATE") or ""), "desc": "فاتورة شراء",
             "number": str(d.get("INVOICE_NO") or ""),
             "debit": _num(d.get("TOTAL_INVOICE")), "credit": 0.0})
     for d in _rows("RETURN_INVOICE"):
-        no = _no(d)
-        if agent_no and no != agent_no:
-            continue
-        out.setdefault(no, []).append({
+        out.setdefault(_no(d), []).append({
             "date": str(d.get("RETURN_DATE") or ""), "desc": "مرتجع رسمي",
             "number": str(d.get("RETURN_INVOICE_NO") or d.get("SERIAL_NO") or ""),
             "debit": 0.0, "credit": _num(d.get("INVOICE_VALUE"))})
+    return out
+
+
+def _moves(agent_no=None):
+    """Statement lines per supplier: credit invoices (debit), official
+    returns and our receipts (credit). {agent_no: [line, ...]} sorted by date."""
+    g = cached(_gmoves)
+    out = {k: list(v) for k, v in g.items() if not agent_no or k == agent_no}
     q = Receipt.query if not agent_no else Receipt.query.filter_by(agent_no=agent_no)
     for r in q.all():
         out.setdefault(r.agent_no, []).append({
@@ -142,8 +147,7 @@ def suppliers():
     openings = {o.agent_no: o for o in SupplierOpening.query.all()}
     moves = _moves()
     out = []
-    for d in _rows("MEDICINE_AGENT"):
-        no = _no(d)
+    for no, d in cached(_agents_by_no).items():
         if not no:
             continue
         mv = moves.get(no, [])
@@ -154,11 +158,23 @@ def suppliers():
     return out
 
 
+def _agents_by_no():
+    return {_no(d): d for d in _rows("MEDICINE_AGENT")}
+
+
+def _pending_vouchers():
+    out = {}
+    for d in _rows("RETURN_DEBIT_VOUCHER_TIT"):
+        if str(d.get("RETURN_FLAG")) == "0":
+            out.setdefault(_no(d), []).append(d)
+    return out
+
+
 def supplier_detail(agent_no, since=None):
     """One supplier with its statement from `since` (default: start of last
     month), opening line first and a running balance."""
     agent_no = str(agent_no).strip()
-    agent = next((d for d in _rows("MEDICINE_AGENT") if _no(d) == agent_no), None)
+    agent = cached(_agents_by_no).get(agent_no)
     if agent is None:
         return None
     op = db.session.get(SupplierOpening, agent_no)
@@ -180,8 +196,7 @@ def supplier_detail(agent_no, since=None):
     else:   # no opening yet: show the moves only, without a balance
         stmt = [dict(m, balance=None) for m in moves
                 if m["date"] >= since.isoformat()]
-    pending = [d for d in _rows("RETURN_DEBIT_VOUCHER_TIT")
-               if _no(d) == agent_no and str(d.get("RETURN_FLAG")) == "0"]
+    pending = cached(_pending_vouchers).get(agent_no, [])
     return {"no": agent_no, "name": _name(agent),
             "pending_returns": len(pending),
             "pending_value": round(sum(_num(d.get("TOTAL_VOUCHER")) for d in pending), 3),

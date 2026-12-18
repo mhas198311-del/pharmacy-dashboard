@@ -171,7 +171,8 @@ def sample_lines(raw, n=8):
 
 
 CUT_FIELDS = [("code", "الكود", "#FFD54F"), ("name", "الاسم", "#81D4FA"), ("exp", "الانتهاء", "#CE93D8"),
-              ("bonus", "البونص", "#A5D6A7"), ("disc", "الخصم", "#FFAB91"), ("tax", "الضريبة", "#B0BEC5"),
+              ("bonus", "البونص", "#A5D6A7"), ("bonus2", "بونص 2", "#C5E1A5"), ("bonus3", "بونص 3", "#DCEDC8"),
+              ("disc", "الخصم", "#FFAB91"), ("tax", "الضريبة", "#B0BEC5"),
               ("price", "السعر", "#F48FB1")]
 
 
@@ -199,7 +200,8 @@ def _by_fields(lines, wh, cuts):
             continue
         dm, d, t = DATE.search(g("exp")), re.findall(r"\d{1,3}", g("disc")), re.findall(r"\d{1,2}", g("tax"))
         rows.append(dict(wh=wh, code=code or None, name=name, exp=norm_exp(dm.group(1)) if dm else '',
-                         bonus=[(int(a), int(b)) for a, b in BON.findall(g("bonus")) if int(a) > 0],
+                         bonus=[(int(a), int(b)) for k in ("bonus", "bonus2", "bonus3")      # a list may have 2-3 deal columns
+                                for a, b in BON.findall(g(k)) if int(a) > 0],
                          disc=int(d[0]) if d else 0, price=float(pm[-1]), tax=int(t[0]) if t else None,
                          cash='كاش' in ln.replace(' ', '') or 'cash' in ln.lower(), line=' '.join(ln.split())))
     return rows, bad

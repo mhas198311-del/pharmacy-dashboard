@@ -95,6 +95,10 @@ def warm_later(app, wait=120):
                 short = galaxy.cached(galaxy.shortages)
                 matching.offers_and_suggestions(short)
                 matching.offers_and_suggestions(_with_requests(short))
+                from .. import insurance
+                insurance.late_count()
+                for fn in (galaxy.marketing_candidates, galaxy._gmoves, galaxy._agents_by_no, galaxy._pending_vouchers, galaxy.other_counts, _agent_bonus):
+                    galaxy.cached(fn)               # admin phone: suppliers list and supplier page
         except Exception:                       # warming is only a speed-up
             app.logger.exception("warm-up failed")
     _WARM["t"] = threading.Timer(wait, run)
@@ -198,3 +202,4 @@ def sync_status():
 
 # helpers from other sections (imported last so sections can use each other)
 from .orders import _with_requests  # noqa: E402
+from .admin import _agent_bonus  # noqa: E402

@@ -57,5 +57,8 @@ def create_app():
         matching.import_reference()
         from . import insurance
         insurance.import_old_paid()
+    if os.environ.get("RENDER"):          # after a deploy/restart: fill the caches before the first person waits
+        from .routes.sync import warm_later
+        warm_later(app, wait=5)
 
     return app

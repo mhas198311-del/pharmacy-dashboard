@@ -68,6 +68,7 @@ def forms(comp=None, benif=None):
 def forget_forms():
     """Drop the per-request list after paid amounts or states change."""
     from flask import g, has_request_context
+    _LATE.clear()
     if has_request_context():
         g.pop("_ins_forms", None)
 
@@ -205,8 +206,20 @@ def import_old_paid():
     return n
 
 
+_LATE = {}
+
+
 def late_count():
-    """How many company-months are unpaid (> 1 JD left) after two months — one pass."""
+    """How many company-months are unpaid (> 1 JD left) after two months — one pass.
+    Only a count on the home screen: kept 10 minutes (all ~25k forms took seconds each time)."""
+    import time
+    if _LATE.get("t", 0) > time.time() - 600:
+        return _LATE["n"]
+    _LATE.update(n=_late_count(), t=time.time())
+    return _LATE["n"]
+
+
+def _late_count():
     today = date.today().isoformat()
     left = {}
     for f in forms():
