@@ -25,46 +25,60 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
       </button>
     </header>
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; flex-grow: 1">
-      <a href="/s/PCSuppliers" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 18px; padding: 32px; display: flex; flex-direction: column; justify-content: space-between; color: #10263A">
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <div style="display: flex; align-items: center; gap: 14px">
-            <span style="width: 52px; height: 52px; border-radius: 14px; background: #E3F1FA; color: #1572A8; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg></span>
-            <span style="font-size: 26px; font-weight: 700; color: #0B3C5D">الموردين</span>
-          </div>
-          <span style="min-width: 64px; height: 64px; padding: 0 12px; box-sizing: border-box; border-radius: 32px; {{ "background: #C62828; color: #FFFFFF" if home.sup else "background: #E4E9EE; color: #5B6B7A" }}; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ home.sup }}</span>
-        </div>
-        <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">النواقص والطلبيات، الحسابات، الشيكات</p>
+    {# the same cards as the admin phone home, bigger (mohamad 18-12): what each section needs from him #}
+    <style>
+      .hc-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;flex-grow:1}
+      .hc{background:#fff;border:1px solid #D5E2EC;border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:8px;color:#10263A;text-decoration:none;min-height:0}
+      .hc:hover{border-color:#1572A8;box-shadow:0 6px 18px rgba(11,60,93,.10)}
+      .hc-h{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;color:#0B3C5D}
+      .hc-h>span:first-child{width:42px;height:42px;border-radius:12px;background:#E3F1FA;color:#1572A8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+      .hc-h i{font-style:normal;margin-inline-start:auto;min-width:34px;height:34px;padding:0 9px;box-sizing:border-box;border-radius:17px;background:#C62828;color:#fff;font-size:17px;line-height:34px;text-align:center}
+      .hc-h i.ok{background:#E8F5EC;color:#1F6B3A}
+      .hc-l{font-size:15px;line-height:1.55;color:#34495E}
+      .hc-l b{color:#0B3C5D}
+      .hc-l.red{color:#A61B1B;font-weight:600}
+      .hc-big{font-size:24px;font-weight:700;color:#0B3C5D}
+    </style>
+    <div class="hc-g">
+      <a class="hc" href="/s/PCOrders?tab=short">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg></span>الموردين<i class="{{ '' if sup.urgent else 'ok' }}">{{ sup.urgent or '✓' }}</i></span>
+        <span class="hc-l">نواقص عند <b>{{ sup.n }}</b> مورد · <b>{{ sup.rows }}</b> صنف</span>
+        {% if sup.urgent %}<span class="hc-l red">مستعجل: {{ sup.urgent }}</span>{% endif %}
+        {% if sup.new %}<span class="hc-l">أصناف جديدة مطلوبة: <b>{{ sup.new }}</b></span>{% endif %}
+        <span class="hc-l">طلبيات مسودة: <b>{{ sup.drafts }}</b>{% if sup.notes %} · ملاحظات: <b>{{ sup.notes }}</b>{% endif %}</span>
       </a>
-      <a href="/s/PCInsurance" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 18px; padding: 32px; display: flex; flex-direction: column; justify-content: space-between; color: #10263A">
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <div style="display: flex; align-items: center; gap: 14px">
-            <span style="width: 52px; height: 52px; border-radius: 14px; background: #E3F1FA; color: #1572A8; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg></span>
-            <span style="font-size: 26px; font-weight: 700; color: #0B3C5D">التأمين</span>
-          </div>
-          <span style="min-width: 64px; height: 64px; padding: 0 12px; box-sizing: border-box; border-radius: 32px; {{ "background: #C62828; color: #FFFFFF" if home.ins else "background: #E4E9EE; color: #5B6B7A" }}; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ home.ins }}</span>
-        </div>
-        <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">المطالبات، الدفعات، المرفوض</p>
+      <a class="hc" href="/s/PCCheques">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h5M7 10h10"/></svg></span>شيكات الشهر<i class="{{ '' if chk.late_n or chk.short_from else 'ok' }}">{{ chk.late_n or ('!' if chk.short_from else '✓') }}</i></span>
+        <span class="hc-big">{{ '{:,.2f}'.format(chk.month_sum) }} د.ا</span>
+        <span class="hc-l">مطلوب هالشهر · {{ chk.month_n }} شيك</span>
+        {% if chk.next_day %}<span class="hc-l">أقرب يوم: <b>{{ DAYS_AR[chk.next_day.weekday()] }} {{ chk.next_day.strftime('%d/%m') }}</b> · {{ '{:,.2f}'.format(chk.next_sum) }} د.ا</span>
+        {% else %}<span class="hc-l">ما في شيكات جاية</span>{% endif %}
+        {% if chk.late_n %}<span class="hc-l red">شيكات تاريخها فات وما انصرفت: {{ chk.late_n }}</span>{% endif %}
+        {% if chk.short_from %}<span class="hc-l red">الرصيد ما بيكفي من {{ chk.short_from[0].strftime('%d/%m') }}</span>{% endif %}
       </a>
-      <a href="/s/PCStaff" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 18px; padding: 32px; display: flex; flex-direction: column; justify-content: space-between; color: #10263A">
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <div style="display: flex; align-items: center; gap: 14px">
-            <span style="width: 52px; height: 52px; border-radius: 14px; background: #E3F1FA; color: #1572A8; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></span>
-            <span style="font-size: 26px; font-weight: 700; color: #0B3C5D">الموظفين</span>
-          </div>
-          <span style="min-width: 64px; height: 64px; padding: 0 12px; box-sizing: border-box; border-radius: 32px; {{ "background: #C62828; color: #FFFFFF" if home.staff else "background: #E4E9EE; color: #5B6B7A" }}; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ home.staff }}</span>
-        </div>
-        <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">الإجازات، السحوبات، تصحيح البصمة</p>
+      <a class="hc" href="/s/PCInsurance">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg></span>التأمين<i class="{{ '' if ins.late else 'ok' }}">{{ ins.late or '✓' }}</i></span>
+        {% if ins.late %}<span class="hc-l red">متأخر أكثر من شهرين: {{ ins.late }} شهر عند الشركات</span>
+        {% else %}<span class="hc-l">ما في تأمين متأخر</span>{% endif %}
+        {% if ins.last %}<span class="hc-l">آخر دفعة: <b>{{ '{:,.2f}'.format(ins.last.amount) }} د.ا</b> · {{ ins.last.day.strftime('%d/%m') }}</span>
+        {% else %}<span class="hc-l">ما انسجلت دفعات لسا</span>{% endif %}
       </a>
-      <a href="/s/PCMarketing" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 18px; padding: 32px; display: flex; flex-direction: column; justify-content: space-between; color: #10263A">
-        <div style="display: flex; align-items: center; justify-content: space-between">
-          <div style="display: flex; align-items: center; gap: 14px">
-            <span style="width: 52px; height: 52px; border-radius: 14px; background: #E3F1FA; color: #1572A8; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6"/></svg></span>
-            <span style="font-size: 26px; font-weight: 700; color: #0B3C5D">الدعاية</span>
-          </div>
-          <span style="min-width: 64px; height: 64px; padding: 0 12px; box-sizing: border-box; border-radius: 32px; {{ "background: #C62828; color: #FFFFFF" if home.mkt else "background: #E4E9EE; color: #5B6B7A" }}; font-size: 30px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{ home.mkt }}</span>
-        </div>
-        <p style="margin: 0; font-size: 16px; color: #4A5D6E; line-height: 1.7">عروض قرب الانتهاء، البوستات</p>
+      <a class="hc" href="/s/PCStaff">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg></span>الموظفين<i class="{{ '' if stf.pending else 'ok' }}">{{ stf.pending or '✓' }}</i></span>
+        <span class="hc-l">على الدوام هلأ: <b>{{ stf.on|join('، ') if stf.on else 'ما حدا' }}</b></span>
+        {% if stf.pending %}<span class="hc-l red">طلبات بتستناك: {{ stf.pending }}</span>{% endif %}
+        {% if stf.tasks_n %}<span class="hc-l">مهام اليوم: <b>{{ stf.tasks_done }} من {{ stf.tasks_n }}</b></span>{% endif %}
+      </a>
+      <a class="hc" href="/s/Community" target="_blank">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-4 4z"/></svg></span>المجتمع<i class="{{ '' if com.unread else 'ok' }}">{{ com.unread or '✓' }}</i></span>
+        {% for g in com.top %}<span class="hc-l" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>{{ g.t.name }}:</b> {{ g.prev }}</span>
+        {% else %}<span class="hc-l">ما في رسائل لسا</span>{% endfor %}
+        {% if not com.unread %}<span class="hc-l" style="color:#1F6B3A">قريت كل الرسائل ✓</span>{% endif %}
+      </a>
+      <a class="hc" href="/s/PCMarketing">
+        <span class="hc-h"><span><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3l6 4V6L7 10zM17 9a4 4 0 0 1 0 6"/></svg></span>الدعاية<i class="{{ '' if home.mkt else 'ok' }}">{{ home.mkt or '✓' }}</i></span>
+        <span class="hc-l">مرشحين لعرض قرب الانتهاء: <b>{{ home.mkt }}</b></span>
+        <span class="hc-l">عروض قرب الانتهاء، البوستات</span>
       </a>
     </div>
     {% if tasks or order_rem %}
@@ -83,7 +97,7 @@
         <button style="height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: #1F8A4C; color: #fff; font: inherit; font-size: 13px; cursor: pointer">خلص ✓</button></form>{% endfor %}
     </section>
     {% else %}
-    <p style="margin: 0; font-size: 14px; color: #5B6B7A">الرقم الأحمر = أشياء بتستناك: الموردين (شيكات مستحقة خلال أسبوع + طلبات أصناف مستعجلة)، الموظفين (طلبات وأوقات للاعتماد)، التأمين (مطالبات متأخرة أكثر من شهرين)، الدعاية (مرشحين للعرض). الكبسة على أي مربع بتفتح القسم، وأوله قائمة "بتستناك".</p>
+    <p style="margin: 0; font-size: 14px; color: #5B6B7A">الرقم الأحمر على كل بطاقة = أشياء بتستناك فيها. كل الشاشات بالقوائم فوق، وكل اختيار بينفتح كتبويب.</p>
     {% endif %}
   </main>
 </div>

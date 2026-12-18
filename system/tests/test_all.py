@@ -700,4 +700,27 @@ for _w in ("مناوبات الجمعة","صيدلية الاختبار",'href="
 assert "صيدلية الاختبار" in cd.get("/s/AdminStaff").data.decode()
 assert "صيدلية الاختبار" in cd.get("/s/PCSettings?sec=hol").data.decode()
 print("STAFF APP OK")
+# PC shell (mohamad 18-12): 8 menus on top, every PC screen and settings section in a menu, tabs, bigger home cards
+from app.routes.base import PC_MENUS, GROUPS
+cd.get("/s/Main?lang=ar")
+_urls = [u for _l, its in PC_MENUS for _t, u, _nw in its]
+assert [l for l, _i in PC_MENUS] == ["الرئيسية","المشتريات","الموردين","المالية","التأمين","الموظفين","الدعاية","الإعدادات"]
+for _n, _l in GROUPS[0][1]:
+    assert any(u.split("?")[0] == "/s/" + _n for u in _urls), _n
+for _k in ("emp","hol","tasks","ins","wh","notes","fil","chq","chat","msgs"):
+    assert "/s/PCSettings?sec=" + _k in _urls, _k
+assert "/print/near-expiry" in _urls and "/sync-status" in _urls
+for _u in _urls:
+    assert cd.get(_u).status_code in (200, 302), _u
+h = cd.get("/s/PCCheques").data.decode()
+for _w in ('id="pcm"','id="pct"',"المشتريات","المالية","التزامات شهرية",'href="/s/PCSettings?sec=msgs"',"h2o-tabs"): assert _w in h, _w
+assert 'class="bar"' not in h
+assert 'id="pcm"' not in cd.get("/s/AdminHome").data.decode()
+assert 'id="pcm"' not in cd.get("/s/Community").data.decode()
+h = cd.get("/s/Main").data.decode()
+for _w in ("شيكات الشهر","المجتمع","الدعاية","مطلوب هالشهر",'id="pcm"'): assert _w in h, _w
+h = cd.get("/s/Main?lang=en").data.decode()
+for _w in ("Purchasing","Finance","This month's cheques"): assert _w in h, _w
+cd.get("/s/Main?lang=ar")
+print("PC SHELL OK")
 print("ALL OK")

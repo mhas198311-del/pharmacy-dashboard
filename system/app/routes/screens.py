@@ -48,6 +48,7 @@ def screen(name):
         except Exception:
             ctx["order_rem"] = []
         ctx["task_names"] = dict(galaxy.agents_list()) if ctx["tasks"] else {}
+        ctx.update(_home_cards())          # the same cards as the admin phone home, bigger (mohamad 18-12)
     if name == "PCReports":
         from datetime import date
         from .. import galaxy
@@ -264,11 +265,11 @@ def screen(name):
             ctx["rets"] = galaxy.cached(galaxy.pending_returns, pick)
         elif ctx["sup"] and ctx["tab"] == "short":
             ctx["short"] = next((g for g in galaxy.cached(galaxy.shortages) if g["agent"] == pick), None)
-    return render_template("viewer.html", name=name, meta=m,
+    return render_template("viewer.html", name=name, meta=m, pc_menus=PC_MENUS if m["w"] == 1280 else None,
                            template="screens/%s.html" % name, **ctx)
 
 
 # helpers from other sections (imported last so sections can use each other)
-from .admin import _admin_ctx, _agent_bonus, _late_orders  # noqa: E402
+from .admin import _admin_ctx, _agent_bonus, _late_orders, _home_cards  # noqa: E402
 from .insurance import _ins_late  # noqa: E402
 from .orders import _cut, _supply, _with_requests  # noqa: E402

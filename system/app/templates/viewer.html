@@ -33,18 +33,54 @@
     html.ph .board>.m-root,html.ph .board>div>.m-root,html.ph .m-root{width:100%!important;height:100%!important}
   }
   .dm{background:none;border:1px solid rgba(255,255,255,.4);border-radius:8px;color:#fff;padding:5px 9px;cursor:pointer;font-size:14px}
+  /* PC menus + tabs (mohamad 18-12); the screens' own side menu is hidden, the menus replace it */
+  .pcm{background:var(--navy);display:flex;align-items:stretch;height:46px;padding:0 10px;gap:2px;position:sticky;top:0;z-index:30}
+  .pcm-lg{display:flex;align-items:center;padding:0 8px 0 14px}
+  .pcm-lg img{height:30px;background:#fff;border-radius:7px;padding:3px 8px}
+  .pcm-m{display:flex;align-items:center;background:none;border:0;color:#fff;font:inherit;font-size:15px;padding:0 13px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  .pcm-m:hover,.pcm-g:hover>.pcm-m,.pcm-g.open>.pcm-m,.pcm-m.on{background:rgba(255,255,255,.14)}
+  .pcm-m.on{box-shadow:inset 0 -3px 0 #8CC8EC}
+  .pcm .dm{align-self:center;margin-inline-end:4px}
+  .pcm-g{position:relative;display:flex}
+  .pcm-dd{display:none;position:absolute;top:46px;inset-inline-start:0;min-width:230px;background:#fff;border:1px solid #D5E2EC;border-radius:0 0 10px 10px;box-shadow:0 10px 26px rgba(11,60,93,.18);padding:6px 0}
+  .pcm-g:hover>.pcm-dd,.pcm-g.open>.pcm-dd{display:block}
+  .pcm-dd a{display:block;padding:9px 16px;color:#10263A;text-decoration:none;font-size:14.5px;white-space:nowrap}
+  .pcm-dd a:hover,.pcm-dd a.on{background:#E3F1FA;color:#0B3C5D}
+  .pct{display:flex;gap:3px;background:#D9E4EC;padding:5px 10px 0;overflow-x:auto;position:sticky;top:46px;z-index:25}
+  .pct:empty{display:none}
+  .pct a{display:flex;align-items:center;gap:8px;max-width:230px;background:#EDF2F6;color:#34495E;border-radius:9px 9px 0 0;padding:6px 12px;font-size:13.5px;text-decoration:none;white-space:nowrap}
+  .pct a span{overflow:hidden;text-overflow:ellipsis}
+  .pct a.on{background:#fff;color:#0B3C5D;font-weight:600}
+  .pct a i{font-style:normal;color:#8A9AA8;border-radius:5px;padding:0 4px}
+  .pct a i:hover{background:#F6D6D6;color:#C62828}
+  html.pc #board>div>nav:first-child{display:none!important}
+  html.dark .pct{background:#1B232B}
 </style>
 <script>if (localStorage.getItem('h2o-dark') === '1') document.documentElement.classList.add('dark');
 function h2oDark() { var on = document.documentElement.classList.toggle('dark'); localStorage.setItem('h2o-dark', on ? '1' : '0'); }</script>
 {% include "_pwa.html" %}
 </head>
 <body>
+  {% if pc_menus %}{# PC (mohamad 18-12): menus on top like Microsoft programs, every choice opens as a tab #}
+  <div class="pcm" id="pcm">
+    <a class="pcm-lg" href="/s/Main"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy"></a>
+    {% for label, its in pc_menus %}{% if its|length == 1 %}<a class="pcm-m" href="{{ its[0][1] }}" data-t="{{ its[0][0] }}">{{ label }}</a>
+    {% else %}<div class="pcm-g"><button type="button" class="pcm-m" data-real>{{ label }} ▾</button><div class="pcm-dd">
+      {% for t, u, nw in its %}<a href="{{ u }}" data-t="{{ t }}"{{ ' target="_blank"'|safe if nw }}>{{ t }}{{ ' ↗' if nw }}</a>{% endfor %}
+    </div></div>{% endif %}{% endfor %}
+    <span style="flex-grow:1"></span>
+    <button type="button" class="dm" onclick="h2oDark()" title="الوضع الليلي">☾</button>
+    <a class="pcm-m" href="{{ url_for('main.logout') }}">خروج</a>
+  </div>
+  <div class="pct" id="pct"></div>
+  {% else %}
   <div class="bar">
     <a href="{{ url_for('main.home') }}">‹ الرئيسية</a>
     <span class="title">{{ meta.title.split(': ')[-1] }}</span>
     <button type="button" class="dm" onclick="h2oDark()" title="الوضع الليلي">☾</button>
     <a href="{{ url_for('main.logout') }}">خروج</a>
   </div>
+  {% endif %}
   {% with msgs = get_flashed_messages() %}{% if msgs %}<div style="background:#FFF8E1;color:#7A4B00;text-align:center;padding:8px;font-size:14px">{{ msgs|join(' · ') }}</div>{% endif %}{% endwith %}
   <div class="stage">
     <div class="scaler" id="scaler">
@@ -58,6 +94,7 @@ function h2oDark() { var on = document.documentElement.classList.toggle('dark');
       var W={{ meta.w }}, H={{ meta.h }};
       var scaler=document.getElementById('scaler');
       if (W === 390) document.documentElement.classList.add('ph');
+      if (document.getElementById('pcm')) document.documentElement.classList.add('pc');
       function fit(){
         if (W === 390 && window.innerWidth <= 560) { scaler.style.transform=''; scaler.style.height=''; scaler.style.width=''; return; }
         var board=document.getElementById('board'), root=board.firstElementChild;
@@ -79,6 +116,69 @@ function h2oDark() { var on = document.documentElement.classList.toggle('dark');
       fit(); window.addEventListener('resize',fit);
     })();
   </script>
+  {% if pc_menus %}<script>/* PC tabs (mohamad 18-12): a menu choice opens a tab, a link inside a page stays in its tab,
+     and the open tabs come back the next time the system is opened. */
+  (function () {
+    var K = 'h2o-tabs', here = location.pathname + location.search, MAX = 10;
+    var menu = document.getElementById('pcm'), strip = document.getElementById('pct');
+    var label = {{ meta.title.split(': ')[-1]|tojson }}, mine = null;
+    menu.querySelectorAll('a[data-t]').forEach(function (a) {
+      if (a.getAttribute('href') === here) { label = a.dataset.t; mine = a; }
+    });
+    if (!mine) menu.querySelectorAll('a[data-t]').forEach(function (a) {
+      if (!mine && a.getAttribute('href').split('?')[0] === location.pathname) mine = a;
+    });
+    if (mine) { mine.classList.add('on'); var g = mine.closest('.pcm-g'); (g ? g.querySelector('.pcm-m') : mine).classList.add('on'); }
+    var st = {tabs: [], cur: 0};
+    try { st = JSON.parse(localStorage.getItem(K) || '') || st; } catch (e) {}
+    if (!st.tabs || !st.tabs.length) st = {tabs: [], cur: 0};
+    var go = sessionStorage.getItem('h2o-tab-go'); sessionStorage.removeItem('h2o-tab-go');
+    var fresh = !sessionStorage.getItem('h2o-tab-s'); sessionStorage.setItem('h2o-tab-s', '1');
+    function find(u) { for (var i = 0; i < st.tabs.length; i++) if (st.tabs[i].u === u) return i; return -1; }
+    var i = find(here);
+    if (go === 'new' || fresh || !st.tabs[st.cur]) {        // from a menu, or the first page this session
+      if (i < 0) { st.tabs.push({u: here, t: label}); i = st.tabs.length - 1; }
+      st.cur = i;
+    } else if (go !== null && st.tabs[+go]) {               // a click on a tab
+      st.cur = +go; st.tabs[st.cur] = {u: here, t: st.tabs[st.cur].u === here ? st.tabs[st.cur].t : label};
+    } else {                                               // a link inside the page: stays in its tab
+      st.tabs[st.cur] = {u: here, t: label};
+    }
+    while (st.tabs.length > MAX) { var drop = st.cur === 0 ? 1 : 0; st.tabs.splice(drop, 1); if (drop < st.cur) st.cur--; }
+    function save() { localStorage.setItem(K, JSON.stringify(st)); }
+    save();
+    function draw() {
+      strip.innerHTML = '';
+      st.tabs.forEach(function (t, n) {
+        var a = document.createElement('a'); a.href = t.u; a.className = n === st.cur ? 'on' : '';
+        var s = document.createElement('span'); s.textContent = t.t; a.appendChild(s);
+        var x = document.createElement('i'); x.textContent = '×'; x.title = {{ 'سكّر التبويب'|tojson }}; a.appendChild(x);
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          if (e.target === x) {
+            st.tabs.splice(n, 1);
+            if (n === st.cur) { var nx = st.tabs[Math.min(n, st.tabs.length - 1)];
+              if (!nx) { st.tabs = []; save(); sessionStorage.setItem('h2o-tab-go', 'new'); location.href = '/s/Main'; return; }
+              st.cur = Math.min(n, st.tabs.length - 1); save(); sessionStorage.setItem('h2o-tab-go', String(st.cur)); location.href = nx.u; return; }
+            if (n < st.cur) st.cur--;
+            save(); draw(); return;
+          }
+          if (n === st.cur) return;
+          sessionStorage.setItem('h2o-tab-go', String(n)); location.href = t.u;
+        });
+        strip.appendChild(a);
+      });
+    }
+    draw(); window.dispatchEvent(new Event('resize'));   // the strip moved the page down: fit again
+    menu.querySelectorAll('a[data-t]').forEach(function (a) {
+      if (a.target !== '_blank') a.addEventListener('click', function () { sessionStorage.setItem('h2o-tab-go', 'new'); });
+    });
+    menu.querySelectorAll('.pcm-g>.pcm-m').forEach(function (b) {    // click opens too (touch screens)
+      b.addEventListener('click', function (e) { e.stopPropagation(); var g = b.parentNode, on = !g.classList.contains('open');
+        menu.querySelectorAll('.pcm-g.open').forEach(function (o) { o.classList.remove('open'); }); if (on) g.classList.add('open'); });
+    });
+    document.addEventListener('click', function () { menu.querySelectorAll('.pcm-g.open').forEach(function (o) { o.classList.remove('open'); }); });
+  })();</script>{% endif %}
   <script>window.SCREEN = {{ name|tojson }};</script>
   <script src="{{ url_for('static', filename='interact.js') }}"></script><script src="{{ url_for('static', filename='print.js') }}"></script><script src="{{ url_for('static', filename='attach.js') }}"></script><script src="{{ url_for('static', filename='deals.js') }}"></script><script src="{{ url_for('static', filename='pick.js') }}"></script>
   <style>.att-b{height:34px;min-width:40px;border:1px solid #D5E2EC;border-radius:9px;background:#fff;font:inherit;font-size:16px;cursor:pointer;padding:0 8px}.att-b.on{background:#FDECEC;border-color:#C62828;color:#C62828;font-size:13px;font-weight:700}.att-c{font-size:12px;background:#E3F1FA;color:#0B3C5D;border-radius:8px;padding:3px 7px;cursor:pointer}</style>
