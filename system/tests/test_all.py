@@ -141,8 +141,12 @@ with app.app_context():
     try: M.save_list(None,"x.pdf","تجربة","t",raw=raw); raise SystemExit("no NeedTemplate")
     except M.NeedTemplate: pass
 h=ok(c.get("/s/PCLists?tpl=تجربة"),"tpl").data.decode(); assert "Panadol" in h
-r=c.post("/lists/template",data={"wh":"تجربة","c0":"code","c1":"name","c2":"exp","c3":"price","c4":"bonus"},follow_redirects=True).data.decode()
+_l=raw.splitlines()[1]; _p=lambda t,w=None:"%d,%d"%(_l.index(t),_l.index(t)+len(w or t))   # limits marked with the mouse
+r=c.post("/lists/template",data={"wh":"تجربة","cut_code":_p("1234"),"cut_name":"7,25","cut_exp":_p("12/2028"),"cut_price":_p("2.150"),"cut_bonus":_p("10+1")},follow_redirects=True).data.decode()
 import re as _r; _m=_r.findall(r"تجربة[^<]{0,120}",r); assert "انقرا 2 صنف" in r, _m
+with app.app_context():
+    from app.models import PriceRow as _PR
+    _x=_PR.query.filter_by(wh="تجربة",code="1234").first(); assert (_x.name,_x.bonus,_x.exp,_x.price)==("Panadol Extra 24 Tab","10+1","2028-12",2.15),(_x.name,_x.bonus,_x.exp)
 ok(c.post("/lists/wh",data={"name":"تجربة","active":"0"}),"offwh")
 
 print("ORDERS OK")
@@ -579,5 +583,8 @@ assert _r[0]["line"].startswith("245050 Azitam") and _pl.unit_price(_r[0]) == 1.
 ok(cd.post("/lists/wh",data={"name":"الساري","show_sent":"1","show":["bonus","line"]}),"whshow")
 with app.app_context(): assert db.session.get(_W,"الساري").show == "bonus,line"
 assert "شو بيطلع بالموبايل (2)" in cd.get("/s/PCLists").data.decode()
+_ln=_sari.splitlines()[1]; _c=lambda t:[_ln.index(t),_ln.index(t)+len(t)]
+_r=_pl.parse_cuts(_sari,"الساري",{"code":_c("245050"),"name":[_ln.index("Azitam")+2,_ln.index("15ml")+2],"bonus":_c("3 / 2"),"price":_c("3.030"),"exp":_c("01/06/2028"),"tax":[_ln.index("4 %"),len(_ln)]})[0]
+assert len(_r)==2 and (_r[0]["name"],_r[0]["bonus"],_r[0]["tax"],_r[1]["bonus"],_r[1]["price"])==("Azitam-200mg/5ml, D/Susp. 15ml",[(3,2)],4,[],10.75), _r
 print("WH INFO OK")
 print("ALL OK")

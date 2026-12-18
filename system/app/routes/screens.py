@@ -101,11 +101,12 @@ def screen(name):
         if tw:
             from ..models import PriceList
             pl = PriceList.query.filter_by(wh=tw).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
-            ctx["tpl_wh"], ctx["tpl_lines"] = tw, (pricelists.sample_lines(pl.raw) if pl else [])
+            ctx["tpl_wh"], ctx["tpl_lines"] = tw, (pricelists.raw_samples(pl.raw) if pl else [])
             import json
             from ..models import Warehouse
             w = db.session.get(Warehouse, tw)
-            ctx["tpl_roles"] = {v: k for k, v in json.loads(w.tpl).items()} if w and w.tpl else {}
+            ctx["tpl_cuts"] = (json.loads(w.tpl).get("cuts") or {}) if w and w.tpl else {}
+            ctx["cut_fields"], ctx["builtin"] = pricelists.CUT_FIELDS, tw in pricelists.WAREHOUSES
     if name == "PCMatching":
         from .. import galaxy, matching
         offers, sugg = matching.offers_and_suggestions(galaxy.cached(galaxy.shortages))

@@ -70,10 +70,8 @@ def save_list(data, filename, wh, by, raw=None):
     if w is None:
         raise ValueError("ما عرفت المستودع، اختاره من القائمة")
     bad = 0
-    if w.tpl:
-        rows, bad = pricelists.parse_template(text, wh, json.loads(w.tpl))
-    elif wh in pricelists.WAREHOUSES:
-        wh, rows = pricelists.parse_text(text, os.path.splitext(filename)[0], wh)
+    if w.tpl or wh in pricelists.WAREHOUSES:
+        rows, bad = pricelists.read(text, os.path.splitext(filename)[0], wh, json.loads(w.tpl) if w.tpl else None)
     else:
         db.session.add(PriceList(wh=wh, filename=filename[:200], rows=0, by=by, raw=text))
         db.session.commit()
@@ -112,12 +110,9 @@ def reread_all():
             .order_by(PriceList.at.desc()).first()
         if not pl:
             continue
-        if w.tpl:
-            rows, _bad = pricelists.parse_template(pl.raw, w.name, json.loads(w.tpl))
-        elif w.name in pricelists.WAREHOUSES:
-            rows = pricelists.parse_text(pl.raw, os.path.splitext(pl.filename)[0], w.name)[1]
-        else:
+        if not (w.tpl or w.name in pricelists.WAREHOUSES):
             continue
+        rows = pricelists.read(pl.raw, os.path.splitext(pl.filename)[0], w.name, json.loads(w.tpl) if w.tpl else None)[0]
         if rows:
             _store(pl, rows)
             n += 1

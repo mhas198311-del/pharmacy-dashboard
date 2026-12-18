@@ -170,6 +170,58 @@ def sample_lines(raw, n=8):
     return out
 
 
+CUT_FIELDS = [("code", "الكود", "#FFD54F"), ("name", "الاسم", "#81D4FA"), ("exp", "الانتهاء", "#CE93D8"),
+              ("bonus", "البونص", "#A5D6A7"), ("disc", "الخصم", "#FFAB91"), ("tax", "الضريبة", "#B0BEC5"),
+              ("price", "السعر", "#F48FB1")]
+
+
+def raw_samples(raw, n=14):
+    """Item-looking lines exactly as they are in the file, spread over it (to mark column limits on)."""
+    ls = [ln.rstrip() for ln in unicodedata.normalize('NFKC', raw).splitlines()
+          if PRICE.search(ln) and re.search(r'[A-Za-z\u0600-\u06ff]', ln) and len(ln.strip()) > 20]
+    return ls if len(ls) <= n else [ls[int(i * len(ls) / n)] for i in range(n)]
+
+
+def _cut(ln, a, b):
+    """Text between two positions; a word the limit cuts through belongs to this column."""
+    b = min(len(ln), b)
+    if a >= b:
+        return ""
+    while a > 0 and ln[a - 1] != ' ' and ln[a] != ' ':
+        a -= 1
+    while b < len(ln) and ln[b - 1] != ' ' and ln[b] != ' ':
+        b += 1
+    return ln[a:b].strip()
+
+
+def parse_cuts(raw, wh, cuts):
+    """Rows by column limits that mohamad marked on the file's own lines (character positions)."""
+    rows, bad = [], 0
+    for ln in unicodedata.normalize('NFKC', raw).splitlines():
+        g = lambda k: _cut(ln, *cuts[k]) if k in cuts else ""
+        pm, name, code = PRICE.findall(g("price")), ' '.join(g("name").split()).strip('* '), g("code").strip('* ')
+        if not pm or not re.search(r'[A-Za-z\u0600-\u06ff]', name):
+            continue
+        if "code" in cuts and not re.fullmatch(r"\d{2,8}", code):
+            bad += 1
+            continue
+        dm, d, t = DATE.search(g("exp")), re.findall(r"\d{1,3}", g("disc")), re.findall(r"\d{1,2}", g("tax"))
+        rows.append(dict(wh=wh, code=code or None, name=name, exp=norm_exp(dm.group(1)) if dm else '',
+                         bonus=[(int(a), int(b)) for a, b in BON.findall(g("bonus")) if int(a) > 0],
+                         disc=int(d[0]) if d else 0, price=float(pm[-1]), tax=int(t[0]) if t else None,
+                         cash='كاش' in ln.replace(' ', '') or 'cash' in ln.lower(), line=' '.join(ln.split())))
+    return rows, bad
+
+
+def read(raw, fn, wh, tpl):
+    """(rows, unreadable lines) of one file: marked column limits, old column template, or the built-in reader."""
+    if tpl and "cuts" in tpl:
+        return parse_cuts(raw, wh, tpl["cuts"])
+    if tpl:
+        return parse_template(raw, wh, tpl)
+    return parse_text(raw, fn, wh)[1], 0
+
+
 def parse_template(raw, wh, tpl):
     """Rows by a column template. Returns (rows, lines that looked like items
     but failed the checks)."""

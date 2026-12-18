@@ -81,16 +81,20 @@ def lists_template():
     from ..models import Warehouse, PriceList
     f = request.form
     wh = f.get("wh", "")
-    tpl = {}
-    for i in range(30):
-        role = f.get("c%d" % i)
-        if role in ("code", "name", "exp", "price", "bonus", "disc"):
-            tpl[role] = i
-    if "name" not in tpl or "price" not in tpl:
-        flash("لازم تحدد عمود الاسم وعمود السعر عالأقل")
-        return redirect(url_for("main.screen", name="PCLists", tpl=wh))
+    from ..pricelists import CUT_FIELDS, WAREHOUSES
     w = db.session.get(Warehouse, wh) or abort(404)
-    w.tpl = json.dumps(tpl)
+    cuts = {}
+    for k, _t, _c in CUT_FIELDS:            # "start,end" character positions marked on the file's lines
+        p = [int(x) for x in (f.get("cut_" + k) or "").split(",") if x.strip().isdigit()]
+        if len(p) == 2 and p[0] < p[1]:
+            cuts[k] = p
+    if f.get("reset") and wh in WAREHOUSES:
+        w.tpl = None                        # back to the built-in reader
+    elif "name" not in cuts or "price" not in cuts:
+        flash("لازم تحدد حدود الاسم والسعر عالأقل")
+        return redirect(url_for("main.screen", name="PCLists", tpl=wh))
+    else:
+        w.tpl = json.dumps({"cuts": cuts})
     db.session.commit()
     pl = PriceList.query.filter_by(wh=wh).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
     if pl:
