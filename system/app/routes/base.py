@@ -32,7 +32,7 @@ GROUPS = [
         ("StaffPay", "راتبي"), ("StaffNotes", "الملاحظات"),
     ]),
     ("موبايل الإدارة", [
-        ("Admin", "الموردين"), ("AdminSupplier", "صفحة المورد"), ("AdminOrders", "الطلبيات"),
+        ("AdminHome", "الرئيسية"), ("Admin", "الموردين"), ("AdminSupplier", "صفحة المورد"), ("AdminOrders", "الطلبيات"),
         ("AdminCheques", "الشيكات"), ("AdminInsurance", "التأمين"),
         ("AdminStaff", "الموظفين"), ("AdminNotes", "ملاحظات المورد"),
         ("AdminDamaged", "توالف المورد"), ("AdminReturns", "المرتجع الأولي"),
@@ -49,7 +49,7 @@ GROUPS = [
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
                 "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
-                "AdminOrders", "AdminSupplier", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance"}
+                "AdminOrders", "AdminSupplier", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance", "AdminHome"}
 STAFF_ALLOWED = {"Community", "Chat"}
 for _title, _items in GROUPS:
     if _title.startswith("تطبيق الموظف"):
