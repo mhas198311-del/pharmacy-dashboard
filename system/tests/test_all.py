@@ -14,7 +14,8 @@ app=create_app(); app.config["WTF_CSRF_ENABLED"]=False
 # the live app recomputes Galaxy figures after each sync; this test writes Galaxy rows
 # directly, so forget the cached figures after every save (as a sync would).
 from sqlalchemy import event as _ev; from app import galaxy as _gx
-_ev.listen(db.session, "after_commit", lambda s: _gx._CACHE.clear())
+_clear_gx = lambda s: _gx._CACHE.clear()
+_ev.listen(db.session, "after_commit", _clear_gx)
 c=app.test_client()
 def ok(r, label):
     assert r.status_code in (200,302), (label, r.status_code, r.data[:3000])
@@ -592,4 +593,38 @@ _ln=_sari.splitlines()[1]; _c=lambda t:[_ln.index(t),_ln.index(t)+len(t)]
 _r=_pl.parse_cuts(_sari,"الساري",{"code":_c("245050"),"name":[_ln.index("Azitam")+2,_ln.index("15ml")+2],"bonus":_c("3 / 2"),"price":_c("3.030"),"exp":_c("01/06/2028"),"tax":[_ln.index("4 %"),len(_ln)]})[0]
 assert len(_r)==2 and (_r[0]["name"],_r[0]["bonus"],_r[0]["tax"],_r[1]["bonus"],_r[1]["price"])==("Azitam-200mg/5ml, D/Susp. 15ml",[(3,2)],4,[],10.75), _r
 print("WH INFO OK")
+# 18-12: per-table caches, only-changed sync, fingerprints from the 1st of the month
+_ev.remove(db.session, "after_commit", _clear_gx)   # from here the real cache rules are tested
+_calls=[]
+def _t_cache():
+    _calls.append(1); return len(_gx._rows("MEDICINE_AGENT"))
+with app.app_context():
+    _n0=_gx.cached(_t_cache); _gx.cached(_t_cache); assert len(_calls)==1
+_tc=app.test_client()
+_post=lambda t,j: _tc.post("/ingest/%s"%t,json=j,headers=_H)
+assert _post("INSURANCE_FORMS",{"key":"SERIAL_NO","rows":[{"SERIAL_NO":"x1"}]}).status_code==200
+assert _post("INSURANCE_FORMS/finish",{"rows":1}).status_code==200
+with app.app_context(): _gx.cached(_t_cache); assert len(_calls)==1, "another table's sync must keep this result"
+assert _post("MEDICINE_AGENT",{"key":"MED_AGENT_NO","rows":[{"MED_AGENT_NO":"D1","MED_AGENT_NAME_A":"دلتا","_h":"h1"},{"MED_AGENT_NO":"D2","_h":"h2"}]}).status_code==200
+_r=_post("MEDICINE_AGENT/finish",{"mode":"delta","rows":2,"changed":2,"gone":[]}); assert _r.json["changed"]==2
+with app.app_context():
+    assert _gx.cached(_t_cache)==_n0+2 and len(_calls)==2
+    assert db.session.get(GalaxyRow,("MEDICINE_AGENT","D1")).data=={"MED_AGENT_NO":"D1","MED_AGENT_NAME_A":"دلتا"}
+_hs=_tc.get("/ingest/MEDICINE_AGENT/hashes",headers=_H); assert _hs.status_code==200
+_hd=dict(l.split("\t") for l in _hs.data.decode().splitlines()); assert _hd["D1"]=="h1" and _hd["D2"]=="h2"
+assert _tc.get("/ingest/MEDICINE_AGENT/hashes").status_code==401
+_r=_post("MEDICINE_AGENT/finish",{"mode":"delta","rows":len(_hd),"changed":0,"gone":[]}); assert _r.json["changed"]==0
+with app.app_context(): _gx.cached(_t_cache); assert len(_calls)==2, "a sync with no change keeps the caches"
+_r=_post("MEDICINE_AGENT/finish",{"mode":"delta","rows":len(_hd)-1,"changed":0,"gone":"D2"}); assert _r.json["pruned"]==1
+with app.app_context():
+    assert not db.session.get(GalaxyRow,("MEDICINE_AGENT","D2")) and _gx.cached(_t_cache)==_n0+1 and len(_calls)==3
+_post("MEDICINE_AGENT/finish",{"mode":"delta","rows":10,"changed":0,"gone":[]})
+_r=_post("MEDICINE_AGENT/finish",{"mode":"delta","rows":2,"changed":0,"gone":["D1"]}); assert _r.json["pruned"]==0, "a short read deletes nothing"
+with app.app_context():
+    from app.models import Offer as _Of
+    _gx.cached(_t_cache); assert len(_calls)==3
+from app import staff as _st
+import inspect as _insp
+assert "replace(day=1)" in _insp.getsource(_st.apply_fingerprints)
+print("SYNC DELTA OK")
 print("ALL OK")

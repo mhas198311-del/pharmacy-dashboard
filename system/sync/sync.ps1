@@ -3,6 +3,8 @@
 # from tools\pms_password.txt, never read or shown here). Every query runs READ ONLY
 # and ROLLBACKs. Rows are pushed to the cloud over HTTPS. Nothing is written to the
 # pharmacy program; nothing under C:\MGS is touched; no data is left on this PC.
+# Since 18-12 only new/changed rows are sent (the cloud keeps a fingerprint of each
+# row); if the cloud's list can't be read, the whole table is sent as before.
 # The cloud key is read from token.dat (Windows DPAPI, this user on this PC only).
 [CmdletBinding()]
 param(
@@ -81,12 +83,50 @@ try {
     Log ("{0}: {1} rows read ({2}s)" -f $job.table, $count, $readSec)
     if ($DryRun -or $count -eq 0) { continue }
 
-    # ---- push in batches (each batch retried; the server can restart mid-run) ----
+    # ---- only what changed (18-12): the cloud lists what it holds (row key ->
+    #      fingerprint); we send new/changed rows and the keys that are gone.
+    #      If that list can't be read, the whole table is sent as before. ----
     $sw.Restart()
     $uri = "{0}/ingest/{1}" -f $base, $job.table
+    $held = New-Object 'System.Collections.Generic.Dictionary[string,string]'   # case-sensitive keys
+    $delta = $false
+    try {
+      $hr = Invoke-WebRequest -Uri ("{0}/hashes" -f $uri) -Headers $hdr -TimeoutSec 120 -UseBasicParsing
+      $text = [Text.Encoding]::UTF8.GetString($hr.RawContentStream.ToArray())
+      foreach ($line in $text.Split([char]10)) {
+        if ($line.Length -eq 0) { continue }
+        $p = $line.Split([char]9)
+        $held[$p[0]] = $(if ($p.Count -gt 1) { $p[1] } else { "" })
+      }
+      $delta = $true
+    } catch { Log ("  whole table ({0})" -f $_.Exception.Message) }
+    $md5 = [Security.Cryptography.MD5]::Create()
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    $keyCols = @($job.key)
+    $seenKeys = New-Object 'System.Collections.Generic.HashSet[string]'
+    $toSend = New-Object System.Collections.ArrayList
+    foreach ($r in $rows) {
+      $vals = @(foreach ($c in $job.columns) { [string]$r.$c })
+      $h = [BitConverter]::ToString($md5.ComputeHash($utf8.GetBytes(($vals -join [string][char]31)))).Replace("-", "").ToLower()
+      $rk = @(foreach ($k in $keyCols) { [string]$r.$k }) -join "|"
+      if ($rk.Length -gt 160) { $rk = $rk.Substring(0, 160) }
+      [void]$seenKeys.Add($rk)
+      $old = $null
+      if (-not $delta -or -not $held.TryGetValue($rk, [ref]$old) -or $old -ne $h) {
+        $r | Add-Member -NotePropertyName "_h" -NotePropertyValue $h -Force
+        [void]$toSend.Add($r)
+      }
+    }
+    $gone = New-Object System.Collections.ArrayList
+    if ($delta) { foreach ($k in $held.Keys) { if (-not $seenKeys.Contains($k)) { [void]$gone.Add($k) } } }
+    $hashSec = [Math]::Round($sw.Elapsed.TotalSeconds, 1)
+
+    # ---- push in batches (each batch retried; the server can restart mid-run) ----
+    $sw.Restart()
+    $sendCount = $toSend.Count
     $sent = 0; $since = $null
-    for ($i = 0; $i -lt $count; $i += $cfg.batchSize) {
-      $slice = @($rows[$i..([Math]::Min($i + $cfg.batchSize - 1, $count - 1))])
+    for ($i = 0; $i -lt $sendCount; $i += $cfg.batchSize) {
+      $slice = @($toSend[$i..([Math]::Min($i + $cfg.batchSize - 1, $sendCount - 1))])
       $body  = @{ key = $job.key; rows = $slice } | ConvertTo-Json -Depth 5 -Compress
       $body  = [Text.Encoding]::UTF8.GetBytes($body)
       $resp = $null
@@ -107,11 +147,17 @@ try {
 
     # ---- finish: one log line on the server (time, rows, duration) + drop rows
     #      that no longer exist in the pharmacy program ----
-    $fin = @{ rows = $sent; since = $since
-              note = ("read {0}s, upload {1}s" -f $readSec, $pushSec) } | ConvertTo-Json -Compress
+    if ($delta) {
+      $fin = @{ mode = "delta"; rows = $count; changed = $sent; gone = @($gone.ToArray())
+                note = ("read {0}s, compare {1}s, upload {2}s" -f $readSec, $hashSec, $pushSec) } | ConvertTo-Json -Compress -Depth 3
+    } else {
+      $fin = @{ rows = $sent; since = $since
+                note = ("read {0}s, upload {1}s" -f $readSec, $pushSec) } | ConvertTo-Json -Compress
+    }
+    $fin = [Text.Encoding]::UTF8.GetBytes($fin)
     $fr = Invoke-RestMethod -Uri ("{0}/finish" -f $uri) -Method Post -Body $fin `
           -ContentType "application/json; charset=utf-8" -Headers $hdr -TimeoutSec 120
-    Log ("  {0} rows pushed ({1}s), {2} old rows removed" -f $sent, $pushSec, $fr.pruned)
+    Log ("  {0} of {1} rows sent ({2}s), {3} old rows removed" -f $sent, $count, $pushSec, $fr.pruned)
     $pushedAny = $true
   }
 

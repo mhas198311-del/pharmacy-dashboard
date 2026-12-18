@@ -806,13 +806,16 @@ def supply_print():
 def apply_fingerprints(days=10):
     """Fingerprint device punches (sync table FP_LOG: USER_ID, TS "YYYY-MM-DD HH:MM:SS")
     become each employee's day: first punch = in, last = out. Device days are
-    approved and replace what was typed from the phone for that day."""
+    approved and replace what was typed from the phone for that day.
+    Covers the whole current month (mohamad 18-12: each employee sees his days
+    from the 1st), and at least the last `days` days around the month's start."""
     from datetime import datetime
     from .models import GalaxyRow
     by_fp = {}                          # (branch, device number) -> employee; any employee may work in either branch
     for u in User.query.filter(db.or_(User.fp_no.isnot(None), User.fp_no2.isnot(None))):
         by_fp[("H2O", u.fp_no)] = by_fp[("Pharmacity", u.fp_no2)] = u.id
-    since = (date.today() - timedelta(days=days)).isoformat()
+    today = date.today()
+    since = min(today - timedelta(days=days), today.replace(day=1)).isoformat()
     punches = {}
     for (d,) in db.session.query(GalaxyRow.data).filter(GalaxyRow.source_table == "FP_LOG"):
         uid, ts = by_fp.get((d.get("BRANCH") or "H2O", str(d.get("USER_ID") or "").strip())), str(d.get("TS") or "")

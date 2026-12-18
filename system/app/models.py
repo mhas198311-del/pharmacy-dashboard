@@ -380,6 +380,9 @@ def migrate():
             con.execute(text("ALTER TABLE sync_log ADD COLUMN changed INTEGER"))
         if "row_hash" not in {c["name"] for c in inspect(db.engine).get_columns("galaxy_rows")}:
             con.execute(text("ALTER TABLE galaxy_rows ADD COLUMN row_hash VARCHAR(40)"))
+        if db.engine.dialect.name == "postgresql":   # one item's stock / sales on the phone (18-12)
+            con.execute(text("CREATE INDEX IF NOT EXISTS ix_galaxy_medno ON galaxy_rows "
+                             "(source_table, (data->>'MEDICINE_NO'))"))
         if "reply_to" not in {c["name"] for c in inspect(db.engine).get_columns("chat_messages")}:
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER"))
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN deleted BOOLEAN DEFAULT FALSE"))

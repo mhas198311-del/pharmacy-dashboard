@@ -24,8 +24,9 @@ def ingest(table):
     for row in rows:
         if not isinstance(row, dict):
             continue
+        h = row.pop("_h", None)          # the sync PC's fingerprint of the row (new sync, 18-12)
         rk = "|".join(str(row.get(k, "")) for k in key_cols)[:160]
-        recs[rk] = {"source_table": table, "row_key": rk, "data": row}
+        recs[rk] = {"source_table": table, "row_key": rk, "data": row, "row_hash": (str(h)[:40] if h else None)}
     now = db.session.query(db.func.now()).scalar()
     if recs:
         vals = [dict(r, synced_at=now) for r in recs.values()]
@@ -34,7 +35,8 @@ def ingest(table):
             st = insert(GalaxyRow.__table__).values(vals)
             db.session.execute(st.on_conflict_do_update(
                 index_elements=["source_table", "row_key"],
-                set_={"data": st.excluded.data, "synced_at": st.excluded.synced_at}))
+                set_={"data": st.excluded.data, "synced_at": st.excluded.synced_at,
+                      "row_hash": st.excluded.row_hash}))
         else:
             for v in vals:
                 db.session.merge(GalaxyRow(**v))
@@ -59,10 +61,28 @@ def ingest_finish(table):
     seen = int(p.get("rows") or 0)
     note = str(p.get("note") or "")[:200]
     q = GalaxyRow.query.filter(GalaxyRow.source_table == table)
-    prev = SyncLog.query.filter_by(source_table=table).order_by(SyncLog.at.desc()).first()
+    prev = SyncLog.query.filter_by(source_table=table).order_by(SyncLog.id.desc()).first()
     base = prev.rows if prev and prev.rows else q.count()
     pruned = 0
     since = p.get("since")
+    if p.get("mode") == "delta":
+        # New sync (18-12): the PC sent only new/changed rows and lists the keys that
+        # no longer exist. Same safety as before: a run that read under half of the
+        # previous one deletes nothing.
+        gone = p.get("gone") or []
+        gone = [str(k)[:160] for k in ([gone] if isinstance(gone, str) else gone)]
+        if gone and seen * 2 >= base:
+            for i in range(0, len(gone), 1000):
+                pruned += q.filter(GalaxyRow.row_key.in_(gone[i:i + 1000])).delete(synchronize_session=False)
+        elif gone:
+            note = (note + " · ما انحذف شي (قراءة ناقصة؟)").strip(" ·")
+        changed = int(p.get("changed") or 0) + pruned
+        note = (note + " · تغيّر %d" % changed + (" · انحذف %d" % pruned if pruned else "")).strip(" ·")
+        db.session.add(SyncLog(source_table=table, rows=seen, note=note[:255], changed=changed))
+        db.session.commit()
+        if changed:
+            warm_later(current_app._get_current_object())
+        return {"ok": True, "table": table, "pruned": pruned, "changed": changed}, 200
     if since and seen and seen * 2 >= base:
         cut = datetime.fromisoformat(since)
         pruned = q.filter(GalaxyRow.synced_at < cut).delete(synchronize_session=False)
@@ -74,6 +94,18 @@ def ingest_finish(table):
     db.session.commit()
     warm_later(current_app._get_current_object())
     return {"ok": True, "table": table, "pruned": pruned}, 200
+
+
+@bp.route("/ingest/<table>/hashes")
+def ingest_hashes(table):
+    """What we hold of one table, as "row key<TAB>row fingerprint" lines, so the
+    sync PC sends only the rows that are new or changed (and the keys that are
+    gone). Rows from the old full sync have no fingerprint yet: sent once more."""
+    if not INGEST_TOKEN or request.headers.get("X-Sync-Token") != INGEST_TOKEN:
+        abort(401)
+    rows = db.session.query(GalaxyRow.row_key, GalaxyRow.row_hash).filter(GalaxyRow.source_table == table)
+    body = "".join("%s\t%s\n" % (k, h or "") for k, h in rows)
+    return current_app.response_class(body, mimetype="text/plain; charset=utf-8")
 
 
 _WARM = {}
