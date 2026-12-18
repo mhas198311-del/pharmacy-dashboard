@@ -29,6 +29,7 @@ def main():
         print("seed_copy: target is the source, nothing done", flush=True)
         return
 
+    os.environ.pop("RENDER", None)          # no background warm-up here: it would write to the test db mid-copy
     from app import create_app, db
     app = create_app()                       # makes the test schema (tables + new columns)
     with app.app_context():
