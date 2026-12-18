@@ -7,6 +7,7 @@ databases:
     plan: basic-256mb
     region: frankfurt
     postgresMajorVersion: "18"
+    diskSizeGB: 5
 
 services:
   - type: web
