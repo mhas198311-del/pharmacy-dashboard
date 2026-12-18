@@ -1,39 +1,65 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 4px">
-    <h1 style="margin: 0; font-size: 21px; font-weight: 700">دوامي</h1>
-    <span style="font-size: 13px; color: #CFE3F0">الأسبوع الجاي ٥/١٢ – ١١/١٢</span>
-  </header>
-  <main style="flex-grow: 1; padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
-    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
-      <button type="button" style="height: 48px; border: 0; border-radius: 12px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700">طلب إجازة</button>
-      <button type="button" style="height: 48px; border: 1px solid #1572A8; border-radius: 12px; background: #FFFFFF; color: #1572A8; font: inherit; font-size: 15px; font-weight: 700">تبديل شفت</button>
-    </div>
-    <section style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; overflow: hidden">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">السبت ٥/١٢</span><span style="display: flex; flex-direction: column; align-items: flex-end"><span dir="ltr" style="font-size: 14px; font-weight: 600">H2O A</span><span style="font-size: 12px; color: #4A5D6E">٨ص – ٢م</span></span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الأحد ٦/١٢</span><span style="display: flex; flex-direction: column; align-items: flex-end"><span dir="ltr" style="font-size: 14px; font-weight: 600">H2O B</span><span style="font-size: 12px; color: #4A5D6E">٢م – ٨م</span></span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الاثنين ٧/١٢</span><span style="display: flex; flex-direction: column; align-items: flex-end"><span dir="ltr" style="font-size: 14px; font-weight: 600">H2O A</span><span style="font-size: 12px; color: #4A5D6E">٨ص – ٢م</span></span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الثلاثاء ٨/١٢</span><span style="font-size: 13px; color: #9AA8B5">إجازة</span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الأربعاء ٩/١٢</span><span style="display: flex; flex-direction: column; align-items: flex-end"><span dir="ltr" style="font-size: 14px; font-weight: 600">H2O A</span><span style="font-size: 12px; color: #4A5D6E">٨ص – ٢م</span></span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الخميس ١٠/١٢</span><span style="font-size: 11px; font-weight: 700; background: #FFF3DC; color: #7A4F00; padding: 1px 7px; border-radius: 9px">بانتظار البديل</span><span style="display: flex; flex-direction: column; align-items: flex-end"><span dir="ltr" style="font-size: 14px; font-weight: 600">H2O B</span><span style="font-size: 12px; color: #4A5D6E">٢م – ٨م</span></span></div>
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 12px; background: #FFFFFF; border-top: 1px solid #EEF3F7"><span style="font-size: 14px; font-weight: 400">الجمعة ١١/١٢</span><span style="font-size: 13px; color: #9AA8B5">إجازة</span></div>
+{% set active = 'StaffShifts' %}{% include 'screens/_m_style.html' %}
+{% set ST = {'pending':'عند الإدارة','approved':'موافق ✓','rejected':'مرفوض','offer':'بانتظار رد','nosub':'ما في بديل'} %}
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>دوامي</h1><span class="m-sub">هالأسبوع والأسبوع الجاي</span></header>
+  <main class="m-main">
+    {% include 'screens/_offers.html' %}
+    <section class="m-card" style="gap:0;padding:4px 14px">
+      {% for s in my_shifts %}
+      <div class="m-row" style="padding:9px 0;border-bottom:1px solid #EEF3F7;{{ 'font-weight:700' if s.day == today }}">
+        <span>{{ DAYS[s.day.weekday()] }} {{ s.day.strftime('%d/%m') }}</span>
+        <span><span dir="ltr" style="color:#1572A8">{{ s.slot }}</span> · <span dir="ltr">{{ s.start }}–{{ s.end }}</span>{% if s.replaces %} <span class="m-muted">بدل {{ names.get(s.replaces,'') }}</span>{% endif %}</span>
+      </div>
+      {% else %}<div class="m-muted" style="padding:10px 0">لسا ما انحطلك شفتات</div>{% endfor %}
     </section>
-    <div style="background: #FFF7E6; border: 1px solid #F0D49A; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-      <span style="font-size: 13px; font-weight: 700; color: #7A4F00">طلب إجازة الخميس ١٠/١٢</span>
-      <span style="font-size: 13px; line-height: 1.6">انبعت للبديل [اسم]. إذا ما رد لحد الساعة ٣ العصر بكرة، بينتقل للبديل اللي بعده.</span>
-    </div>
-    <a href="#" style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; padding: 12px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 600"><span>مهام شفتي اليوم</span><span style="font-size: 13px; color: #4A5D6E">١ من ٣ خلصت</span></a>
+    <details class="m-card"><summary>طلب إجازة</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="leave">
+        <input class="m-in" type="date" name="day" required>
+        <span class="m-muted" style="font-size:12px">الطلب بيروح للبديل المتوفر حسب الترتيب، وإذا ما رد لحد ٣ العصر ثاني يوم بيروح للي بعده.</span>
+        <input class="m-in" name="text" placeholder="السبب (اختياري)">
+        <button class="m-btn">ابعت الطلب</button>
+      </form>
+    </details>
+    <details class="m-card"><summary>تبديل شفت</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="swap">
+        <input class="m-in" type="date" name="day" required>
+        <select class="m-in" name="other_user" required><option value="">مع مين؟</option>{% for u in mates %}<option value="{{u.id}}">{{u.name}}</option>{% endfor %}</select>
+        <span class="m-muted" style="font-size:12px">زميلك بياخذ شفتك بهاليوم بعد ما يوافق.</span>
+        <button class="m-btn">ابعت الطلب</button>
+      </form>
+    </details>
+    <details class="m-card"><summary>نسيت أبصم؟ صحّح الوقت</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="punch">
+        <input class="m-in" type="date" name="day" required>
+        <input class="m-in" name="text" placeholder="مثال 08:00-14:00" dir="ltr" required pattern="\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}">
+        <button class="m-btn">ابعت الطلب</button>
+      </form>
+    </details>
+    {% if current_user.kind == 'بديل' %}
+    <details class="m-card"><summary>أيام ما بكون متوفر فيها</summary>
+      <form method="post" action="{{ url_for('staff.me_action') }}">
+        <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="offdays">
+        <div style="display:flex;flex-wrap:wrap;gap:10px">{% for i in [5,6,0,1,2,3,4] %}<label style="font-size:14px"><input type="checkbox" name="off" value="{{ i }}" {{ 'checked' if (i|string) in (current_user.off_days or '').split(',') }}> {{ DAYS[i] }}</label>{% endfor %}</div>
+        <button class="m-btn">حفظ</button>
+      </form>
+    </details>
+    {% endif %}
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <h2>طلباتي</h2>
+      {% for r in my_reqs if r.kind != 'withdraw' %}
+      <div class="m-card"><div class="m-row"><b>{{ kinds[r.kind] }} · {{ r.day.strftime('%d/%m') if r.day }}</b><span class="m-st {{ r.status }}">{{ ST[r.status] }}</span></div>
+        {% if r.other_user or r.text %}<span class="m-muted">{% if r.other_user %}{{ 'عند البديل' if r.kind == 'leave' and r.status == 'offer' else 'مع' }} {{ names.get(r.other_user,'') }}{% if r.deadline and r.status == 'offer' %} (لحد {{ r.deadline.strftime('%d/%m %H:%M') }}){% endif %} {% endif %}{{ r.text or '' }}</span>{% endif %}
+        {% if r.status == 'nosub' %}
+        <span style="font-size:13px">ما في بديل متوفر بهاليوم.{% if alt[r.id] %} في بديل بهالأيام:{% endif %}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">{% for d in alt[r.id] %}<form method="post" action="{{ url_for('staff.me_action') }}" style="margin:0"><input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="move"><input type="hidden" name="req_id" value="{{ r.id }}"><input type="hidden" name="day" value="{{ d.isoformat() }}"><button class="m-st approved" style="border:0;font:inherit;font-size:13px">{{ DAYS[d.weekday()] }} {{ d.strftime('%d/%m') }}</button></form>{% endfor %}
+          <form method="post" action="{{ url_for('staff.me_action') }}" style="margin:0"><input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="escalate"><input type="hidden" name="req_id" value="{{ r.id }}"><button class="m-st pending" style="border:0;font:inherit;font-size:13px">رفع للإدارة</button></form></div>
+        {% endif %}</div>
+      {% else %}<div class="m-muted">ما في طلبات</div>{% endfor %}
+    </section>
   </main>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px 4px 22px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/></svg>الشغل</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>دوامي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>النقاش</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>راتبي</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #5B6B7A; min-height: 48px; justify-content: center; position: relative">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>الملاحظات</a>
-  </nav>
+  {% include 'screens/_staff_nav.html' %}
 </div>

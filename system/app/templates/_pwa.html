@@ -1,0 +1,13 @@
+<link rel="manifest" href="/static/manifest.webmanifest"><meta name="theme-color" content="#0B3C5D"><link rel="apple-touch-icon" href="/static/icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>#h2o-load{position:fixed;top:0;left:0;height:3px;width:0;background:#1572A8;z-index:99999;transition:width 8s cubic-bezier(.1,.7,.2,1)}#h2o-load.on{width:92%}#h2o-load i{position:fixed;top:10px;left:50%;transform:translateX(-50%);width:26px;height:26px;border:3px solid #CFE3F1;border-top-color:#1572A8;border-radius:50%;animation:h2osp .8s linear infinite;display:none}#h2o-load.on i{display:block}@keyframes h2osp{to{transform:translateX(-50%) rotate(360deg)}}</style>
+<script>
+if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+/* installed app (opened from its icon): always start on the user's own home, never the all-screens page */
+if(matchMedia("(display-mode: standalone)").matches&&!sessionStorage.h2oStart){sessionStorage.h2oStart=1;if(location.pathname=="/app")location.replace("/home")}
+/* page loading sign: a blue bar + spinner from the moment a page is asked for until the next one shows */
+(function(){function bar(){var b=document.getElementById("h2o-load");if(!b){b=document.createElement("div");b.id="h2o-load";b.innerHTML="<i></i>";document.body.appendChild(b)}return b}
+function on(){var b=bar();b.offsetWidth;b.classList.add("on");setTimeout(function(){b.classList.remove("on")},20000)}
+addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||e.defaultPrevented||a.target||a.hasAttribute("download")||a.origin!=location.origin||a.getAttribute("href").charAt(0)=="#"||/print|\.pdf|export|xlsx/i.test(a.pathname))return;on()});
+addEventListener("submit",function(e){var f=e.target;if(!e.defaultPrevented&&!f.target&&!/print|export|xlsx/i.test(f.action))setTimeout(function(){if(!e.defaultPrevented)on()},0)});
+addEventListener("pageshow",function(){var b=document.getElementById("h2o-load");if(b)b.classList.remove("on")})})();
+</script>

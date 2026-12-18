@@ -1,0 +1,22 @@
+-- Pharmacy sync: last transfer (توزيع) H2O -> Pharmacity per item (read-only).
+-- Used so an item unsold in Pharmacity for 6 months is pulled back only when it
+-- was also not supplied there in those 6 months. READ ONLY + ROLLBACK. CSV to &1.
+SET MARKUP CSV ON QUOTE ON
+SET HEADING OFF
+SET FEEDBACK OFF
+SET VERIFY OFF
+SET ECHO OFF
+SET TERMOUT OFF
+SET PAGESIZE 0
+SET LINESIZE 32767
+SET TRIMSPOOL ON
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET TRANSACTION READ ONLY;
+SPOOL "&1"
+SELECT MEDICINE_NO,
+       TO_CHAR(MAX(TRANS_DATE), 'YYYY-MM-DD') AS LAST_DATE
+FROM   DISTRIBUTION_DTL
+GROUP  BY MEDICINE_NO;
+SPOOL OFF
+ROLLBACK;
+EXIT

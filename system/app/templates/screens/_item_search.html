@@ -1,0 +1,31 @@
+{# search any item and add it to the list (mohamad 15-12). set back ('sup'|'pc') and a (agent) before including #}
+<div class="isr" style="position:relative">
+  <input class="isr-in" placeholder="🔍 أضف صنف مش موجود بالقائمة" autocomplete="off" dir="auto"
+         style="width:100%;box-sizing:border-box;height:38px;border:1px solid #D5E2EC;border-radius:10px;padding:0 12px;font:inherit;font-size:14px;background:#fff"
+         oninput="isrFind(this,'{{ a or '' }}')">
+  <div class="isr-l" style="display:none;position:absolute;inset-inline:0;top:40px;z-index:50;background:#fff;border:1px solid #D5E2EC;border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 6px 18px rgba(0,0,0,.12)"></div>
+  <form method="post" action="{{ url_for('main.order_pin') }}" style="display:none"><input name="no"><input name="name"><input name="a" value="{{ a or '' }}"><input name="back" value="{{ back }}"></form>
+</div>
+<script>
+var isrT;
+function isrFind(inp, a) {
+  clearTimeout(isrT);
+  var box = inp.parentNode.querySelector('.isr-l'), q = inp.value.trim();
+  if (q.length < 2) { box.style.display = 'none'; return; }
+  isrT = setTimeout(function () {
+    fetch('{{ url_for('main.items_search') }}?a=' + encodeURIComponent(a) + '&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (L) {
+      box.innerHTML = '';
+      if (!L.length) { box.innerHTML = '<div style="padding:10px;color:#6B7C8C;font-size:13px">ما لقيت</div>'; }
+      L.forEach(function (x) {
+        var d = document.createElement('div');
+        d.style.cssText = 'padding:8px 12px;border-bottom:1px solid #EEF2F5;cursor:pointer;display:flex;justify-content:space-between;gap:8px;font-size:14px';
+        d.innerHTML = '<span dir="ltr"></span><span style="color:#6B7C8C;font-size:12px;flex-shrink:0"></span>';
+        d.children[0].textContent = x.name; d.children[1].textContent = x.agent_name;
+        d.onclick = function () { var f = inp.parentNode.querySelector('form'); f.no.value = x.no; f.name.value = x.name; f.submit(); };
+        box.appendChild(d);
+      });
+      box.style.display = 'block';
+    });
+  }, 250);
+}
+</script>

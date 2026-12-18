@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 *.db
 instance/
+
+# Galaxy sync connector (local/secret, never commit)
+sync/token.dat
+sync/config.json
+sync/out/
+sync/sync.log

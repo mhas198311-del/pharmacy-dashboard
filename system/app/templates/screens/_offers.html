@@ -1,0 +1,10 @@
+{% for r in offers %}
+<section class="m-card" style="border-color:#E0A800">
+  <b>{% if r.kind == 'leave' %}{{ names.get(r.user_id,'') }} طالب إجازة يوم {{ DAYS[r.day.weekday()] }} {{ r.day.strftime('%d/%m') }}، بتغطي محله؟{% else %}{{ names.get(r.user_id,'') }} بدّه تبدّل معه: تاخذ شفته يوم {{ DAYS[r.day.weekday()] }} {{ r.day.strftime('%d/%m') }}{% endif %}</b>
+  {% if r.deadline %}<span class="m-muted" style="font-size:12px">رد لحد {{ r.deadline.strftime('%d/%m') }} الساعة ٣ العصر</span>{% endif %}
+  <form method="post" action="{{ url_for('staff.me_action') }}" style="display:flex;gap:8px;margin:0">
+    <input type="hidden" name="back" value="{{ active }}"><input type="hidden" name="act" value="answer"><input type="hidden" name="req_id" value="{{ r.id }}">
+    <button name="ok" value="1" class="m-btn" style="height:38px">موافق</button><button name="ok" value="0" class="m-btn sec" style="height:38px">ما بقدر</button>
+  </form>
+</section>
+{% endfor %}

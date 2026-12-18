@@ -1,66 +1,47 @@
-<div dir="rtl" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: 'IBM Plex Sans Arabic', system-ui, sans-serif; background: #F5F9FC; color: #10263A">
-  <div style="background: #FFFFFF; height: 38px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #E3ECF3"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header style="background: #0B3C5D; color: #FFFFFF; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px">
-    <h1 style="margin: 0; font-size: 21px; font-weight: 700">التأمين</h1>
-    <span style="font-size: 13px; color: #CFE3F0">المتبقي عند كل الشركات: [المبلغ] د.ا</span>
-  </header>
-  <main style="flex-grow: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden">
-    <div style="background: #FFFFFF; border: 1.5px solid #1572A8; border-radius: 14px; display: flex; flex-direction: column">
-      <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 15px; font-weight: 700">شركة تأمين ١</span>
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-          <span style="display: flex; flex-direction: column"><span style="font-size: 14px">المطلوب: <b>[المبلغ] د.ا</b></span><span style="font-size: 12px; color: #A61B1B; font-weight: 700">منه متأخر: [المبلغ]</span></span>
-          <button type="button" style="height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>إضافة دفعة</button>
-        </div>
+{% set active = 'AdminInsurance' %}{% include 'screens/_m_style.html' %}
+<style>.ins-pay[hidden],.ins-p[hidden],.ins-ed[hidden]{display:none!important}
+.ins-bar{display:flex;gap:6px;align-items:center;padding:6px 0 2px}
+.ins-bar select{flex:1;min-width:0;height:28px;padding:0 6px;border:1px solid #D5E0E8;border-radius:14px;font:inherit;font-size:12px;background:#F5F9FC;color:#0B3C5D}
+.ins-seg{display:inline-flex;background:#EEF3F7;border-radius:14px;padding:2px;margin-inline-start:auto}
+.ins-seg button{border:0;background:none;font:inherit;font-size:12px;padding:4px 10px;border-radius:12px;color:#5B6B7A}
+.ins-seg button.on{background:#fff;color:#0B3C5D;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}</style>
+<script>function insT(b,t){var d=b.closest('details');d.querySelectorAll('.ins-seg button').forEach(function(x){x.classList.toggle('on',x===b)});d.querySelectorAll('.ins-p').forEach(function(p){p.hidden=p.dataset.t!==t})}</script>
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>التأمين</h1><span class="m-sub">المتبقي على كل شركة · الأحمر متأخر أكثر من شهرين</span></header>
+  <main class="m-main" style="gap:8px">
+    {% for code, n, sm in all %}
+    <details class="m-card"{% if code == c %} open{% endif %}>
+      <summary class="m-row"><span style="font-size:14px">{{ n }}</span><span style="display:flex;align-items:center;gap:8px"><b style="color:{{ '#C62828' if sm.late else '#0B3C5D' }}">{{ '{:,.2f}'.format(sm.remaining) }}</b><button type="button" data-real class="m-tag" style="font-size:16px;padding:0 9px" onclick="event.preventDefault();var d=this.closest('details');d.open=true;d.querySelector('.ins-pay').hidden=false;d.querySelector('.ins-pay input[name=amount]').focus()">+</button></span></summary>
+      <form class="ins-pay" method="post" action="{{ url_for('main.ins_save') }}" hidden style="position:relative;display:flex;gap:6px;flex-wrap:wrap;padding:24px 0 6px;border-top:1px solid #EEF3F7">
+        <input type="hidden" name="act" value="pay"><input type="hidden" name="c" value="{{ code }}"><input type="hidden" name="back" value="AdminInsurance">
+        <button type="button" data-real onclick="this.form.reset();this.form.hidden=true" style="position:absolute;top:2px;left:0;border:0;background:none;color:#7A8A99;font-size:18px;line-height:1;padding:0 4px">×</button>
+        <input name="amount" inputmode="decimal" placeholder="قيمة الدفعة" required style="flex:1;min-width:90px;padding:7px;border:1px solid #D5E0E8;border-radius:8px">
+        <input name="day" type="date" value="{{ today }}" required style="flex:1;min-width:120px;padding:7px;border:1px solid #D5E0E8;border-radius:8px">
+        <button type="submit" class="m-tag" style="background:#0B3C5D;color:#fff">حفظ الدفعة</button>
+      </form>
+      {% set pt = ptab if code == c else 'claims' %}
+      <div class="ins-bar">
+        {% if cbens.get(code) %}<select onchange="location.href='?c={{ code }}'+(this.value?'&b='+encodeURIComponent(this.value):'')">
+          <option value="">كل المستفيدين ({{ cbens[code]|length }})</option>{% for bk, bn in cbens[code] %}<option value="{{ bk }}"{% if code == c and bk == b %} selected{% endif %}>{{ bn }}</option>{% endfor %}
+        </select>{% endif %}
+        <span class="ins-seg"><button type="button" data-real class="{{ 'on' if pt == 'claims' }}" onclick="insT(this,'claims')">مطالبات</button><button type="button" data-real class="{{ 'on' if pt == 'pays' }}" onclick="insT(this,'pays')">دفعات</button></span>
       </div>
-      <div style="border-top: 1px solid #EEF3F7; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #F0F7FC; border-radius: 0 0 14px 14px">
-        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
-          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D6E">قيمة الحوالة<input type="text" aria-label="قيمة الحوالة" placeholder="د.ا" style="height: 40px; box-sizing: border-box; border: 1px solid #B9CCDB; border-radius: 8px; text-align: center; font: inherit; font-size: 15px; background: #FFFFFF"></label>
-          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4A5D6E">تاريخ الحوالة<input type="text" aria-label="تاريخ الحوالة" value="٠٣/١٢/٢٠٢٦" style="height: 40px; box-sizing: border-box; border: 1px solid #B9CCDB; border-radius: 8px; text-align: center; font: inherit; font-size: 15px; background: #FFFFFF"></label>
-        </div>
-        <button type="button" style="height: 40px; border: 0; border-radius: 8px; background: #0B3C5D; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 700">حفظ الدفعة</button>
-        <span style="font-size: 12px; color: #4A5D6E; line-height: 1.6">بتوصلك على الشاشة الرئيسية بالكمبيوتر عشان تضيف تفاصيلها (ملف الشركة والفروقات).</span>
+      {% set g = 'display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;align-items:center;font-size:13px;padding:5px 0' %}
+      <div class="ins-p" data-t="claims"{% if pt != 'claims' %} hidden{% endif %}>
+      <div style="{{ g }};color:#7A8A99;font-size:12px;border-top:1px solid #EEF3F7"><span>الشهر</span><span style="text-align:left">المطلوب</span><span style="text-align:left">الباقي</span></div>
+      {% for m in sm.months if m.remaining > 1 %}<div style="{{ g }};border-top:1px solid #EEF3F7"><span>{{ m.month[5:7] }}/{{ m.month[:4] }}{% if m.late %} <span class="m-st rejected">متأخرة</span>{% endif %}</span><span class="m-muted" style="text-align:left;direction:ltr">{{ '{:,.2f}'.format(m.required) }}</span><b style="text-align:left;direction:ltr;color:{{ '#C62828' if m.late else '#0B3C5D' }}">{{ '{:,.2f}'.format(m.remaining) }}</b></div>{% else %}<div class="m-muted" style="font-size:13px">ما في مبالغ باقية</div>{% endfor %}
       </div>
-    </div>
-    <div style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; display: flex; flex-direction: column">
-      <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 15px; font-weight: 700">شركة تأمين ٢</span>
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-          <span style="display: flex; flex-direction: column"><span style="font-size: 14px">المطلوب: <b>[المبلغ] د.ا</b></span></span>
-          <button type="button" style="height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>إضافة دفعة</button>
-        </div>
+      <div class="ins-p" data-t="pays"{% if pt != 'pays' %} hidden{% endif %}>
+      <div style="{{ g }};color:#7A8A99;font-size:12px;border-top:1px solid #EEF3F7"><span>التاريخ</span><span style="text-align:left">القيمة</span><span style="text-align:left">المطابقة</span></div>
+      {% for p in pays.get(code, []) %}{% set ok = (used.get(p.id) or 0) >= p.amount - 1 %}{% set any = ok %}<div style="{{ g }};border-top:1px solid #EEF3F7{{ ';cursor:pointer' if not any }}"{% if not any %} onclick="var e=this.nextElementSibling;e.hidden=!e.hidden"{% endif %}><span>{{ p.day.strftime('%d/%m/%Y') }}</span><b style="text-align:left;direction:ltr;color:#0B3C5D">{{ '{:,.2f}'.format(p.amount) }}</b><span style="text-align:left">{% if ok %}<b style="color:#2E7D32">✓</b>{% else %}<span class="m-st rejected" style="background:#FFF4E0;color:#B26A00">بانتظار التفاصيل</span>{% endif %}</span></div>
+      {% if not any %}<div class="ins-ed" hidden style="padding:4px 0 8px"><form method="post" action="{{ url_for('main.ins_save') }}" style="display:flex;gap:6px;flex-wrap:wrap"><input type="hidden" name="act" value="editpay"><input type="hidden" name="c" value="{{ code }}"><input type="hidden" name="id" value="{{ p.id }}">
+        <input name="amount" inputmode="decimal" value="{{ '%.2f'|format(p.amount) }}" required style="flex:1;min-width:80px;padding:6px;border:1px solid #D5E0E8;border-radius:8px"><input name="day" type="date" value="{{ p.day.isoformat() }}" required style="flex:1;min-width:120px;padding:6px;border:1px solid #D5E0E8;border-radius:8px"><button type="submit" class="m-tag" style="background:#0B3C5D;color:#fff">حفظ</button></form>
+        <form method="post" action="{{ url_for('main.ins_save') }}" onsubmit="return confirm('أكيد بدك تحذف هاي الدفعة؟')" style="margin-top:6px"><input type="hidden" name="act" value="delpay"><input type="hidden" name="c" value="{{ code }}"><input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="back" value="AdminInsurance"><button type="submit" class="m-tag" style="color:#C62828;border-color:#F3C9C9">حذف الدفعة</button></form></div>{% endif %}
+      {% else %}<div class="m-muted" style="font-size:13px;padding-top:5px">ما في دفعات</div>{% endfor %}
       </div>
-    </div>
-    <div style="background: #FFFFFF; border: 1px solid #E8A3A3; border-radius: 14px; display: flex; flex-direction: column">
-      <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 15px; font-weight: 700">شركة تأمين ٣</span>
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-          <span style="display: flex; flex-direction: column"><span style="font-size: 14px">المطلوب: <b>[المبلغ] د.ا</b></span><span style="font-size: 12px; color: #A61B1B; font-weight: 700">منه متأخر: [المبلغ]</span></span>
-          <button type="button" style="height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>إضافة دفعة</button>
-        </div>
-      </div>
-    </div>
-    <div style="background: #FFFFFF; border: 1px solid #D5E2EC; border-radius: 14px; display: flex; flex-direction: column">
-      <div style="padding: 10px 12px; display: flex; flex-direction: column; gap: 4px">
-        <span style="font-size: 15px; font-weight: 700">شركة تأمين ٤</span>
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-          <span style="display: flex; flex-direction: column"><span style="font-size: 14px">المطلوب: <b>[المبلغ] د.ا</b></span></span>
-          <button type="button" style="height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: #1572A8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>إضافة دفعة</button>
-        </div>
-      </div>
-    </div>
-    <p style="margin: 0; font-size: 12px; color: #4A5D6E; text-align: center">الكبسة على اسم الشركة بتفتح تفاصيل آخر ١٢ شهر والمستفيدين</p>
+    </details>
+    {% else %}<div class="m-muted">لسا ما وصلت وصفات التأمين من برنامج الصيدلية</div>{% endfor %}
   </main>
-  <nav aria-label="التبويبات" style="background: #FFFFFF; border-top: 1px solid #D5E2EC; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px 20px">
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13v10H3zM16 10h4l1 3v4h-5"/><circle cx="7" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>الموردين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h6M7 10h10"/></svg>الشيكات</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #1572A8; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg>التأمين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6"/></svg>الموظفين</a>
-    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 12px; color: #5B6B7A; min-height: 46px; justify-content: center">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-4 4z"/></svg>النقاش</a>
-  </nav>
+  {% include 'screens/_admin_nav.html' %}
 </div>

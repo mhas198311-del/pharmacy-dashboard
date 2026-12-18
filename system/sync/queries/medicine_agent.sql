@@ -1,0 +1,25 @@
+-- Pharmacy sync: MEDICINE_AGENT (read-only) - the supplier/agent names.
+-- MEDICINE_CARD.MED_AGENT_NO -> MEDICINE_AGENT.MED_AGENT_NAME, so this gives us
+-- real supplier names instead of just numbers. READ ONLY + ROLLBACK, same as
+-- the other jobs; nothing is ever written to the pharmacy program. Output CSV goes to &1.
+SET MARKUP CSV ON QUOTE ON
+SET HEADING OFF
+SET FEEDBACK OFF
+SET VERIFY OFF
+SET ECHO OFF
+SET TERMOUT OFF
+SET PAGESIZE 0
+SET LINESIZE 32767
+SET TRIMSPOOL ON
+WHENEVER SQLERROR EXIT FAILURE ROLLBACK
+SET TRANSACTION READ ONLY;
+SPOOL "&1"
+SELECT MED_AGENT_NO,
+       MED_AGENT_NAME,
+       MED_AGENT_NAME_A,
+       PAYMENT_TERM,
+       MED_AGENT_TYPE
+FROM   MEDICINE_AGENT;
+SPOOL OFF
+ROLLBACK;
+EXIT

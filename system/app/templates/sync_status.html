@@ -24,17 +24,17 @@
 <body>
   <div class="bar">
     <a href="{{ url_for('main.launcher') }}">‹ القائمة</a>
-    <span class="title">حالة المزامنة مع Galaxy</span>
+    <span class="title">حالة المزامنة مع برنامج الصيدلية</span>
   </div>
   <main>
-    <div class="note">سجل كل عملية قراءة من Galaxy ورفع للسحابة. الاتصال <b>قراءة-فقط</b> — ما بنعدّل أي شي في Galaxy. هاد السجل لحمايتك: بتشوف بالضبط إيمتى وشو انقرأ.</div>
+    <div class="note">سجل كل عملية قراءة من برنامج الصيدلية ورفع للسحابة، بوقتها ومدتها. الاتصال <b>قراءة-فقط</b> — ما بنعدّل أي شي ببرنامج الصيدلية. هاد السجل لحمايتك: بتشوف بالضبط إيمتى وشو انقرأ.</div>
     {% if logs %}
     <table>
       <tr><th>الوقت</th><th>الجدول</th><th>عدد السجلات</th><th>ملاحظة</th></tr>
       {% for l in logs %}
       <tr>
-        <td>{{ l.at.strftime('%Y-%m-%d %H:%M') if l.at else '—' }}</td>
-        <td>{{ l.source_table }}</td>
+        <td>{{ (l.at + tz).strftime('%Y-%m-%d %H:%M') if l.at else '—' }}</td>
+        <td>{{ names.get(l.source_table, l.source_table) }}</td>
         <td>{{ l.rows }}</td>
         <td>{{ l.note or '—' }}</td>
       </tr>
