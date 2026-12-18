@@ -101,11 +101,14 @@ def screen(name):
         if tw:
             from ..models import PriceList
             pl = PriceList.query.filter_by(wh=tw).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
-            ctx["tpl_wh"], ctx["tpl_lines"] = tw, (pricelists.raw_samples(pl.raw) if pl else [])
+            ctx["tpl_wh"] = tw
+            pdf = matching.pdf_file(tw)
+            ctx["tpl_pw"], ctx["tpl_pages"] = pricelists.page_png(pdf, picture=False)[1:] if pdf else (0, 0)
+            ctx["tpl_p"] = min(request.args.get("p", 0, type=int), max(ctx["tpl_pages"] - 1, 0))
             import json
             from ..models import Warehouse
             w = db.session.get(Warehouse, tw)
-            ctx["tpl_cuts"] = (json.loads(w.tpl).get("cuts") or {}) if w and w.tpl else {}
+            ctx["tpl_cuts"] = (json.loads(w.tpl).get("xcuts") or {}) if w and w.tpl else {}
             ctx["cut_fields"], ctx["builtin"] = pricelists.CUT_FIELDS, tw in pricelists.WAREHOUSES
     if name == "PCMatching":
         from .. import galaxy, matching

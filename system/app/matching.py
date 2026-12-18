@@ -57,6 +57,26 @@ class NeedTemplate(Exception):
     pass
 
 
+def pdf_file(wh, data=None):
+    """The warehouse's last uploaded PDF on the server disk (kept to mark its columns on).
+    With data: save it. Returns the bytes (or None when there is no disk / no file)."""
+    import hashlib
+    from . import attach
+    d = attach.folder()
+    if not d:
+        return data
+    p = os.path.join(d, "lists", hashlib.md5(wh.encode()).hexdigest() + ".pdf")
+    if data:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+        return data
+    if os.path.exists(p):
+        with open(p, "rb") as f:
+            return f.read()
+    return None
+
+
 def save_list(data, filename, wh, by, raw=None):
     """Parse one PDF and replace that warehouse's rows. Returns (wh, rows).
     A warehouse without a built-in reader needs its column template first
@@ -70,8 +90,9 @@ def save_list(data, filename, wh, by, raw=None):
     if w is None:
         raise ValueError("ما عرفت المستودع، اختاره من القائمة")
     bad = 0
+    pdf = pdf_file(wh, data) if data else pdf_file(wh)
     if w.tpl or wh in pricelists.WAREHOUSES:
-        rows, bad = pricelists.read(text, os.path.splitext(filename)[0], wh, json.loads(w.tpl) if w.tpl else None)
+        rows, bad = pricelists.read(text, os.path.splitext(filename)[0], wh, json.loads(w.tpl) if w.tpl else None, pdf)
     else:
         db.session.add(PriceList(wh=wh, filename=filename[:200], rows=0, by=by, raw=text))
         db.session.commit()
@@ -112,7 +133,8 @@ def reread_all():
             continue
         if not (w.tpl or w.name in pricelists.WAREHOUSES):
             continue
-        rows = pricelists.read(pl.raw, os.path.splitext(pl.filename)[0], w.name, json.loads(w.tpl) if w.tpl else None)[0]
+        rows = pricelists.read(pl.raw, os.path.splitext(pl.filename)[0], w.name, json.loads(w.tpl) if w.tpl else None,
+                               pdf_file(w.name))[0]
         if rows:
             _store(pl, rows)
             n += 1

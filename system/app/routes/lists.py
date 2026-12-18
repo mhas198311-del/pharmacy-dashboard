@@ -84,8 +84,11 @@ def lists_template():
     from ..pricelists import CUT_FIELDS, WAREHOUSES
     w = db.session.get(Warehouse, wh) or abort(404)
     cuts = {}
-    for k, _t, _c in CUT_FIELDS:            # "start,end" character positions marked on the file's lines
-        p = [int(x) for x in (f.get("cut_" + k) or "").split(",") if x.strip().isdigit()]
+    for k, _t, _c in CUT_FIELDS:            # "x0,x1" limits marked with the mouse on the PDF page
+        try:
+            p = [round(float(x), 1) for x in (f.get("cut_" + k) or "").split(",")]
+        except ValueError:
+            continue
         if len(p) == 2 and p[0] < p[1]:
             cuts[k] = p
     if f.get("reset") and wh in WAREHOUSES:
@@ -94,7 +97,7 @@ def lists_template():
         flash("لازم تحدد حدود الاسم والسعر عالأقل")
         return redirect(url_for("main.screen", name="PCLists", tpl=wh))
     else:
-        w.tpl = json.dumps({"cuts": cuts})
+        w.tpl = json.dumps({"xcuts": cuts})
     db.session.commit()
     pl = PriceList.query.filter_by(wh=wh).filter(PriceList.raw.isnot(None)).order_by(PriceList.at.desc()).first()
     if pl:
@@ -106,6 +109,20 @@ def lists_template():
             flash("%s: لسا ما انقرا، جرّب تعيين ثاني (%s)" % (wh, e))
             return redirect(url_for("main.screen", name="PCLists", tpl=wh))
     return redirect(url_for("main.screen", name="PCLists"))
+
+
+@bp.route("/lists/page/<wh>")
+@login_required
+def lists_page(wh):
+    """A page of the warehouse's last PDF as a picture, to mark its columns on."""
+    if current_user.role != "admin":
+        abort(403)
+    import io
+    from flask import send_file
+    from .. import matching, pricelists
+    data = matching.pdf_file(wh) or abort(404)
+    png = pricelists.page_png(data, request.args.get("p", 0, type=int))[0]
+    return send_file(io.BytesIO(png), mimetype="image/png", max_age=300)
 
 
 @bp.route("/match/import", methods=["POST"])

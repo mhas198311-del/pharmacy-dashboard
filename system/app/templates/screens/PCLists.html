@@ -40,32 +40,34 @@
     {% if tpl_wh %}
     <form method="post" action="{{ url_for('main.lists_template') }}" style="background:#FFF8E6;border:1px solid #E8C877;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <input type="hidden" name="wh" value="{{ tpl_wh }}">
-      <span><b style="color:#0B3C5D">حدود الأعمدة · {{ tpl_wh }}</b> <span style="font-size:12.5px;color:#4A5D6E">اكبس على الخانة تحت، وبعدين ظلّل بالماوس على أي سطر من أول الخانة لآخرها. اعمل هيك لكل خانة. بينحفظ وبينقرا فيه كل ملف جديد من هالمستودع.</span></span>
-      {% if tpl_lines %}
+      <span><b style="color:#0B3C5D">حدود الأعمدة · {{ tpl_wh }}</b> <span style="font-size:12.5px;color:#4A5D6E">هاي صفحة من الملف نفسه. اكبس على الخانة تحت، وبعدين اسحب بالماوس على الصفحة من أول الخانة لآخرها (بالعرض). اعمل هيك لكل خانة. بينحفظ وبينقرا فيه كل ملف جديد من هالمستودع.</span></span>
+      {% if tpl_pages %}
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">{% for k, t, c in cut_fields %}{% set v = tpl_cuts.get(k) %}
-        <button type="button" class="cutk" data-k="{{ k }}" data-c="{{ c }}" style="border:2px solid {{ c }};background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer">{{ t }} <span class="cutv" style="color:#6B7C8C;font-size:11px">{{ ('✓' if v else '') }}</span></button>
+        <button type="button" class="cutk" data-k="{{ k }}" data-c="{{ c }}" style="border:2px solid {{ c }};background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer">{{ t }} <span class="cutv" style="color:#6B7C8C;font-size:11px"></span></button>
         <input type="hidden" name="cut_{{ k }}" value="{{ v|join(',') if v else '' }}">{% endfor %}
-        <button type="button" onclick="cutClear()" style="border:0;background:none;color:#C62828;font:inherit;font-size:12.5px;cursor:pointer">امسح الخانة المختارة</button></div>
-      <div id="cutl" style="position:relative;overflow:auto;max-height:300px;background:#fff;border:1px solid #D5E2EC;border-radius:8px;padding:6px 8px">
-        <div id="cutin" style="position:relative;font-family:Consolas,'Courier New',monospace;font-size:12.5px;line-height:22px;white-space:pre;direction:ltr;unicode-bidi:bidi-override;width:max-content">{% for ln in tpl_lines %}<div class="cl">{{ ln }}</div>{% endfor %}</div></div>
+        <button type="button" onclick="cutClear()" style="border:0;background:none;color:#C62828;font:inherit;font-size:12.5px;cursor:pointer">امسح الخانة المختارة</button>
+        {% if tpl_pages > 1 %}<span style="margin-inline-start:auto;font-size:12.5px">صفحة {% for i in range(tpl_pages if tpl_pages < 6 else 6) %}<a href="?tpl={{ tpl_wh|urlencode }}&p={{ i }}" style="padding:0 4px;{{ 'font-weight:700;color:#0B3C5D' if i == tpl_p else 'color:#1572A8' }}">{{ i + 1 }}</a>{% endfor %}</span>{% endif %}</div>
+      <div style="overflow:auto;max-height:340px;border:1px solid #D5E2EC;border-radius:8px;background:#fff">
+        <div id="cutin" style="position:relative;user-select:none;cursor:col-resize"><img src="{{ url_for('main.lists_page', wh=tpl_wh, p=tpl_p) }}" draggable="false" style="display:block;width:100%"></div></div>
       <div style="display:flex;gap:8px;align-items:center"><button class="ml-b">احفظ الحدود واقرأ الملف</button>
         {% if builtin and tpl_cuts %}<button name="reset" value="1" class="ml-b" style="background:#fff;color:#1572A8;border:1px solid #9CC3DE">رجّع للقراءة التلقائية</button>{% endif %}
         <a href="?" style="font-size:13px;color:#6B7C8C">إلغاء</a></div>
       <script>
-      (function(){var cur=null,box=document.getElementById('cutin');
+      (function(){var cur=null,box=document.getElementById('cutin'),PW={{ tpl_pw }},x0=null,tmp=null;
+        function pos(e){var r=box.getBoundingClientRect();return Math.max(0,Math.min(PW,(e.clientX-r.left)/r.width*PW));}
+        function band(a,b,c){var d=document.createElement('div');d.className='band';d.style.cssText='position:absolute;top:0;bottom:0;pointer-events:none;opacity:.4;background:'+c+';left:'+(a/PW*100)+'%;width:'+((b-a)/PW*100)+'%';box.appendChild(d);return d;}
         function draw(){box.querySelectorAll('.band').forEach(function(b){b.remove()});
-          document.querySelectorAll('.cutk').forEach(function(btn){var v=document.querySelector('[name=cut_'+btn.dataset.k+']').value.split(',');
-            btn.style.background=btn===cur?btn.dataset.c:'#fff';btn.querySelector('.cutv').textContent=v.length==2?'✓':'';
-            if(v.length!=2)return;var d=document.createElement('div');d.className='band';
-            d.style.cssText='position:absolute;top:0;bottom:0;pointer-events:none;opacity:.45;background:'+btn.dataset.c+';left:'+v[0]+'ch;width:'+(v[1]-v[0])+'ch';box.insertBefore(d,box.firstChild);});}
+          document.querySelectorAll('.cutk').forEach(function(btn){var v=document.querySelector('[name=cut_'+btn.dataset.k+']').value.split(',').map(Number);
+            btn.style.background=btn===cur?btn.dataset.c:'#fff';btn.querySelector('.cutv').textContent=v.length==2?'✓':'';if(v.length==2)band(v[0],v[1],btn.dataset.c);});}
         document.querySelectorAll('.cutk').forEach(function(b){b.onclick=function(){cur=b;draw();};});
         window.cutClear=function(){if(cur){document.querySelector('[name=cut_'+cur.dataset.k+']').value='';draw();}};
-        box.addEventListener('mouseup',function(){var s=window.getSelection();if(!cur||!s.rangeCount)return;var r=s.getRangeAt(0);
-          if(r.startContainer!==r.endContainer||r.startOffset==r.endOffset)return;
-          document.querySelector('[name=cut_'+cur.dataset.k+']').value=r.startOffset+','+r.endOffset;s.removeAllRanges();draw();});
+        box.addEventListener('mousedown',function(e){if(!cur)return;x0=pos(e);e.preventDefault();});
+        box.addEventListener('mousemove',function(e){if(x0===null)return;if(tmp)tmp.remove();var x=pos(e);tmp=band(Math.min(x0,x),Math.max(x0,x),cur.dataset.c);});
+        document.addEventListener('mouseup',function(e){if(x0===null)return;var x=pos(e),a=Math.min(x0,x),b=Math.max(x0,x);x0=null;if(tmp){tmp.remove();tmp=null;}
+          if(b-a>2)document.querySelector('[name=cut_'+cur.dataset.k+']').value=a.toFixed(1)+','+b.toFixed(1);draw();});
         draw();})();
       </script>
-      {% else %}<p style="color:#C62828;margin:0">ما في ملف مرفوع لهالمستودع لسا. ارفعه أول.</p>{% endif %}
+      {% else %}<p style="color:#C62828;margin:0">ملف هالمستودع مش محفوظ عندي كـ PDF. ارفعه مرة كمان من فوق، وبعدين افتح "حدود الأعمدة".</p>{% endif %}
     </form>
     {% endif %}
     <form method="post" action="{{ url_for('main.lists_wh') }}" style="display:flex;gap:8px;align-items:center;font-size:13px">

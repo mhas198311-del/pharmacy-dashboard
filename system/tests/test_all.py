@@ -136,17 +136,22 @@ ok(c.post("/orders/remark",data={"key":"x|1","state":"saved","agent":"5","text":
 ok(c.post("/lists/wh",data={"name":"تجربة"}),"addwh")
 ok(c.post("/lists/wh",data={"name":"تجربة","agent_no":"5"}),"linkwh")
 from app import matching as M
-raw="Code   Item name   Exp   Price   Bonus\n1234   Panadol Extra 24 Tab   12/2028   2.150   10+1\n5678   Vitamin C 1000 Tab   05/2029   3.400   \n"
-with app.app_context():
-    try: M.save_list(None,"x.pdf","تجربة","t",raw=raw); raise SystemExit("no NeedTemplate")
-    except M.NeedTemplate: pass
-h=ok(c.get("/s/PCLists?tpl=تجربة"),"tpl").data.decode(); assert "Panadol" in h
-_l=raw.splitlines()[1]; _p=lambda t,w=None:"%d,%d"%(_l.index(t),_l.index(t)+len(w or t))   # limits marked with the mouse
-r=c.post("/lists/template",data={"wh":"تجربة","cut_code":_p("1234"),"cut_name":"7,25","cut_exp":_p("12/2028"),"cut_price":_p("2.150"),"cut_bonus":_p("10+1")},follow_redirects=True).data.decode()
+import pymupdf as _fz, io as _io
+_doc=_fz.open(); _pg=_doc.new_page(width=600,height=300)
+for _y,_cells in ((40,("Code","Item name","Exp","Price","Bonus")),(70,("1234","Panadol Extra 24 Tab","12/2028","2.150","10+1")),(100,("5678","Vitamin C 1000 Tab","05/2029","3.400",""))):
+    for _x,_t in zip((30,90,300,380,460),_cells): _pg.insert_text((_x,_y),_t,fontsize=10)
+_pdf=_doc.tobytes()
+r=c.post("/lists/upload",data={"wh":"تجربة","files":(_io.BytesIO(_pdf),"x.pdf")},content_type="multipart/form-data")
+assert "tpl=" in r.headers["Location"], r.headers["Location"]      # new warehouse: mark its columns first
+h=ok(c.get("/s/PCLists?tpl=تجربة"),"tpl").data.decode(); assert "/lists/page/" in h and "PW=600" in h, h[h.find("حدود"):][:300]
+assert c.get("/lists/page/تجربة").data[:4]==b"\x89PNG"
+# limits dragged with the mouse on the page (x in PDF units)
+r=c.post("/lists/template",data={"wh":"تجربة","cut_code":"25,80","cut_name":"85,290","cut_exp":"295,370","cut_price":"375,450","cut_bonus":"455,520"},follow_redirects=True).data.decode()
 import re as _r; _m=_r.findall(r"تجربة[^<]{0,120}",r); assert "انقرا 2 صنف" in r, _m
 with app.app_context():
     from app.models import PriceRow as _PR
     _x=_PR.query.filter_by(wh="تجربة",code="1234").first(); assert (_x.name,_x.bonus,_x.exp,_x.price)==("Panadol Extra 24 Tab","10+1","2028-12",2.15),(_x.name,_x.bonus,_x.exp)
+    assert M.reread_all()>=1 and _PR.query.filter_by(wh="تجربة").count()==2   # re-read uses the saved PDF
 ok(c.post("/lists/wh",data={"name":"تجربة","active":"0"}),"offwh")
 
 print("ORDERS OK")

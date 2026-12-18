@@ -175,13 +175,6 @@ CUT_FIELDS = [("code", "الكود", "#FFD54F"), ("name", "الاسم", "#81D4FA
               ("price", "السعر", "#F48FB1")]
 
 
-def raw_samples(raw, n=14):
-    """Item-looking lines exactly as they are in the file, spread over it (to mark column limits on)."""
-    ls = [ln.rstrip() for ln in unicodedata.normalize('NFKC', raw).splitlines()
-          if PRICE.search(ln) and re.search(r'[A-Za-z\u0600-\u06ff]', ln) and len(ln.strip()) > 20]
-    return ls if len(ls) <= n else [ls[int(i * len(ls) / n)] for i in range(n)]
-
-
 def _cut(ln, a, b):
     """Text between two positions; a word the limit cuts through belongs to this column."""
     b = min(len(ln), b)
@@ -194,11 +187,10 @@ def _cut(ln, a, b):
     return ln[a:b].strip()
 
 
-def parse_cuts(raw, wh, cuts):
-    """Rows by column limits that mohamad marked on the file's own lines (character positions)."""
+def _by_fields(lines, wh, cuts):
+    """Rows from (field getter, whole line) pairs, by marked column limits."""
     rows, bad = [], 0
-    for ln in unicodedata.normalize('NFKC', raw).splitlines():
-        g = lambda k: _cut(ln, *cuts[k]) if k in cuts else ""
+    for g, ln in lines:
         pm, name, code = PRICE.findall(g("price")), ' '.join(g("name").split()).strip('* '), g("code").strip('* ')
         if not pm or not re.search(r'[A-Za-z\u0600-\u06ff]', name):
             continue
@@ -213,8 +205,59 @@ def parse_cuts(raw, wh, cuts):
     return rows, bad
 
 
-def read(raw, fn, wh, tpl):
+def parse_cuts(raw, wh, cuts):
+    """Rows by column limits as character positions in the read text (older way)."""
+    return _by_fields(((lambda k, ln=ln: _cut(ln, *cuts[k]) if k in cuts else "", ln)
+                       for ln in unicodedata.normalize('NFKC', raw).splitlines()), wh, cuts)
+
+
+def pdf_lines(data):
+    """Word boxes of each printed line of the PDF (x0, y0, x1, y1, word, ...)."""
+    import pymupdf as fitz
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        for page in doc:
+            words = page.get_text("words")
+            if not words:
+                continue
+            hs = sorted(w[3] - w[1] for w in words)
+            tol, rows = hs[len(hs) // 2] * 0.55, []
+            for w in sorted(words, key=lambda w: (w[1] + w[3]) / 2):
+                yc = (w[1] + w[3]) / 2
+                if rows and abs(rows[-1][0] - yc) <= tol:
+                    rows[-1][1].append(w)
+                else:
+                    rows.append([yc, [w]])
+            for _y, ws in rows:
+                yield [(w[0], w[2], unicodedata.normalize('NFKC', w[4])) for w in ws]
+
+
+def parse_xcuts(data, wh, cuts):
+    """Rows by column limits mohamad marked on the PDF page itself (x positions):
+    a word belongs to the column its middle falls in."""
+    def getter(ws):
+        def g(k):
+            if k not in cuts:
+                return ""
+            sel = [w for w in ws if cuts[k][0] <= (w[0] + w[1]) / 2 <= cuts[k][1]]
+            ar = sum(bool(re.search(r'[\u0600-\u06ff]', w[2])) for w in sel) * 2 > len(sel)
+            return ' '.join(w[2] for w in sorted(sel, key=lambda w: -w[0] if ar else w[0]))
+        return g
+    return _by_fields(((getter(ws), ' '.join(w[2] for w in sorted(ws))) for ws in pdf_lines(data)), wh, cuts)
+
+
+def page_png(data, p=0, zoom=1.5, picture=True):
+    """One page of the PDF as a picture, its width in PDF units and the page count (to mark column limits on)."""
+    import pymupdf as fitz
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        page = doc[max(0, min(p, len(doc) - 1))]
+        png = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom)).tobytes("png") if picture else None
+        return png, page.rect.width, len(doc)
+
+
+def read(raw, fn, wh, tpl, pdf=None):
     """(rows, unreadable lines) of one file: marked column limits, old column template, or the built-in reader."""
+    if tpl and "xcuts" in tpl:
+        return parse_xcuts(pdf, wh, tpl["xcuts"]) if pdf else ([], 0)
     if tpl and "cuts" in tpl:
         return parse_cuts(raw, wh, tpl["cuts"])
     if tpl:
