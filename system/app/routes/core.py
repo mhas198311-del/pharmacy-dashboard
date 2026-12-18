@@ -21,12 +21,12 @@ def index():
 @login_required
 def home():
     """Each user opens straight on their own interface (mohamad 10-12):
-    staff -> staff app; admin -> phone screens on a phone, PC home otherwise.
+    staff -> staff app; admin -> phone home (cards, 18-12) on a phone, PC home otherwise.
     The page with all screens stays at /app."""
     if current_user.role != "admin":
         return redirect(url_for("main.screen", name="Staff"))
     phone = "Mobi" in (request.headers.get("User-Agent") or "")
-    return redirect(url_for("main.screen", name="Admin" if phone else "Main"))
+    return redirect(url_for("main.screen", name="AdminHome" if phone else "Main"))
 
 
 @bp.route("/login", methods=["GET", "POST"])

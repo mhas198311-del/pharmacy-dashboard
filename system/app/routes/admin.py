@@ -39,7 +39,9 @@ def _admin_ctx(name):
     from .. import galaxy
     ctx = {}
     a = request.args.get("a", "")
-    if name == "Admin":
+    if name == "AdminHome":
+        ctx.update(_home_cards())
+    elif name == "Admin":
         short = _with_requests(galaxy.cached(galaxy.shortages))
         n = {g["agent"]: len(g["rows"]) for g in short}
         sups = galaxy.suppliers()
@@ -156,6 +158,74 @@ def _admin_ctx(name):
     return ctx
 
 
+DAYS_AR = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def _home_cards():
+    """Admin phone home (mohamad 18-12): one card per section with what needs him,
+    and the alerts behind the bell. Only counts and sums: every list stays in its screen."""
+    from datetime import date, timedelta
+    from .. import galaxy, insurance, community, cheques as chq, orders as _o
+    from ..models import (Cheque, HomeTask, ItemRequest, OrderLine, StaffRequest, TimeEntry,
+                          SupplierNote, ShiftTask, TaskDone, InsPayment)
+    today = date.today()
+    short = _with_requests(galaxy.cached(galaxy.shortages))
+    rem = _o.reminders()
+    sup = {"n": len(short), "rows": sum(len(g["rows"]) for g in short),
+           "urgent": sum(1 for g in short for x in g["rows"] if x["urgent"]),
+           "new": ItemRequest.query.filter(ItemRequest.medicine_no.is_(None), ItemRequest.status == "open").count(),
+           "drafts": OrderLine.query.filter_by(status="draft").count(),
+           "notes": SupplierNote.query.filter(db.or_(SupplierNote.done.is_(None), SupplierNote.done.is_(False)),
+                                              db.or_(SupplierNote.by_id.is_(None), SupplierNote.by_id != current_user.id)).count()}
+    # cheques are planned by the month (mohamad 18-12): next day with cheques, its sum, the month's total
+    first = today.replace(day=1)
+    nxt = (first + timedelta(days=32)).replace(day=1)
+    openc = Cheque.query.filter(Cheque.status.in_(chq.OPEN)).all()
+    days = {}
+    for c in openc:
+        days.setdefault(chq.bank_day(c.due_date), []).append(c)
+    month = [c for d, cs in days.items() if first <= d < nxt for c in cs]
+    ahead = sorted(d for d in days if d >= today)
+    late = [c for d, cs in days.items() if d < today for c in cs]
+    _days, short_from = chq.day_by_day(openc, chq.bank_balance())
+    chk = {"month_sum": sum(c.amount for c in month), "month_n": len(month),
+           "next_day": ahead[0] if ahead else None,
+           "next_sum": sum(c.amount for c in days[ahead[0]]) if ahead else 0,
+           "next_n": len(days[ahead[0]]) if ahead else 0,
+           "late_n": len(late), "late_sum": sum(c.amount for c in late), "short_from": short_from}
+    lastp = InsPayment.query.order_by(InsPayment.day.desc(), InsPayment.id.desc()).first()
+    ins = {"late": insurance.late_count(), "last": lastp}
+    groups = [g for g in community.screen_ctx("Community")["groups"] if g["last"]]
+    com = {"unread": sum(g["unread"] for g in groups), "top": groups[:2]}
+    users = {u.id: u for u in User.query.filter_by(active=True)}
+    on = [users[e.user_id].name for e in TimeEntry.query.filter_by(day=today)
+          if e.time_in and not e.time_out and e.user_id in users]
+    done = {t.task_id for t in TaskDone.query.filter_by(day=today)}
+    tasks = ShiftTask.query.all()
+    stf = {"on": on, "pending": StaffRequest.query.filter_by(status="pending").count()
+           + TimeEntry.query.filter_by(status="pending").count(),
+           "tasks_done": sum(1 for t in tasks if t.id in done), "tasks_n": len(tasks)}
+    ht = HomeTask.query.filter_by(done=False).order_by(HomeTask.at).all()
+    names = dict(galaxy.agents_list()) if ht else {}
+    # the bell: each line says what is waiting and opens the screen where it is done
+    al = [("طلبية %s ما تأكدت من %s" % (r["wh"], r["date"].strftime("%d/%m")) if r["kind"] == "draft"
+           else "طلبية %s تأكدت %s وما وصلت" % (r["wh"], r["date"].strftime("%d/%m")), "AdminOrders") for r in rem]
+    if sup["urgent"]:
+        al.append(("أصناف مستعجلة: %d" % sup["urgent"], "Admin"))
+    if sup["new"]:
+        al.append(("أصناف جديدة مطلوبة: %d" % sup["new"], "Admin"))
+    if chk["late_n"]:
+        al.append(("شيكات تاريخها فات وما انصرفت: %d" % chk["late_n"], "AdminCheques"))
+    if short_from:
+        al.append(("الرصيد ما بيكفي من %s" % short_from[0].strftime("%d/%m"), "AdminCheques"))
+    if ins["late"]:
+        al.append(("تأمين متأخر أكثر من شهرين: %d" % ins["late"], "AdminInsurance"))
+    if stf["pending"]:
+        al.append(("طلبات موظفين بتستناك: %d" % stf["pending"], "AdminStaff"))
+    return {"sup": sup, "chk": chk, "ins": ins, "com": com, "stf": stf, "htasks": ht, "task_names": names,
+            "alerts": al, "DAYS_AR": DAYS_AR, "today": today}
+
+
 def _late_orders():
     try:
         from .. import orders
@@ -176,7 +246,7 @@ def home_task():
         t = db.session.get(HomeTask, int(f["done"])) or abort(404)
         t.done = True
         db.session.commit()
-        return redirect(url_for("main.screen", name="Main"))
+        return redirect(url_for("main.screen", name="AdminHome" if f.get("back") == "AdminHome" else "Main"))
     if f.get("kind") in ("تعديل شيك", "طباعة شيك", "مراجعة الحساب"):
         db.session.add(HomeTask(kind=f["kind"], agent_no=f.get("a") or None, text=(f.get("pre", "") + (f.get("text") or ""))[:300],
                                 by=current_user.name))

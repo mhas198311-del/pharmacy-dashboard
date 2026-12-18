@@ -1,7 +1,7 @@
 {% set active = 'Admin' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> ملاحظات المورد</h1><span class="m-sub">{{ sup_name or 'كل الموردين' }}</span></header>
+  <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Admin') }}" onclick="return h2oBk()" aria-label="رجوع">→</a> ملاحظات المورد</h1><span class="m-sub">{{ sup_name or 'كل الموردين' }}</span></header>
   <main class="m-main" style="gap:8px">
     {% if a %}<details class="m-card"><summary>+ ملاحظة</summary>
       <form method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="a" value="{{ a }}"><input type="hidden" name="back" value="AdminNotes">

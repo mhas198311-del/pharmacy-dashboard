@@ -39,3 +39,7 @@
   .m-srch .x{position:absolute;top:4px;inset-inline-end:6px;border:0;background:none;font-size:16px;color:#6B7C8C;cursor:pointer;padding:2px 6px}
 </style>
 <script>document.addEventListener('click',function(){document.querySelectorAll('.m-menu.on').forEach(function(m){m.classList.remove('on')})});</script>
+<script>/* back button (mohamad 18-12): back to the screen you came from, not to the previous tab of the same screen */
+(function(){var q=function(u){return u.pathname+'|'+(u.searchParams.get('a')||'')},k='bk:'+q(new URL(location.href));
+try{if(sessionStorage.getItem('bkgo'))sessionStorage.removeItem('bkgo');else{var u=new URL(document.referrer);if(u.host===location.host&&q(u)!==k)sessionStorage.setItem(k,document.referrer)}}catch(e){}
+window.h2oBk=function(){var v=sessionStorage.getItem(k);if(v){sessionStorage.setItem('bkgo','1');location.href=v;return false}return true}})()</script>

@@ -42,7 +42,7 @@
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   {% if det %}
   <div class="sp-head">
-    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" aria-label="رجوع">&larr;</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
+    <h1 dir="ltr"><span style="display:flex;align-items:center;gap:10px;min-width:0"><a href="{{ url_for('main.screen', name='Admin') }}" onclick="return h2oBk()" aria-label="رجوع">&larr;</a><span dir="rtl" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ det.name }}</span></span>
       {% if tab == 'short' %}<button type="button" data-real class="m-ic" aria-label="بحث بالنواقص" onclick="spS(true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>{% endif %}</h1>
     {% if tab == 'short' %}<div class="m-srch" id="sp-s" dir="ltr"><input class="m-in" id="sp-q" placeholder="ابحث بنواقص المورد" dir="auto" oninput="spQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="spS(false)">×</button></div>{% endif %}
     <div class="sp-tabs">

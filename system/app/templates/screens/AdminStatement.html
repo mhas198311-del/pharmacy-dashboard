@@ -1,7 +1,7 @@
 {% set active = 'Admin' %}{% include 'screens/_m_style.html' %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> كشف حساب</h1><span class="m-sub">{{ det.name if det else 'اختار مورد من شاشة الموردين' }}</span></header>
+  <header class="m-head"><h1><a href="{{ url_for('main.screen', name='Admin') }}" onclick="return h2oBk()" aria-label="رجوع">→</a> كشف حساب</h1><span class="m-sub">{{ det.name if det else 'اختار مورد من شاشة الموردين' }}</span></header>
   <main class="m-main">
     {% if det %}
     <div class="m-card"><div class="m-row"><span>الرصيد</span><b style="font-size:20px;color:#0B3C5D">{{ ('%.2f'|format(det.balance) ~ ' د.ا') if det.balance is not none else 'بدون رصيد بداية' }}</b></div>

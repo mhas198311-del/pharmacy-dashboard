@@ -37,7 +37,7 @@
 <div dir="rtl" class="m-root">
   {% set cols = ['#1F7A8C','#B5481F','#6A4C93','#2E7D32','#C2185B','#7A4F00','#1565C0'] %}
   <div class="wa-h">
-    <a href="{{ url_for('main.screen', name='Community') }}" aria-label="رجوع">→</a>
+    <a href="{{ url_for('main.screen', name='Community') }}" onclick="return h2oBk()" aria-label="رجوع">→</a>
     <span class="wa-av" style="background:{{ cols[topic.id % 7] }}">{{ topic.name[:1] }}</span>
     <details><summary><b>{{ topic.name }}</b><small>{{ members|join('، ') if members else 'كل الموظفين' }}</small></summary>
       <div class="wa-mem">الأعضاء: {{ members|join('، ') if members else 'كل الموظفين' }} + الإدارة</div></details>

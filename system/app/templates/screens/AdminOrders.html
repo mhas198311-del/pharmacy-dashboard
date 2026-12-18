@@ -35,7 +35,7 @@
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
   {% set cnt = {'green': drafts|length, 'red': 0, 'yellow': 0, 'orange': 0} %}{% for g in arrivals %}{% set _ = cnt.update({g.color: cnt[g.color] + 1}) %}{% endfor %}
   <header class="m-head">
-    <div class="ao-h"><h1><a href="{{ url_for('main.screen', name='Admin') }}">→</a> الطلبيات</h1>
+    <div class="ao-h"><h1><a href="{{ url_for('main.screen', name='Admin') }}" onclick="return h2oBk()" aria-label="رجوع">→</a> الطلبيات</h1>
       <div class="ao-dots" dir="ltr">{% for c, t in [('green', 'لسا ما تأكدت'), ('red', 'متأخرة'), ('yellow', 'بالطريق'), ('orange', 'فيها خلل')] %}<button type="button" class="ao-dot {{ c }}" data-c="{{ c }}" title="{{ t }}" onclick="aoF(this)">{{ cnt[c] }}</button>{% endfor %}</div></div>
   </header>
   <main class="m-main" style="gap:10px">

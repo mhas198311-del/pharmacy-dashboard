@@ -432,7 +432,7 @@ if True:
     h=cn.get("/s/AdminSupplier?a=11&tab=dmg").data.decode(); assert "Exp (" in h
 print("NOTES OK")
 ch=app.test_client(); r=ch.post("/login",data={"phone":"0791234567","password":"12345678"},headers={"User-Agent":"Mozilla/5.0 (Linux; Android 14) Mobile Safari"})
-assert r.headers["Location"].endswith("/home"); r=ch.get("/home",headers={"User-Agent":"x Mobile y"}); assert r.headers["Location"].endswith("/s/Admin"), r.headers["Location"]
+assert r.headers["Location"].endswith("/home"); r=ch.get("/home",headers={"User-Agent":"x Mobile y"}); assert r.headers["Location"].endswith("/s/AdminHome"), r.headers["Location"]   # phone home with cards (18-12)
 assert ch.get("/home",headers={"User-Agent":"Windows NT"}).headers["Location"].endswith("/s/Main")
 ck=app.test_client(); ck.post("/login",data={"phone":"0790000001","password":"emppass1"}); assert ck.get("/home").headers["Location"].endswith("/s/Staff")
 assert ch.get("/app").status_code==200
@@ -627,4 +627,31 @@ from app import staff as _st
 import inspect as _insp
 assert "replace(day=1)" in _insp.getsource(_st.apply_fingerprints)
 print("SYNC DELTA OK")
+# admin phone home (mohamad 18-12): cards, monthly cheques, bell, back buttons, no insurance tab
+assert cd.get("/home",headers={"User-Agent":"Mozilla/5.0 (iPhone) Mobile"}).headers["Location"].endswith("/s/AdminHome")
+assert cd.get("/home",headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0)"}).headers["Location"].endswith("/s/Main")
+with app.app_context():
+    from app.models import Cheque as _Ch, HomeTask as _HT
+    from app import cheques as _chq
+    _t=date.today(); _f=_t.replace(day=1); _nx=(_f+timedelta(days=32)).replace(day=1)
+    db.session.add_all([_Ch(number="HM1",agent_no="77",amount=1000.5,due_date=_t+timedelta(days=1),status="صادر"),
+                        _Ch(number="HM2",agent_no="77",amount=99,due_date=_t,status="مصروف"),
+                        _Ch(number="HM3",agent_no="77",amount=10,due_date=_t-timedelta(days=40),status="صادر")])
+    db.session.add(_HT(kind="مراجعة الحساب",agent_no="77",text="تجربة الرئيسية",by="t")); db.session.commit()
+    _op=[c for c in _Ch.query.all() if c.status in _chq.OPEN]
+    _ms=sum(c.amount for c in _op if _f<=_chq.bank_day(c.due_date)<_nx)
+    _htid=_HT.query.filter_by(text="تجربة الرئيسية").first().id
+h=cd.get("/s/AdminHome").data.decode()
+for w in ("شيكات الشهر","التأمين","المجتمع","الموظفين","مهام الإدارة","الموردين","التنبيهات","تجربة الرئيسية","شيكات تاريخها فات وما انصرفت"):
+    assert w in h, w
+assert "{:,.2f}".format(_ms) in h, "the month's open cheques"
+assert "name=AdminInsurance" not in h.split("التبويبات")[1] and "/s/AdminInsurance" in h, "insurance is a card, not a tab"
+assert cd.post("/home/task",data={"done":_htid,"back":"AdminHome"}).headers["Location"].endswith("/s/AdminHome")
+with app.app_context(): assert db.session.get(_HT,_htid).done
+assert "تجربة الرئيسية" not in cd.get("/s/AdminHome").data.decode().split("ah-tasks")[2]
+for n in ("AdminSupplier","AdminInsurance","AdminOrders","AdminNotes","AdminStatement","AdminReturns","AdminDamaged","Chat"):
+    assert "return h2oBk()" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"..","app","templates","screens",n+".html")).read(), n
+assert 'value="دلتا"' in cd.get("/s/Admin?q=دلتا").data.decode()
+assert "Alerts" in cd.get("/s/AdminHome?lang=en").data.decode()
+print("ADMIN HOME OK")
 print("ALL OK")

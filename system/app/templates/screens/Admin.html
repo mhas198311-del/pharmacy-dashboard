@@ -22,7 +22,7 @@
       <div style="display:flex;justify-content:flex-end"><a href="{{ url_for('main.screen', name='AdminOrders') }}" class="m-pill">الطلبيات {{ drafts_count }}{% if order_rem %} <span style="background:#C62828;border-radius:9px;padding:0 6px">{{ order_rem|length }}</span>{% endif %}</a></div>
     </div>
     <div class="as-f"><button type="button" data-real data-f="short" onclick="asF(this)"><i style="background:#C62828"></i>نواقص</button><button type="button" data-real data-f="other" onclick="asF(this)"><i style="background:#E08A00"></i>توالف ومرتجعات وملاحظات</button></div>
-    <div class="m-srch" id="as-s"><input class="m-in" id="as-q" placeholder="ابحث عن مورد أو صنف مستعجل" oninput="asQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="var i=document.getElementById('as-q');i.value='';asQ('');this.parentNode.classList.remove('on')">×</button></div>
+    <div class="m-srch" id="as-s"><input class="m-in" id="as-q" value="{{ request.args.get('q', '') }}" placeholder="ابحث عن مورد أو صنف مستعجل" oninput="asQ(this.value)"><button type="button" data-real class="x" aria-label="سكّر" onclick="var i=document.getElementById('as-q');i.value='';asQ('');this.parentNode.classList.remove('on')">×</button></div>
   </header>
   <main class="m-main" style="gap:8px">
     {% for t in order_rem %}
@@ -79,4 +79,4 @@
   {% include 'screens/_admin_nav.html' %}
 </div>
 <script>var asK='';function asF(b){asK=asK===b.dataset.f?'':b.dataset.f;document.querySelectorAll('.as-f button').forEach(function(x){x.classList.toggle('on',x.dataset.f===asK)});document.querySelectorAll('.as-s').forEach(function(r){r.style.display=asK&&r.dataset[asK]==='0'?'none':''})}
-function asQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.as-s,.as-ui').forEach(function(r){r.style.display=(r.dataset.n||r.textContent).toLowerCase().indexOf(v)<0?'none':''})}</script>
+function asQ(v){v=v.trim().toLowerCase();document.querySelectorAll('.as-s,.as-ui').forEach(function(r){r.style.display=(r.dataset.n||r.textContent).toLowerCase().indexOf(v)<0?'none':''})}if(document.getElementById('as-q').value){document.getElementById('as-s').classList.add('on');asQ(document.getElementById('as-q').value)}</script>
