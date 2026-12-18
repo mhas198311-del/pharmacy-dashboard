@@ -1,0 +1,37 @@
+# TEST COPY ONLY (mohamad's yes, 18-12): a second site to check the new screens
+# before they go live. It never touches the live site h2o-system: its own
+# database, its own branch; the live database is only read once (read-only)
+# by system/tools/seed_copy.py to copy today's data. Delete both after approval.
+databases:
+  - name: h2o-system-test-db
+    plan: basic-256mb
+    region: frankfurt
+    postgresMajorVersion: "18"
+
+services:
+  - type: web
+    name: h2o-system-test
+    runtime: python
+    plan: starter
+    region: frankfurt
+    branch: claude/h2o-redesign
+    autoDeploy: true
+    buildCommand: pip install -r system/requirements.txt
+    startCommand: cd system && python tools/seed_copy.py; gunicorn wsgi:app --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: DATABASE_URL
+        fromDatabase:
+          name: h2o-system-test-db
+          property: connectionString
+      - key: SEED_FROM_URL
+        fromDatabase:
+          name: h2o-system-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: INGEST_TOKEN
+        generateValue: true
+      - key: UPLOAD_DIR
+        value: /tmp/uploads

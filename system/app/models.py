@@ -40,6 +40,7 @@ class GalaxyRow(db.Model):
     row_key = db.Column(db.String(160), primary_key=True)
     data = db.Column(db.JSON, nullable=False)
     synced_at = db.Column(db.DateTime, server_default=db.func.now())
+    row_hash = db.Column(db.String(40))  # the sync PC's fingerprint of the row: unchanged rows aren't sent again
 
 
 class SyncLog(db.Model):
@@ -50,6 +51,7 @@ class SyncLog(db.Model):
     source_table = db.Column(db.String(64))
     rows = db.Column(db.Integer)
     note = db.Column(db.String(255))
+    changed = db.Column(db.Integer)      # rows that changed (new sync only); 0 = nothing new, caches stay
 
 
 class MatchLink(db.Model):
@@ -374,6 +376,10 @@ def migrate():
             con.execute(text("ALTER TABLE settings ALTER COLUMN value TYPE TEXT"))   # long WhatsApp texts
         if "until" not in {c["name"] for c in inspect(db.engine).get_columns("cut_items")}:
             con.execute(text("ALTER TABLE cut_items ADD COLUMN until DATE"))
+        if "changed" not in {c["name"] for c in inspect(db.engine).get_columns("sync_log")}:
+            con.execute(text("ALTER TABLE sync_log ADD COLUMN changed INTEGER"))
+        if "row_hash" not in {c["name"] for c in inspect(db.engine).get_columns("galaxy_rows")}:
+            con.execute(text("ALTER TABLE galaxy_rows ADD COLUMN row_hash VARCHAR(40)"))
         if "reply_to" not in {c["name"] for c in inspect(db.engine).get_columns("chat_messages")}:
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN reply_to INTEGER"))
             con.execute(text("ALTER TABLE chat_messages ADD COLUMN deleted BOOLEAN DEFAULT FALSE"))

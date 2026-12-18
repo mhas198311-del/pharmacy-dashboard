@@ -5,7 +5,10 @@ not accurate, so balance = opening balance mohamad enters (with its date)
 + credit purchase invoices - official returns after that date - our payments
 (payments come from our own receipts screen, not built yet).
 """
+import threading
 from datetime import date, timedelta
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 from . import db
 from .models import GalaxyRow, SupplierOpening, Receipt, SupplierTerm
 
@@ -21,6 +24,8 @@ def _num(v, default=0.0):
 
 
 def _rows(table):
+    for seen in getattr(_TRACK, "stack", ()):     # cached(): remember which tables a result read
+        seen.add(table)
     return [d for (d,) in db.session.query(GalaxyRow.data)
             .filter(GalaxyRow.source_table == table).all()]
 
@@ -704,20 +709,75 @@ MEDICINE_SPECS = {"1", "24", "27", "29"}     # PRODUCT_SPECIFICATION codes that 
 
 
 _CACHE = {}
+_TRACK = threading.local()
+_APP = {}       # our own tables (offers, requests, openings...) -> writes since start
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _note_query(st):
+    """While a cached() result is worked out, note which of our own tables it read;
+    any write to one of our tables counts as a new version of it."""
+    names = {m.local_table.name for m in st.all_mappers} - {"galaxy_rows", "sync_log", "settings"}
+    if st.is_select:
+        for seen in getattr(_TRACK, "stack", ()):
+            seen.update("app:" + t for t in names)
+    elif st.is_update or st.is_delete:
+        for t in names:
+            _APP[t] = _APP.get(t, 0) + 1
+
+
+@event.listens_for(Session, "after_flush")
+def _note_write(session, _ctx):
+    for obj in list(session.new) + list(session.dirty) + list(session.deleted):
+        t = getattr(obj, "__tablename__", None)
+        if t:
+            _APP[t] = _APP.get(t, 0) + 1
+
+
+def _stamp(base, tables, vers):
+    if not tables:          # read nothing we can see: any sync counts, as before
+        return base + (max(vers.values(), default=None),)
+    return base + tuple(_APP.get(t[4:], 0) if t.startswith("app:") else vers.get(t) for t in tables)
+
+
+def _table_vers():
+    """Last sync that changed each table: {table: SyncLog.id}. A run that sent no
+    change (changed == 0) doesn't count, so an unchanged hourly push keeps the caches."""
+    from .models import SyncLog
+    q = (db.session.query(SyncLog.source_table, db.func.max(SyncLog.id))
+         .filter(db.or_(SyncLog.changed.is_(None), SyncLog.changed != 0))
+         .group_by(SyncLog.source_table))
+    return dict(q.all())
 
 
 def cached(fn, *args):
-    """Result of fn(*args), recomputed only after a new sync (or a new day)."""
-    from .models import SyncLog
-    last = db.session.query(db.func.max(SyncLog.id)).scalar()
+    """Result of fn(*args), recomputed only when a table it read changed (or a new day,
+    or the supplier terms changed). Before 18-12 any table's sync reset every result,
+    so the cheques or insurance sync made the supplier pages slow again every hour."""
+    from .models import Setting
+    vers = _table_vers()
+    ver = db.session.get(Setting, "terms_ver")
+    base = (date.today(), ver.value if ver else "")
     key = (fn.__name__, args)
     hit = _CACHE.get(key)
-    from .models import Setting
-    ver = db.session.get(Setting, "terms_ver")
-    stamp = (last, date.today(), ver.value if ver else "")
-    if not hit or hit[0] != stamp:
-        hit = _CACHE[key] = (stamp, fn(*args))
-    return hit[1]
+    if hit:
+        tables = hit[1]
+        if hit[0] == _stamp(base, tables, vers):
+            for seen in getattr(_TRACK, "stack", ()):   # an outer cached() also depends on these
+                seen.update(tables)
+            return hit[2]
+    seen = set()
+    stack = getattr(_TRACK, "stack", None)
+    if stack is None:
+        stack = _TRACK.stack = []
+    stack.append(seen)
+    try:
+        val = fn(*args)
+    finally:
+        stack.pop()
+    tables = tuple(sorted(seen))
+    _CACHE[key] = (_stamp(base, tables, vers), tables, val)
+    return val
 
 
 def marketing_candidates(months=6, today=None):
