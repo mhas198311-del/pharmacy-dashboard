@@ -11,35 +11,33 @@
   </header>
   <main class="m-main">
     {% include 'screens/_offers.html' %}
-    <section class="m-card">
-      <div class="m-row"><b style="color:#0B3C5D">دوام اليوم</b>
+    <a class="m-card" href="{{ url_for('main.screen', name='StaffShifts') }}" style="text-decoration:none;color:inherit">
+      <div class="m-row"><b style="color:#0B3C5D">بصمة اليوم</b>
         {% if today_entry %}<span class="m-st {{ today_entry.status }}">{{ ST[today_entry.status] }}</span>{% endif %}</div>
       <div class="m-row"><span>دخول: <b dir="ltr">{{ today_entry.time_in if today_entry and today_entry.time_in else '—' }}</b></span>
         <span>خروج: <b dir="ltr">{{ today_entry.time_out if today_entry and today_entry.time_out else '—' }}</b></span></div>
-      <span class="m-muted">الدخول والخروج من البصمة</span>
+      <div class="m-row"><span class="m-muted">ساعاتك هالشهر</span><b>{{ '%.1f'|format(month_hours) }} ساعة ←</b></div>
+    </a>
+    <section class="m-grid">
+      <button type="button" class="m-tile" data-real onclick="var f=document.getElementById('st-sn');f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input[name=a]').focus()" style="border:0;font:inherit;cursor:pointer">🏷️ ملاحظة عن مورد</button>
+      <a class="m-tile" href="{{ url_for('main.screen', name='StaffSupply') }}">📦 قائمة التزويد</a>
     </section>
+    <form id="st-sn" hidden class="m-card" method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="back" value="Staff">
+      <b style="color:#0B3C5D">ملاحظة عن مورد أو مندوب</b>
+      <input class="m-in" name="a" required list="sn-ag" placeholder="المورد (اكتب جزء من الاسم)" autocomplete="off"><datalist id="sn-ag">{% for no, n in agents %}<option value="{{ n }} — {{ no }}">{% endfor %}</datalist>
+      <select class="m-in" name="kind">{% for k in note_kinds() %}<option>{{k}}</option>{% endfor %}</select>
+      <textarea class="m-in" name="text" required style="height:70px;padding:8px" placeholder="شو صار؟"></textarea>{% include 'screens/_att.html' %}<button class="m-btn" data-real>ابعت</button></form>
     {% if tasks %}<section style="display:flex;flex-direction:column;gap:8px">
-      <h2>مهام الشفت اليوم</h2>
+      <h2>مهام الشفت اليوم <span class="m-muted">{{ tasks|selectattr('id', 'in', done)|list|length }} من {{ tasks|length }}</span></h2>
       <div class="m-card" style="gap:0;padding:2px 14px">{% for t in tasks %}
         <form method="post" action="{{ url_for('staff.task_save') }}" style="border-bottom:1px solid #EEF3F7"><input type="hidden" name="act" value="tick"><input type="hidden" name="id" value="{{ t.id }}">
           <label style="display:flex;align-items:center;gap:12px;padding:10px 0;font-size:15px"><input type="checkbox" onchange="this.form.submit()" {{ 'checked' if t.id in done }} style="width:20px;height:20px;accent-color:#1572A8"><span style="{{ 'text-decoration:line-through;color:#6B7C8C' if t.id in done }}">{{ t.text }}</span></label></form>{% endfor %}</div>
     </section>{% endif %}
     <section style="display:flex;flex-direction:column;gap:8px">
-      <h2>ملاحظات إلك</h2>
+      <div class="m-row"><h2>ملاحظات إلك</h2><a class="m-muted" href="{{ url_for('main.screen', name='StaffAccount') }}#notes">الكل ←</a></div>
       {% for n in my_notes[:3] %}
-      <div class="m-card"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span>{% set L = atts('staff_note', n.id) %}{% include 'screens/_att_show.html' %}</div>
+      <div class="m-card" style="{{ 'border-color:#1572A8' if not n.read_at }}"><span class="m-tag">من {{ names.get(n.by_id, '') }} · {{ ('للشفت ' ~ n.target ~ (' · ' ~ n.day.strftime('%d/%m') if n.day else '')) if n.target_kind=='slot' else 'إلك' }}</span><span style="font-size:15px;line-height:1.6">{{ n.text }}</span>{% set L = atts('staff_note', n.id) %}{% include 'screens/_att_show.html' %}</div>
       {% else %}<div class="m-muted">ما في ملاحظات جديدة</div>{% endfor %}
-    </section>
-    <details class="m-card"><summary>ملاحظة عن مورد / مندوب</summary>
-      <form method="post" enctype="multipart/form-data" action="{{ url_for('main.supplier_note') }}"><input type="hidden" name="back" value="Staff">
-        <input class="m-in" name="a" required list="sn-ag" placeholder="المورد (اكتب جزء من الاسم)" autocomplete="off"><datalist id="sn-ag">{% for no, n in agents %}<option value="{{ n }} — {{ no }}">{% endfor %}</datalist>
-        <select class="m-in" name="kind">{% for k in note_kinds() %}<option>{{k}}</option>{% endfor %}</select>
-        <textarea class="m-in" name="text" required style="height:70px;padding:8px" placeholder="شو صار؟"></textarea>{% include 'screens/_att.html' %}<button class="m-btn">ابعت</button></form></details>
-    <section class="m-grid">
-      <a class="m-tile" href="{{ url_for('main.screen', name='StaffRequest') }}">➕ طلب صنف</a>
-      <a class="m-tile" href="{{ url_for('main.screen', name='StaffSupply') }}">📦 قائمة التزويد</a>
-      <a class="m-tile" href="{{ url_for('main.screen', name='StaffNotes') }}">📝 ملاحظة</a>
-      <a class="m-tile" href="{{ url_for('main.screen', name='StaffShifts') }}">📅 دوامي</a>
     </section>
   </main>
   {% include 'screens/_staff_nav.html' %}

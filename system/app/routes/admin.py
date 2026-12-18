@@ -141,8 +141,9 @@ def _admin_ctx(name):
         ctx["DAYS_AR"] = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
     elif name == "AdminStaff":
         from ..models import TimeEntry, StaffRequest
-        from ..staff import week_grid, week_start
+        from ..staff import week_grid, week_start, oncall_upcoming, DAYS
         today = date.today()
+        ctx["oncall"], ctx["DAYS"] = oncall_upcoming(), DAYS
         users = {u.id: u for u in User.query.all()}
         ctx["on_now"] = [(e, users[e.user_id]) for e in TimeEntry.query.filter_by(day=today).all()
                          if e.time_in and not e.time_out and e.user_id in users]

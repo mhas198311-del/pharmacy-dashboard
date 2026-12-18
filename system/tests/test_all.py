@@ -654,4 +654,50 @@ for n in ("AdminSupplier","AdminInsurance","AdminOrders","AdminNotes","AdminStat
 assert 'value="دلتا"' in cd.get("/s/Admin?q=دلتا").data.decode()
 assert "Alerts" in cd.get("/s/AdminHome?lang=en").data.decode()
 print("ADMIN HOME OK")
+# staff app (mohamad 18-12): 5 tabs, fingerprints from the 1st, account = pay + notes, Friday on-call
+import io as _io, openpyxl as _ox
+from datetime import datetime as _DTm
+with app.app_context():
+    from app.models import User as _Us, TimeEntry as _TE, OnCall as _OC
+    _eu=_Us(name="موظف التبويبات",phone="0790006161",role="staff",kind="أساسي",branch="H2O",active=True); _eu.set_password("tabspass1")
+    db.session.add(_eu); db.session.commit(); _f1=date.today().replace(day=1)
+    db.session.add(_TE(user_id=_eu.id,day=_f1,time_in="07:13",time_out="13:43",status="approved")); db.session.commit()
+ct=app.test_client(); ok(ct.post("/login",data={"phone":"0790006161","password":"tabspass1"}),"tabs login")
+h=ct.get("/s/Staff").data.decode()
+_nav=h.split('aria-label="التبويبات"')[1]
+for n in ("/s/Staff\"","/s/StaffShifts","/s/StaffRequest","/s/Community","/s/StaffAccount"):
+    assert n in _nav, n
+assert "/s/StaffPay" not in _nav and "/s/StaffNotes" not in _nav, "pay and notes live under my account"
+assert "ملاحظة عن مورد" in h and "<details" not in h.split("st-sn")[0][-400:] and "📝 ملاحظة" not in h, "home: two clear buttons, no repeated tiles"
+h=ct.get("/s/StaffShifts").data.decode()
+assert "بصمتي هالشهر" in h and "07:13" in h and _f1.strftime("%d/%m") in h, "fingerprints from the 1st of the month"
+h=ct.get("/s/StaffAccount").data.decode()
+for w in ("حسابي","سحب من الراتب","إلي وللشفت","تفاصيل الراتب"):
+    assert w in h, w
+assert ct.post("/staff/note",data={"target_kind":"admin","target":str(aid),"text":"من حسابي","back":"StaffAccount"}).headers["Location"].split("?")[0].endswith("/s/StaffAccount")
+assert "My account" in ct.get("/s/StaffAccount?lang=en").data.decode(); ct.get("/s/Staff?lang=ar")
+# Friday on-call sheet: headers found by their words, merged day cells, phone without its 0
+_fr=date.today()+timedelta(days=(4-date.today().weekday())%7)
+_wb=_ox.Workbook(); _ws=_wb.active
+_ws.append(["جدول مناوبات الصيدليات"]); _ws.append(["المنطقة","اسم الصيدلية","التاريخ","رقم الهاتف"])
+_ws.append(["الشميساني","صيدلية الاختبار",_DTm(_fr.year,_fr.month,_fr.day),791112233]); _ws.append(["عبدون","صيدلية الثانية",None,"06 5555555"])
+_bf=_io.BytesIO(); _wb.save(_bf)
+_r=ct.post("/staff/oncall",data={"file":(_io.BytesIO(_bf.getvalue()),"m.xlsx")},content_type="multipart/form-data"); assert _r.status_code==403
+with app.app_context(): assert _OC.query.count()==0, "only admin uploads"
+r=cd.post("/staff/oncall",data={"file":(_io.BytesIO(_bf.getvalue()),"m.xlsx")},content_type="multipart/form-data")
+assert "sec=hol" in r.headers["Location"]
+with app.app_context():
+    assert _OC.query.count()==2 and {o.day for o in _OC.query.all()}=={_fr}
+    assert _OC.query.filter_by(pharmacy="صيدلية الاختبار").first().phone=="0791112233"
+cd.post("/staff/oncall",data={"file":(_io.BytesIO(_bf.getvalue()),"m.xlsx")},content_type="multipart/form-data")
+with app.app_context(): assert _OC.query.count()==2, "the same days are replaced, not doubled"
+_csv=("التاريخ,الصيدلية,هاتف\n%s,صيدلية بعدين,0799999999\n" % (_fr+timedelta(days=7)).strftime("%d/%m/%Y")).encode()
+cd.post("/staff/oncall",data={"file":(_io.BytesIO(_csv),"m.csv")},content_type="multipart/form-data")
+cd.post("/staff/oncall",data={"file":(_io.BytesIO(b"x,y\n1,2\n"),"bad.csv")},content_type="multipart/form-data")
+with app.app_context(): assert _OC.query.count()==3
+h=ct.get("/s/StaffShifts").data.decode()
+for _w in ("مناوبات الجمعة","صيدلية الاختبار",'href="tel:0791112233"',"صيدلية بعدين"): assert _w in h, _w
+assert "صيدلية الاختبار" in cd.get("/s/AdminStaff").data.decode()
+assert "صيدلية الاختبار" in cd.get("/s/PCSettings?sec=hol").data.decode()
+print("STAFF APP OK")
 print("ALL OK")

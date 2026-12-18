@@ -1,0 +1,28 @@
+{% set active = 'StaffAccount' %}{% include 'screens/_m_style.html' %}
+{% set p = my_pay %}{% set notes_back = 'StaffAccount' %}
+<div dir="rtl" class="m-root">
+  <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}
+    <div class="m-row"><h1>حسابي</h1><span class="m-sub">{{ current_user.name }} · {{ current_user.branch }}</span></div>
+    <a href="{{ url_for('main.screen', name='StaffPay') }}" style="display:flex;flex-direction:column;color:inherit;text-decoration:none"><span class="m-sub">راتب شهر {{ today.month }} لحد اليوم</span><span style="font-size:30px;font-weight:700">{{ '%.2f'|format(p.net) }} د.ا</span></a>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">
+      <div><div class="m-sub">ساعات عادية</div><b>{{ p.normal }}</b></div>
+      <div><div class="m-sub">إضافي ×١.٥</div><b>{{ p.over }}</b></div>
+      <div><div class="m-sub">سحوبات</div><b>−{{ '%.2f'|format(p.withdraw) }}</b></div>
+    </div>
+  </header>
+  <main class="m-main">
+    <section class="m-grid">
+      <a class="m-tile" href="{{ url_for('main.screen', name='StaffPay') }}">🧾 تفاصيل الراتب</a>
+      <details class="m-tile" style="display:block"><summary style="list-style:none;cursor:pointer">💵 سحب من الراتب</summary>
+        <form method="post" action="{{ url_for('staff.me_action') }}" style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <input type="hidden" name="back" value="StaffAccount"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="withdraw">
+          <input class="m-in" name="amount" type="number" step="0.01" min="0.01" placeholder="المبلغ (د.ا)" required>
+          <input class="m-in" name="text" placeholder="ملاحظة (اختياري)">
+          <button class="m-btn" data-real>سجّل السحب</button>
+        </form></details>
+    </section>
+    {% include 'screens/_staff_notes_body.html' %}
+  </main>
+  {% include 'screens/_staff_nav.html' %}
+</div>

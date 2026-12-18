@@ -6,7 +6,7 @@ from flask import Blueprint, request, redirect, url_for, abort, flash
 from flask_login import login_required, current_user
 from . import db
 from .models import (User, Holiday, Shift, TimeEntry, StaffRequest, PayAdjust,
-                     StaffNote, ItemRequest, ShiftTask, TaskDone)
+                     StaffNote, ItemRequest, ShiftTask, TaskDone, OnCall)
 
 sbp = Blueprint("staff", __name__)
 SLOTS = ["H2O A", "H2O B", "Pharmacity A", "Pharmacity B"]
@@ -203,6 +203,7 @@ def screen_ctx(name):
         ctx["tasks"] = ShiftTask.query.order_by(ShiftTask.slot, ShiftTask.id).all()
         ctx["slots"] = SLOTS
         ctx["slot_times"] = slot_times()
+        ctx["oncall"], ctx["oncall_n"], ctx["DAYS"] = oncall_upcoming(fridays=4), OnCall.query.count(), DAYS
         from .models import GalaxyRow   # people saved on the fingerprint device (sync table FP_USER)
         fpu = sorted(((d.get("BRANCH") or "H2O", d.get("USER_ID"), d.get("NAME") or "") for (d,) in db.session.query(GalaxyRow.data)
                       .filter(GalaxyRow.source_table == "FP_USER")), key=lambda x: str(x[1]).zfill(9))
@@ -272,7 +273,7 @@ def screen_ctx(name):
         from .models import ExcludedItem
         ctx["excluded"] = ExcludedItem.query.order_by(ExcludedItem.at.desc()).all()
         ctx["notes"] = StaffNote.query.order_by(StaffNote.at.desc()).limit(200).all()
-    elif name in ("Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffRequest", "StaffSupply"):
+    elif name in ("Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffRequest", "StaffSupply", "StaffAccount"):
         advance_offers()
         ws = week_start(today)
         ctx["offers"] = StaffRequest.query.filter_by(status="offer", other_user=me.id).order_by(StaffRequest.day).all()
@@ -282,6 +283,12 @@ def screen_ctx(name):
         ctx["today_shift"] = next((s for s in mine if s.day == today), None)
         ctx["today_entry"] = TimeEntry.query.filter_by(user_id=me.id, day=today).first()
         ctx["my_pay"] = pay(me, today.year, today.month, upto=today)
+        # every fingerprint day from the 1st of the month (mohamad 18-12), newest first
+        ctx["month_entries"] = TimeEntry.query.filter(TimeEntry.user_id == me.id, TimeEntry.day >= today.replace(day=1),
+                                                      TimeEntry.day <= today).order_by(TimeEntry.day.desc()).all()
+        ctx["month_hours"] = sum(e.hours for e in ctx["month_entries"] if e.status != "rejected")
+        if name == "StaffShifts":
+            ctx["oncall"] = oncall_upcoming()
         slots = {s.slot for s in mine if s.day == today}
         q = StaffNote.query.filter(
             ((StaffNote.target_kind == "user") & (StaffNote.target == str(me.id))) |
@@ -426,6 +433,103 @@ def task_save():
         db.session.add(ShiftTask(slot=f["slot"], text=f["text"].strip()[:160]))
     db.session.commit()
     return redirect(url_for("main.screen", name="PCSettings", sec="tasks"))
+
+
+def _oncall_day(v, last):
+    """A cell of the date column: a real date, an Excel day number, or text like
+    5/1/2027, 2027-01-05 or 05-01-2027. Empty (merged cells) keeps the row above's day."""
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    if isinstance(v, (int, float)) and 30000 < v < 80000:
+        return date(1899, 12, 30) + timedelta(days=int(v))
+    t = str(v or "").strip().split(" ")[0]
+    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%d.%m.%Y", "%Y/%m/%d", "%d/%m/%y"):
+        try:
+            return datetime.strptime(t, fmt).date()
+        except ValueError:
+            pass
+    return last
+
+
+def oncall_parse(name, data):
+    """Rows (day, pharmacy, phone, area) of the Friday on-call sheet. The header row is
+    found by its words (تاريخ/يوم, صيدلية/اسم, هاتف/تلفون/رقم, منطقة/عنوان), in any order."""
+    if name.lower().endswith(".csv"):
+        import csv, io
+        rows = list(csv.reader(io.StringIO(data.decode("utf-8-sig", "replace"))))
+    else:
+        if name.lower().endswith(".xls"):
+            import xlrd
+            sh = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
+            rows = [sh.row_values(i) for i in range(sh.nrows)]
+        else:
+            import io, openpyxl
+            rows = [list(r) for r in openpyxl.load_workbook(io.BytesIO(data), data_only=True).active.iter_rows(values_only=True)]
+    keys = {"day": ("تاريخ", "التاريخ", "اليوم", "date", "day"),
+            "pharmacy": ("صيدلي", "اسم", "pharmacy", "name"),
+            "phone": ("هاتف", "تلفون", "تليفون", "موبايل", "رقم", "phone", "tel", "mobile"),
+            "area": ("منطق", "عنوان", "موقع", "حي", "area", "address", "location")}
+    for hi, r in enumerate(rows[:15]):
+        h = [str(c or "").strip().lower() for c in r]
+        col = {k: next((i for i, c in enumerate(h) if c and any(w in c for w in ws)), None) for k, ws in keys.items()}
+        if col["pharmacy"] is not None and col["day"] is not None:
+            break
+    else:
+        return []
+    out, last = [], None
+
+    def cell(r, k):
+        i = col[k]
+        v = r[i] if i is not None and i < len(r) else ""
+        if isinstance(v, float) and v.is_integer():
+            v = int(v)
+        return str(v or "").strip()
+    for r in rows[hi + 1:]:
+        if not any(str(c or "").strip() for c in r):
+            continue
+        last = _oncall_day(r[col["day"]] if col["day"] < len(r) else "", last)
+        ph = cell(r, "pharmacy")
+        if last and ph:
+            phone = cell(r, "phone")
+            out.append((last, ph, ("0" + phone) if phone.isdigit() and len(phone) == 9 else phone, cell(r, "area")))
+    return out
+
+
+def oncall_upcoming(today=None, fridays=2):
+    """The next on-call Fridays (today included), each with its pharmacies."""
+    today = today or date.today()
+    days = sorted({d for (d,) in db.session.query(OnCall.day).filter(OnCall.day >= today)})[:fridays]
+    rows = OnCall.query.filter(OnCall.day.in_(days or [date(1900, 1, 1)])).order_by(OnCall.day, OnCall.id).all()
+    return [(d, [r for r in rows if r.day == d]) for d in days]
+
+
+@sbp.route("/staff/oncall", methods=["POST"])
+@login_required
+def oncall_upload():
+    """Replace the on-call days found in the uploaded sheet (other days stay)."""
+    _admin()
+    f = request.files.get("file")
+    if request.form.get("clear"):
+        OnCall.query.delete()
+        db.session.commit()
+        flash("انمسحت المناوبات")
+        return _back("PCSettings", sec="hol")
+    try:
+        rows = oncall_parse(f.filename, f.read()) if f and f.filename else []
+    except Exception:
+        rows = []
+    if not rows:
+        flash("ما قدرت أقرأ الملف: لازم يكون فيه عمود تاريخ وعمود اسم الصيدلية")
+        return _back("PCSettings", sec="hol")
+    days = {d for d, *_ in rows}
+    OnCall.query.filter(OnCall.day.in_(days)).delete(synchronize_session=False)
+    for d, ph, tel, area in rows:
+        db.session.add(OnCall(day=d, pharmacy=ph[:160], phone=tel[:80], area=area[:160]))
+    db.session.commit()
+    flash("انحفظت %d صيدلية مناوبة على %d يوم" % (len(rows), len(days)))
+    return _back("PCSettings", sec="hol")
 
 
 @sbp.route("/staff/holiday", methods=["POST"])
@@ -625,7 +729,8 @@ def note_read():
     if mine and not n.read_at:
         n.read_at = datetime.utcnow()
         db.session.commit()
-    return _back("PCStaff" if n.target_kind == "admin" else "StaffNotes", tab="notes" if n.target_kind == "admin" else "")
+    return _back("PCStaff" if n.target_kind == "admin" else request.form.get("back") or "StaffNotes",
+                 tab="notes" if n.target_kind == "admin" else "")
 
 
 @sbp.route("/staff/me", methods=["POST"])

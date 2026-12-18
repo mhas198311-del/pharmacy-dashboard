@@ -29,7 +29,7 @@ GROUPS = [
     ("تطبيق الموظف (موبايل)", [
         ("Staff", "الرئيسية"), ("StaffShifts", "دوامي"),
         ("StaffRequest", "طلب صنف"), ("StaffSupply", "قائمة التزويد"),
-        ("StaffPay", "راتبي"), ("StaffNotes", "الملاحظات"),
+        ("StaffAccount", "حسابي"), ("StaffPay", "تفاصيل الراتب"), ("StaffNotes", "الملاحظات"),
     ]),
     ("موبايل الإدارة", [
         ("AdminHome", "الرئيسية"), ("Admin", "الموردين"), ("AdminSupplier", "صفحة المورد"), ("AdminOrders", "الطلبيات"),
@@ -47,7 +47,7 @@ GROUPS = [
 ]
 
 LIVE_SCREENS = {"PCSuppliers", "PCOrders", "PCCheques", "PCMatching", "PrintNearExpiry", "PCFiling",
-                "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes",
+                "PCStaff", "PCSettings", "Staff", "StaffShifts", "StaffPay", "StaffNotes", "StaffAccount",
                 "StaffRequest", "StaffSupply", "Main", "PCMarketing", "PCReports", "PCLists", "Admin", "AdminStatement", "AdminReturns",
                 "AdminOrders", "AdminSupplier", "AdminCheques", "AdminStaff", "Community", "Chat", "AdminNotes", "AdminDamaged", "PCInsurance", "AdminInsurance", "AdminHome"}
 STAFF_ALLOWED = {"Community", "Chat"}

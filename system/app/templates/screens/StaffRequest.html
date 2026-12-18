@@ -1,8 +1,8 @@
-{% set active = 'Staff' %}{% include 'screens/_m_style.html' %}<style>.ir-c.open .ir-more{display:flex!important}</style>
+{% set active = 'StaffRequest' %}{% include 'screens/_m_style.html' %}<style>.ir-c.open .ir-more{display:flex!important}</style>
 {% set ST = {'open':'جديد','ordered':'انطلب','arrived':'وصل ✓','closed':'مسكّر'} %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1><a href="{{ url_for('main.screen', name='Staff') }}" aria-label="رجوع">→</a> طلب صنف</h1></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>طلب صنف</h1></header>
   <main class="m-main">
     <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.me_action') }}" class="m-card" style="gap:10px">
       <input type="hidden" name="back" value="StaffRequest"><input type="hidden" name="act" value="item">

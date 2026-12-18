@@ -31,7 +31,7 @@
       </style>
       {% set sec = request.args.get('sec','emp') %}
       <aside style="width: 240px; flex-shrink: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0">
-        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل الرسمية'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('notes','ملاحظات الموردين','عناوين الملاحظات: إضافة، تعديل، حذف'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المجموعات وأعضاء كل مجموعة'),('msgs','رسائل الواتس اب','صيغة كل رسالة بتنبعت من النظام')] %}
+        {% for k,t,d in [('emp','الموظفين','الفرع، النوع، سعر الساعة، ترتيب البدائل'),('hol','الشفتات والعطل','أوقات الشفتات، العطل، مناوبات الجمعة'),('tasks','مهام الشفت','قائمة ثابتة لكل شفت'),('ins','التأمين','نسبة ٦٪، طريقة المطابقة لكل شركة'),('wh','الموردين','عمر الذمة، فترة الكشف، شهر الطلبيات'),('notes','ملاحظات الموردين','عناوين الملاحظات: إضافة، تعديل، حذف'),('fil','الفهرسة','ترقيم الملفات أبجدياً'),('chq','الشيكات','رصيد البنك، ورقة الشيك'),('chat','النقاش','المجموعات وأعضاء كل مجموعة'),('msgs','رسائل الواتس اب','صيغة كل رسالة بتنبعت من النظام')] %}
         <a href="?sec={{k}}" class="ps-tab{{' on' if sec==k}}"><b>{{t}}</b><i>{{d}}</i></a>
         {% endfor %}
       </aside>
@@ -106,6 +106,16 @@
         </table>
         </div>
         <span style="font-size: 12px; color: #6B7C8C">يوم العطلة بينشال من الأساسي الأسبوعي (٦ ساعات) وكل ساعاته بتنحسب إضافي · نسخ الأسبوع بالتقويم بيتجاهل أيام العطل</span>
+        <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">مناوبات الجمعة</h2>
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('staff.oncall_upload') }}" class="ps" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#F5F9FC;border-radius:10px;padding:8px;font-size:13px">
+          <input type="file" name="file" accept=".xlsx,.xls,.csv" required style="height:auto;padding:4px">
+          <button class="ps-btn" data-real>ارفع الملف</button>
+          <span style="color:#4A5D6E">أعمدة الملف: التاريخ، الصيدلية، الهاتف، المنطقة · الأيام اللي بالملف بتتبدل والباقي بضل</span>
+        </form>
+        <div style="font-size:13px;display:flex;flex-direction:column;gap:4px">{% for d, rows in oncall %}
+          <div><b>{{ DAYS[d.weekday()] }} {{ d.strftime('%d/%m/%Y') }}</b>: {% for r in rows %}{{ r.pharmacy }}{% if r.phone %} <span dir="ltr">{{ r.phone }}</span>{% endif %}{% if r.area %} ({{ r.area }}){% endif %}{{ '، ' if not loop.last }}{% endfor %}</div>
+          {% else %}<span style="color:#6B7C8C">ما في مناوبات جاية مدخلة</span>{% endfor %}
+          {% if oncall_n %}<form method="post" action="{{ url_for('staff.oncall_upload') }}" onsubmit="return confirm('أمسح كل المناوبات؟')"><span style="color:#6B7C8C">بالنظام {{ oncall_n }} سطر</span> <button class="ps-btn" name="clear" value="1" data-real style="background:#A61B1B">امسح الكل</button></form>{% endif %}</div>
       {% elif sec == 'tasks' %}
         <h2 style="margin: 0; font-size: 19px; font-weight: 700; color: #0B3C5D">مهام الشفت</h2>
         <form method="post" action="{{ url_for('staff.task_save') }}" class="ps" style="display:flex;gap:6px;align-items:center;background:#F5F9FC;border-radius:10px;padding:8px">

@@ -2,9 +2,20 @@
 {% set ST = {'pending':'عند الإدارة','approved':'موافق ✓','rejected':'مرفوض','offer':'بانتظار رد','nosub':'ما في بديل'} %}
 <div dir="rtl" class="m-root">
   <div class="m-logo"><img src="{{ url_for('static', filename='h2o-logo.png') }}" alt="H2O Pharmacy" style="height: 30px; display: block"></div>
-  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>دوامي</h1><span class="m-sub">هالأسبوع والأسبوع الجاي</span></header>
+  <header class="m-head">{% include 'screens/_m_gear.html' %}<h1>دوامي</h1>
+    <div style="display:flex;flex-direction:column"><span class="m-sub">ساعاتك من أول الشهر</span><span style="font-size:28px;font-weight:700">{{ '%.1f'|format(month_hours) }} ساعة</span><span class="m-sub">{{ month_entries|length }} يوم بصمة</span></div></header>
   <main class="m-main">
     {% include 'screens/_offers.html' %}
+    <h2>بصمتي هالشهر</h2>
+    <section class="m-card" style="gap:0;padding:4px 14px">
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr;gap:4px;padding:6px 0;font-size:12px;color:#4A5D6E"><span>اليوم</span><span>دخول</span><span>خروج</span><span>ساعات</span></div>
+      {% for e in month_entries %}
+      <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr .8fr;gap:4px;padding:8px 0;border-top:1px solid #EEF3F7;font-size:14px;{{ 'font-weight:700' if e.day == today }}{{ ';color:#9AB0C2;text-decoration:line-through' if e.status == 'rejected' }}">
+        <span>{{ DAYS[e.day.weekday()] }} {{ e.day.strftime('%d/%m') }}{% if e.status == 'pending' %} <span class="m-st pending" style="font-size:11px">بانتظار</span>{% endif %}</span>
+        <b dir="ltr" style="text-align:right">{{ e.time_in or '—' }}</b><b dir="ltr" style="text-align:right">{{ e.time_out or '—' }}</b><span>{{ '%.1f'|format(e.hours) if e.time_out else '—' }}</span></div>
+      {% else %}<div class="m-muted" style="padding:10px 0">ما في بصمات هالشهر لسا</div>{% endfor %}
+    </section>
+    <h2>شفتاتي</h2>
     <section class="m-card" style="gap:0;padding:4px 14px">
       {% for s in my_shifts %}
       <div class="m-row" style="padding:9px 0;border-bottom:1px solid #EEF3F7;{{ 'font-weight:700' if s.day == today }}">
@@ -13,6 +24,14 @@
       </div>
       {% else %}<div class="m-muted" style="padding:10px 0">لسا ما انحطلك شفتات</div>{% endfor %}
     </section>
+    <h2>مناوبات الجمعة</h2>
+    {% for d, rows in oncall %}
+    <section class="m-card"><b style="color:#0B3C5D">{{ DAYS[d.weekday()] }} {{ d.strftime('%d/%m') }}</b>
+      {% for r in rows %}<div class="m-row" style="font-size:14px;padding:4px 0;border-top:1px solid #EEF3F7"><span>{{ r.pharmacy }}{% if r.area %} <span class="m-muted">· {{ r.area }}</span>{% endif %}</span>
+        {% if r.phone %}<a href="tel:{{ r.phone|replace(' ','') }}" dir="ltr" style="color:#1572A8;font-weight:700;white-space:nowrap">📞 {{ r.phone }}</a>{% endif %}</div>{% endfor %}
+    </section>
+    {% else %}<div class="m-muted">لسا ما انرفع جدول المناوبات</div>{% endfor %}
+    <h2>طلبات</h2>
     <details class="m-card"><summary>طلب إجازة</summary>
       <form method="post" action="{{ url_for('staff.me_action') }}">
         <input type="hidden" name="back" value="StaffShifts"><input type="hidden" name="act" value="request"><input type="hidden" name="kind" value="leave">

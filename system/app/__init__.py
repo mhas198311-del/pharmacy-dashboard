@@ -23,6 +23,10 @@ def create_app():
         db_url = db_url.replace("postgres://", "postgresql://", 1)
     app.config["SQLALCHEMY_DATABASE_URI"] = db_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    if db_url.startswith("postgresql"):
+        # a connection the server dropped (restart, idle) is tested and replaced
+        # instead of failing the first screen after a deploy with an SSL error
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True, "pool_recycle": 280}
 
     db.init_app(app)
     login_manager.init_app(app)
@@ -57,6 +61,8 @@ def create_app():
         matching.import_reference()
         from . import insurance
         insurance.import_old_paid()
+        db.session.remove()
+        db.engine.dispose()               # start serving with fresh connections, not the setup ones
     if os.environ.get("RENDER"):          # after a deploy/restart: fill the caches before the first person waits
         from .routes.sync import warm_later
         warm_later(app, wait=5)

@@ -184,6 +184,17 @@ class Holiday(db.Model):
     name = db.Column(db.String(80))
 
 
+class OnCall(db.Model):
+    """A pharmacy on duty on a Friday, from the on-call Excel the admin uploads in
+    PC settings (mohamad 18-12); staff see it in their shifts screen, admin in staff."""
+    __tablename__ = "oncall"
+    id = db.Column(db.Integer, primary_key=True)
+    day = db.Column(db.Date, index=True)
+    pharmacy = db.Column(db.String(160))
+    phone = db.Column(db.String(80))
+    area = db.Column(db.String(160))
+
+
 class Shift(db.Model):
     """Who works a slot (H2O A/B, Pharmacity A/B) on a day, and when."""
     __tablename__ = "shifts"

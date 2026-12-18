@@ -8,6 +8,11 @@
         {% for e, u in on_now if u.branch == b %}<div class="m-row" style="font-size:13px"><span>{{ u.name }}</span><span class="m-muted" dir="ltr">{{ e.time_in }}</span></div>{% else %}<span class="m-muted">ما حدا</span>{% endfor %}</div>{% endfor %}
     </div>
     {% if tasks_today %}<div class="m-card"><h2>مهام الشفت اليوم</h2>{% for slot, d, n in tasks_today %}<div class="m-row" style="font-size:13px"><span dir="ltr">{{ slot }}</span><span class="m-st {{ 'approved' if d == n else 'pending' }}">{{ d }} من {{ n }}</span></div>{% endfor %}</div>{% endif %}
+    <section class="m-card"><h2>مناوبات الجمعة</h2>
+      {% for d, rows in oncall %}<b style="color:#0B3C5D;font-size:13px">{{ DAYS[d.weekday()] }} {{ d.strftime('%d/%m') }}</b>
+        {% for r in rows %}<div class="m-row" style="font-size:13px"><span>{{ r.pharmacy }}{% if r.area %} <span class="m-muted">· {{ r.area }}</span>{% endif %}</span>{% if r.phone %}<a href="tel:{{ r.phone|replace(' ','') }}" dir="ltr" style="color:#1572A8;font-weight:700;white-space:nowrap">📞 {{ r.phone }}</a>{% endif %}</div>{% endfor %}
+      {% else %}<span class="m-muted">لسا ما انرفع الجدول، بينرفع من إعدادات الكمبيوتر: الشفتات والعطل</span>{% endfor %}
+    </section>
     <section class="m-card" style="gap:0;padding:4px 10px">
       <div class="m-row" style="padding:6px 0"><h2>دوام هالأسبوع</h2><span class="m-muted">{{ grid[0].day.strftime('%d/%m') }} – {{ grid[-1].day.strftime('%d/%m') }}</span></div>
       {% for r in grid %}
